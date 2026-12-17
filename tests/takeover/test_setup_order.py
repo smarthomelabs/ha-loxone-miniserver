@@ -51,6 +51,7 @@ from custom_components.loxone_miniserver.const import (
 )
 from custom_components.loxone_miniserver.issues import ISSUE_KEY_REPLACED
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
+from homeassistant.const import ATTR_RESTORED, STATE_UNAVAILABLE, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -247,7 +248,7 @@ async def test_an_error_from_the_last_step_maps_like_every_other_setup_error(
     hass: HomeAssistant,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A connection error from ``after_start`` puts the entry into a setup retry."""
+    """Unload the forwarded switches and retry when ``after_start`` fails."""
     await boot({})
     fake = FakeClient(serial=SERIAL)
     monkeypatch.setattr(core_entry, "MiniserverClient", lambda *args, **kwargs: fake)
@@ -267,6 +268,7 @@ async def test_an_error_from_the_last_step_maps_like_every_other_setup_error(
     entry.add_to_hass(hass)
 
     async def refuse(*args: Any, **kwargs: Any) -> None:
+        assert any(not state.attributes.get(ATTR_RESTORED) for state in hass.states.async_all(Platform.SWITCH))
         message = "scanner refused in the test"
         raise LoxoneConnectionError(message)
 
@@ -277,3 +279,7 @@ async def test_an_error_from_the_last_step_maps_like_every_other_setup_error(
 
     assert entry.state is ConfigEntryState.SETUP_RETRY
     assert entry.error_reason_translation_key == "cannot_connect"
+    assert all(
+        state.state == STATE_UNAVAILABLE and state.attributes.get(ATTR_RESTORED)
+        for state in hass.states.async_all(Platform.SWITCH)
+    )

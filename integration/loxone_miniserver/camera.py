@@ -52,8 +52,6 @@ is not declared: this is a proxied MJPEG view (§5, the follow-up is gated on
 read-only platform (``foundation.md`` §3).
 """
 
-from __future__ import annotations
-
 import asyncio
 import contextlib
 import ipaddress

@@ -39,8 +39,6 @@ read of ``SCHEMAS``, which is after ``sensor`` has finished: ``sensor.py`` reads
 it at the foot of its own module and :func:`.registry.all_schemas` at call time.
 """
 
-from __future__ import annotations
-
 import dataclasses
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Final

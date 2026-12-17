@@ -27,8 +27,6 @@ issue registry (``LC-I.G10-1``), and the last health reply's counters
 including the unknown children (``LC-A.12-6``).
 """
 
-from __future__ import annotations
-
 import logging
 import re
 from datetime import UTC, datetime

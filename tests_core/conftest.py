@@ -37,6 +37,8 @@ _ALIASES: dict[str, str] = {
     # without an entry here ``patch`` would import the file a second time and
     # patch a module object the running hooks never read (the P.22c lesson).
     "homeassistant.components.loxone_miniserver.entry": f"{_PACKAGE}.entry",
+    # The builder-refusal test replaces a row on the switch module the registry reads.
+    "homeassistant.components.loxone_miniserver.switch": f"{_PACKAGE}.switch",
 }
 
 for _ha_name, _custom_name in _ALIASES.items():

@@ -10,12 +10,23 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Fixed
 
+- Clean up feature markers and empty icon metadata in core exports, and
+  match reauthentication guidance to the options in the first two exports.
+
+- Shorten the host and HTTPS field descriptions for setup and reconfiguration.
+
+- Simplify comments and docstrings shared by the custom integration and the
+  first Home Assistant core export.
+
 - Keep the core export's repair texts, secured-command messages, and recorder
   exclusions with the rows that use them. The first core pull request suggests
   Loxone room names for control devices and uses Home Assistant's shared
   messages for duplicate configuration and successful reauthentication.
 
 ### Added
+
+- Reject internal references in component and test files exported for the
+  first Home Assistant core pull request.
 
 - Core export tooling for the Home Assistant core submission (WP-P.21, core
   plan §2.1, §2.4, §2.7, §3), no change to the shipped integration:

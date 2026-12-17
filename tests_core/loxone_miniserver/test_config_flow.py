@@ -1,16 +1,4 @@
-"""The user config-flow tests, ported to the core layout (WP-P.22a).
-
-Same outcomes as ``tests/config_flow/test_user.py``: the success path, every
-error key on the form, the aborts, the conditional ``verify_ssl`` field and
-the TLS dial. The Miniserver is the in-memory ``FakeClient`` behind the
-flow's own seams (see ``.conftest``); it issues no token, so the success
-path answers its token with a synthetic ``TokenData`` and the two
-issued-token guards of the source suite become login-attempt counts. The
-DHCP race moved to ``test_dhcp.py`` with the pull request that adds the
-DHCP step (P.22a review blocker 1).
-"""
-
-from __future__ import annotations
+"""Test Miniserver setup, identity checks, connection settings, and error recovery."""
 
 import importlib
 import logging
@@ -55,25 +43,19 @@ from .conftest import (
 
 pytestmark = pytest.mark.usefixtures("mock_setup_entry")
 
-#: The token the success path answers with (rule 2: invented; the library's
-#: fake issues none, so the flow reads exactly this back into the entry).
+#: The fake does not issue a token during login.
 SYNTHETIC_TOKEN = "synthetic-token"  # noqa: S105 - an invented value, not a secret
 
-#: The library's refusal reason for an unreadable probe answer (aioloxone
-#: transport §2.7). The literal on purpose: the flow maps its own constant,
-#: and a drift between the two must fail here, not abort real devices wrongly
-#: (P.22a review minor 4).
+#: Use the library's literal refusal reason to catch a mismatch with the flow.
 PROBE_UNPARSABLE_REASON = "probe-reply-unparsable"
 
 
 async def test_user_step_creates_the_entry_after_a_login(hass: HomeAssistant, miniserver: FakeDevice) -> None:
-    """Success: the entry carries the connection and the credentials the login verified."""
+    """Verify that a successful login creates the entry with the submitted settings."""
     result = await start_user(hass)
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "user"
 
-    # The library fake issues no token, so the token the login earned is
-    # answered here (the source suite asserted the wire fake's real one).
     issued = TokenData(token=SYNTHETIC_TOKEN, valid_until=1, hash_alg="SHA256")
     with patch.object(FakeClient, "token", new_callable=PropertyMock, return_value=issued):
         result = await submit(hass, result["flow_id"], user_input(miniserver))
@@ -96,7 +78,7 @@ async def test_user_step_creates_the_entry_after_a_login(hass: HomeAssistant, mi
 
 @dataclass(frozen=True, slots=True)
 class Breaker:
-    """One way to make the first submission fail."""
+    """Describe an error to inject on the first form submission."""
 
     error: str
     overrides: dict[str, Any]
@@ -131,10 +113,6 @@ def _nothing(device: FakeDevice) -> AbstractContextManager[Any]:
         pytest.param(Breaker("invalid_auth", {CONF_PASSWORD: "wrong"}, _nothing), id="invalid_auth"),
         pytest.param(Breaker("user_blocked", {}, _inject(Fault.CLOSE_4003)), id="user_blocked"),
         pytest.param(Breaker("user_disabled", {}, _inject(Fault.CLOSE_4006)), id="user_disabled"),
-        # In the source the HTTP 500 was answered by the flow's identity probe
-        # before any login; the fake here always answers the probe, so this
-        # fault is answered by ``connect()`` after the serial was claimed.
-        # Same error key, later stage (P.22a review minor 3).
         pytest.param(
             Breaker("cannot_connect", {}, _inject(Fault.HTTP_STATUS, code=500, path="/jdev/cfg/apiKey")),
             id="cannot_connect",
@@ -150,10 +128,9 @@ async def test_each_error_shows_and_then_recovers(
     caplog: pytest.LogCaptureFixture,
     breaker: Breaker,
 ) -> None:
-    """Every error key is shown on the form, only ``unknown`` logs, and the next try creates the entry."""
+    """Check the expected form error and complete the flow on retry."""
     result = await start_user(hass)
     flow = importlib.import_module("homeassistant.components.loxone_miniserver.config_flow")
-    caplog.set_level(logging.DEBUG, logger=flow.__name__)
     with breaker.arm(miniserver):
         result = await submit(hass, result["flow_id"], user_input(miniserver, **breaker.overrides))
     assert result["type"] is FlowResultType.FORM
@@ -172,12 +149,7 @@ async def test_each_error_shows_and_then_recovers(
 async def test_the_probe_answer_identifies_the_box_before_the_login(
     hass: HomeAssistant, miniserver: FakeDevice
 ) -> None:
-    """The identity probe runs first, so a refused login leaves no entry.
-
-    This is the user-step site of the P.8 review's Major 1: the serial is read
-    and claimed before ``connect()`` spends a token (D7). The wire fake counted
-    issued tokens; the in-memory one records the login attempts the seam saw.
-    """
+    """Claim the probe serial before attempting a login that fails."""
     result = await start_user(hass)
 
     result = await submit(hass, result["flow_id"], user_input(miniserver, **{CONF_PASSWORD: "wrong"}))
@@ -188,13 +160,17 @@ async def test_the_probe_answer_identifies_the_box_before_the_login(
     assert hass.config_entries.async_entries(DOMAIN) == []
     assert miniserver.logins == [(FAKE_USER, "wrong")]
 
+    result = await submit(hass, result["flow_id"], user_input(miniserver))
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["result"].unique_id == miniserver.serial
+
 
 @pytest.mark.parametrize(
     "stored",
     [pytest.param(MINISERVER_SERIAL, id="verbatim"), pytest.param("50:4f:94:00:00:01", id="other-spelling")],
 )
 async def test_a_configured_serial_aborts(hass: HomeAssistant, miniserver: FakeDevice, stored: str) -> None:
-    """The same Miniserver twice aborts ``already_configured``, in any serial spelling (one normaliser)."""
+    """Reject a second entry for the same serial in a different spelling."""
     MockConfigEntry(domain=DOMAIN, unique_id=stored, data={CONF_HOST: "192.0.2.10"}).add_to_hass(hass)
     result = await start_user(hass)
 
@@ -207,10 +183,8 @@ async def test_a_configured_serial_aborts(hass: HomeAssistant, miniserver: FakeD
 
 
 async def test_a_device_without_serial_aborts(hass: HomeAssistant, miniserver: FakeDevice) -> None:
-    """A probe answer with no ``snr`` aborts ``no_serial``: the flow decides identity up front."""
+    """Abort when the identity probe yields no serial."""
 
-    # The library's own refusal for an unreadable probe answer, built from
-    # its literal reason (P.22a review minor 4).
     async def no_serial_probe(http: Any, url: str, **kwargs: Any) -> ApiKeyInfo:
         message = "the API-key probe answer cannot be read"
         raise LoxoneConnectionError(message, reason=PROBE_UNPARSABLE_REASON)
@@ -225,7 +199,7 @@ async def test_a_device_without_serial_aborts(hass: HomeAssistant, miniserver: F
 
 
 async def test_the_user_form_opens_empty(hass: HomeAssistant) -> None:
-    """No prefill (audit P.2 M-4: the LoxLIVE seam is gone): host unset, port 80."""
+    """Check that the initial form has no host and defaults to port 80."""
     result = await start_user(hass)
 
     assert isinstance(marker(result, CONF_HOST).default, probatio.Undefined)
@@ -233,12 +207,7 @@ async def test_the_user_form_opens_empty(hass: HomeAssistant) -> None:
 
 
 def test_the_package_runs_no_threaded_udp_discovery() -> None:
-    """Audit P.2 M-4 / plan row P.12: nothing imports the library's LoxLIVE probe.
-
-    ``aioloxone.discovery.discover`` runs blocking sockets in a worker thread,
-    which ``async-dependency`` does not allow; the prefill comes back only once
-    the library probes on the event loop (``create_datagram_endpoint``).
-    """
+    """Check that the integration does not import the threaded UDP discovery probe."""
     flow_file = importlib.import_module("homeassistant.components.loxone_miniserver.config_flow").__file__
     assert flow_file is not None  # an imported module here always has a source file
     package = Path(flow_file).parent
@@ -251,7 +220,7 @@ def test_the_package_runs_no_threaded_udp_discovery() -> None:
 
 
 async def test_verify_ssl_is_a_conditional_field(hass: HomeAssistant) -> None:
-    """The rendered schema shows ``verify_ssl`` only while ``ssl`` is on (2026.11 ``visible=``)."""
+    """Show the certificate verification field only when TLS is enabled."""
     result = await start_user(hass)
 
     assert marker(result, CONF_VERIFY_SSL).visible == {"field": CONF_SSL, "value": True}
@@ -259,7 +228,7 @@ async def test_verify_ssl_is_a_conditional_field(hass: HomeAssistant) -> None:
 
 
 async def test_plain_entry_stores_no_tls_only_key(hass: HomeAssistant, miniserver: FakeDevice) -> None:
-    """TLS off: the schema validates without ``verify_ssl`` and the entry never stores one, even if sent."""
+    """Discard the certificate verification setting when TLS is disabled."""
     result = await start_user(hass)
     submitted = user_input(miniserver)
     assert CONF_VERIFY_SSL not in submitted
@@ -268,17 +237,11 @@ async def test_plain_entry_stores_no_tls_only_key(hass: HomeAssistant, miniserve
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert CONF_VERIFY_SSL not in result["result"].data
+    assert result["result"].unique_id == miniserver.serial
 
 
 async def test_tls_entry_stores_verify_ssl_and_dials_https(hass: HomeAssistant, miniserver: FakeDevice) -> None:
-    """TLS on: ``verify_ssl`` is shown and saved; the session dials ``https`` on the matching websession.
-
-    The fake has no TLS listener, so the library callables are wrapped where
-    the flow uses them (the identity probe and the session): their arguments
-    are recorded, then the fake answers in their place. The wrapper is not
-    called ``probe`` — a local of that name shadows the imported ``probe()``
-    for the whole function body (P.8 review Major 1).
-    """
+    """Store the certificate verification setting and connect over HTTPS."""
     seen: list[tuple[Any, str, Any]] = []
     probed: list[tuple[str, Any]] = []
 
@@ -303,6 +266,7 @@ async def test_tls_entry_stores_verify_ssl_and_dials_https(hass: HomeAssistant, 
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["result"].data[CONF_SSL] is True
     assert result["result"].data[CONF_VERIFY_SSL] is False
+    assert result["result"].unique_id == miniserver.serial
     http, url, ssl = seen[0]
     assert url.startswith("https://")
     assert ssl is None
@@ -314,7 +278,7 @@ async def test_tls_entry_stores_verify_ssl_and_dials_https(hass: HomeAssistant, 
 
 
 async def test_host_is_stored_without_surrounding_spaces(hass: HomeAssistant, miniserver: FakeDevice) -> None:
-    """A host pasted with spaces around it is stored (and dialled) trimmed."""
+    """Trim surrounding spaces from the host before connecting and storing it."""
     result = await start_user(hass)
     host = address(miniserver).host
 
@@ -322,16 +286,14 @@ async def test_host_is_stored_without_surrounding_spaces(hass: HomeAssistant, mi
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["result"].data[CONF_HOST] == host
+    assert result["result"].unique_id == miniserver.serial
 
 
 async def test_a_different_serial_at_login_is_checked_again(hass: HomeAssistant, miniserver: FakeDevice) -> None:
-    """The login's own probe serial is checked too: another, configured device answering in between aborts."""
+    """Abort when a configured Miniserver answers during login instead of the probed one."""
     stored = "504F94000002"
     MockConfigEntry(domain=DOMAIN, unique_id=stored, data={CONF_HOST: "192.0.2.10"}).add_to_hass(hass)
-    # The flow probes once, before the login (P.22a review minor 2: the
-    # second probe answer the source suite's port carried was dead). The
-    # identity probe answers with the configured-under serial; the login's
-    # own session then answers with the other device's.
+    # The identity probe and the authenticated session report different serials.
     identity = ApiKeyInfo(
         serial=MINISERVER_SERIAL,
         version=FAKE_FIRMWARE_VERSION,

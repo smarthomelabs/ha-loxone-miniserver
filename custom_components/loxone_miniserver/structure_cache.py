@@ -18,8 +18,6 @@ entry has no use for it, so :func:`async_remove_structure_store` deletes it
 in :func:`.entry.async_remove_entry`.
 """
 
-from __future__ import annotations
-
 import logging
 from typing import TYPE_CHECKING, Any, Final
 

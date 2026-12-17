@@ -1,16 +1,4 @@
-"""Reauthentication (WP-P.22c2 runtime half; flow half ported by WP P.23b B3).
-
-PR 1 ships the reauth steps (owner decision, review P.23 B3): setup and the
-runtime close-4003 path start the flow, so PR 1 must answer it. The runtime
-half came from ``tests/test_entry.py`` with ``test_dhcp.py``'s placement rule
-(the P.22a review blocker-1 lesson); the flow half is
-``tests/config_flow/test_reauth.py`` on this layout's seams — the ``miniserver``
-fixture for the flow's probe and client, and the library fake's token answered
-by the same ``PropertyMock`` pattern ``test_config_flow.py`` uses (the fake
-issues no token; rule 2: invented values only).
-"""
-
-from __future__ import annotations
+"""Test reauthentication after setup and session failures and verify credential updates."""
 
 from typing import Any
 from unittest.mock import Mock, PropertyMock, patch
@@ -45,7 +33,6 @@ from .conftest import (
     wait_until,
 )
 
-#: The token keys of an entry whose credentials went stale (rule 2: invented).
 STALE_TOKEN: dict[str, Any] = {
     CONF_TOKEN: "stale-token-value",
     CONF_TOKEN_VALID_UNTIL: 1,
@@ -58,7 +45,7 @@ SYNTHETIC_TOKEN = "synthetic-token"  # noqa: S105 - an invented value, not a sec
 
 
 def _stale_entry(**overrides: Any) -> MockConfigEntry:
-    """An entry with an outdated password and a stored token, for the flow tests."""
+    """Create an entry with stale credentials and a stored token."""
     return synthetic_entry(**{CONF_PASSWORD: "outdated", **STALE_TOKEN, **overrides})
 
 
@@ -76,14 +63,7 @@ async def test_user_blocked_at_runtime_starts_reauth_without_a_reconnect_storm(
     hass: HomeAssistant,
     fake_session: SessionSeam,
 ) -> None:
-    """Close 4003 after setup: reauth from the callback, the entry stays loaded, unavailable, no retry.
-
-    The callback starts the flow (``entry.async_start_reauth``); a setup
-    exception raised there would do nothing (``services-and-events.md`` §4).
-    The source additionally watched the dispatcher signal and the task ending;
-    the in-memory fake keeps ``run()`` alive after a fatal row until the entry
-    unloads, so the storm is read off the fake's own reconnect counter here.
-    """
+    """Start reauthentication after a fatal session refusal and stop reconnecting."""
     entry = synthetic_entry()
     await setup_entry(hass, entry)
     runtime = entry.runtime_data
@@ -112,15 +92,7 @@ async def test_setup_auth_failure_starts_reauth(
     params: dict[str, Any],
     key: str,
 ) -> None:
-    """Setup refused on auth -> ``SETUP_ERROR`` with its key, and one reauth flow in progress.
-
-    The setup-time half of the source's reauth assertions (P.22c review M1):
-    a ``ConfigEntryAuthFailed`` from setup must open the reauth card, not
-    merely fail the entry. The faults are the ones the ported
-    ``test_init.py`` uses: the in-memory fake answers the login with the same
-    401 the device sends for a wrong password, and closes with the codes the
-    wire answers for a blocked or disabled user.
-    """
+    """Start reauthentication when setup fails on authentication."""
     client = FakeClient(serial=MINISERVER_SERIAL)
     client.inject(fault, **params)
     fake_session.add(client)
@@ -133,14 +105,11 @@ async def test_setup_auth_failure_starts_reauth(
     assert len(reauth_flows(hass, entry)) == 1
 
 
-# ---------------------------------------------------------------------- flow half
-
-
 @pytest.mark.usefixtures("mock_setup_entry")
 async def test_reauth_replaces_password_and_token_and_reloads(
     hass: HomeAssistant, miniserver: FakeDevice, mock_setup_entry: Mock
 ) -> None:
-    """Wrong password shows ``invalid_auth``; the right one replaces password and token, then reloads."""
+    """Recover from a wrong password, replace the credentials, and reload the entry."""
     entry = _stale_entry(serial=MINISERVER_SERIAL.lower())
     entry.add_to_hass(hass)
 
@@ -161,15 +130,15 @@ async def test_reauth_replaces_password_and_token_and_reloads(
     assert result["reason"] == "reauth_successful"
     assert entry.unique_id == MINISERVER_SERIAL.lower()
     assert entry.data[CONF_PASSWORD] == FAKE_PASSWORD
-    assert entry.data[CONF_TOKEN] == SYNTHETIC_TOKEN  # the stale token did not survive …
-    assert entry.data[CONF_TOKEN_VALID_UNTIL] == 1  # … the login's fresh one replaced it, as a set
+    assert entry.data[CONF_TOKEN] == SYNTHETIC_TOKEN
+    assert entry.data[CONF_TOKEN_VALID_UNTIL] == 1
     assert set(STALE_TOKEN) <= TOKEN_DATA_KEYS
-    assert mock_setup_entry.await_count == 1  # the reload
+    assert mock_setup_entry.await_count == 1
 
 
 @pytest.mark.usefixtures("mock_setup_entry")
 async def test_reauth_recovers_from_a_blocked_user(hass: HomeAssistant, miniserver: FakeDevice) -> None:
-    """``user_blocked`` shows on the form; once the block is gone the next try succeeds."""
+    """Complete reauthentication after a blocked user becomes available."""
     entry = _stale_entry()
     entry.add_to_hass(hass)
     result = dict(await entry.start_reauth_flow(hass))
@@ -188,7 +157,7 @@ async def test_reauth_recovers_from_a_blocked_user(hass: HomeAssistant, miniserv
 
 @pytest.mark.usefixtures("mock_setup_entry")
 async def test_reauth_against_another_miniserver_aborts(hass: HomeAssistant, miniserver: FakeDevice) -> None:
-    """Another serial at the entry's address aborts with the standard ``unique_id_mismatch``."""
+    """Abort reauthentication when a different Miniserver answers."""
     entry = _stale_entry(serial="504F94000002")  # a different device on the same address
     entry.add_to_hass(hass)
     result = dict(await entry.start_reauth_flow(hass))
@@ -204,14 +173,7 @@ async def test_reauth_against_another_miniserver_aborts(hass: HomeAssistant, min
 
 @pytest.mark.usefixtures("mock_setup_entry")
 async def test_reauth_login_uses_the_entry_401_ledger(hass: HomeAssistant, miniserver: FakeDevice) -> None:
-    """The flow's login is handed the entry's 401 ledger: a success ends the window with it.
-
-    The source asserted ``ledger.failures == 0`` after the flow's success; the
-    clear is the real client's job (``aioloxone`` session), which the
-    ``miniserver`` seam replaces, so what the seam can prove is the wiring:
-    the ``auth_failures`` the flow passes is the same ledger object
-    ``entry.py`` would build a session with.
-    """
+    """Reuse the entry's authentication failure ledger during reauthentication."""
     entry = _stale_entry()
     entry.add_to_hass(hass)
     ledger = auth_failure_ledger(hass, entry.entry_id)

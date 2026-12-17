@@ -29,8 +29,6 @@ read-only control is refused before anything leaves the house (``foundation.md``
 commands, so its presses are serialised).
 """
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, cast
 

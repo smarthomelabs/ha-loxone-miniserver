@@ -22,8 +22,6 @@ and motion stay unknown until the Miniserver reports them, and a command is
 sent even when the reported position already matches it (§8).
 """
 
-from __future__ import annotations
-
 from abc import abstractmethod
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final, cast

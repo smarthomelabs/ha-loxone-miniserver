@@ -66,8 +66,6 @@ Every protocol detail stays with the library: the command word
 (``foundation.md`` §4). This module hands those builders raw values.
 """
 
-from __future__ import annotations
-
 import logging
 import math
 from dataclasses import dataclass
@@ -866,7 +864,7 @@ async def async_setup_value_links(hass: HomeAssistant, entry: LoxoneConfigEntry)
         add_entities([ValueLinkSensor(entry, active)], config_subentry_id=subentry.subentry_id)
 
 
-def _link_state(entry: ConfigEntry) -> dict[str, Any]:
+def _link_state(entry: LoxoneConfigEntry) -> dict[str, Any]:
     """Return the entry's value links as plain data — what a reload is decided on."""
     return {subentry.subentry_id: dict(subentry.data) for subentry in entry.get_subentries_of_type(SUBENTRY_TYPE)}
 

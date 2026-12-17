@@ -29,8 +29,6 @@ The core answers, used when nothing registered, are what core does on its own:
     at the positions :mod:`.__init__` calls them.
 """
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final
 

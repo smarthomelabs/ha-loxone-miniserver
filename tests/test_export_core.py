@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import copy
 import json
 import subprocess
@@ -55,10 +56,12 @@ def test_map_assigns_every_core_bound_file_to_exactly_one_pr() -> None:
 
 def test_real_pr1_exports_strictly() -> None:
     """PR 1's row files import no module of a later row: the strict export needs no closure (P.23a seams cut)."""
+    export_map = exporter.load_map(REPO_ROOT / exporter.DEFAULT_MAP)
+    assert export_map.guard_through >= 1
     export = exporter.build_export(REPO_ROOT, 1)
     assert export.closure_added == []
     modules = {name for name in export.component if name.endswith(".py")}
-    assert modules == set(exporter.load_map(REPO_ROOT / exporter.DEFAULT_MAP).files(1))
+    assert modules == set(export_map.files(1))
     # Review P.23 B1: the seam modules leave PR 1; nothing core imports them.
     assert "features.py" not in modules
     assert "extension.py" not in modules
@@ -75,6 +78,34 @@ def test_real_pr1_exports_strictly() -> None:
         "async_get_supported_subentry_types",
     ):
         assert gone not in flow, gone
+
+
+def test_export_guard_checks_written_component_and_test_files(tmp_path: Path) -> None:
+    """Reject internal references in guarded rows and leave later rows available for porting."""
+    export_map = default_map()
+    export_map["guard_through"] = 1
+    export_map["documentation"] = "https://example.invalid/internal/readiness.md"
+    export_map["prs"][1]["quality_scale"]["docs-triggers"] = {
+        "status": "exempt",
+        "comment": "Reviewed in P.42.",
+    }
+    root = make_repo(tmp_path, export_map=export_map)
+    component = root / "integration" / DOMAIN / "__init__.py"
+    component.write_text(component.read_text() + "\n# See WP-A for context.\n", encoding="utf-8")
+    test = root / "tests_core" / DOMAIN / "test_init.py"
+    test.write_text(test.read_text() + "\n# Ported from PyLoxone.\n", encoding="utf-8")
+
+    problems = _expect_error(root)
+    assert {problem.split(":", 1)[0] for problem in problems} == {
+        "component/__init__.py",
+        "component/manifest.json",
+        "component/quality_scale.yaml",
+        "tests/test_init.py",
+    }
+
+    later = exporter.build_export(root, 2)
+    assert b"# See WP-A for context." in later.component["__init__.py"]
+    assert b"# Ported from PyLoxone." in later.tests["test_init.py"]
 
 
 def test_real_pr1_fails_when_a_seam_module_is_scheduled_later(tmp_path: Path) -> None:
@@ -161,6 +192,24 @@ def test_export_is_cumulative_and_exact(tmp_path: Path) -> None:
     assert one.component["switch.py"] == (root / "integration" / DOMAIN / "switch.py").read_bytes()
     assert set(one.tests) == {"__init__.py", "test_init.py"}
     assert one.closure_added == []
+
+
+def test_export_strips_local_noqa_codes(tmp_path: Path) -> None:
+    """Keep core suppressions and literal text in both kinds of exported Python file."""
+    root = make_repo(tmp_path)
+    component = root / "integration" / DOMAIN / "__init__.py"
+    local_noqa = "# noqa: ARG001, ARG002, ASYNC110, FBT001, PLR0911, PLR0913, S101, S105"
+    source = component.read_text(encoding="utf-8") + f'\nVALUE = 1  {local_noqa}\nTEXT = "# noqa: S105"\n'
+    component.write_text(source, encoding="utf-8")
+    test = root / "tests_core" / DOMAIN / "test_init.py"
+    test.write_text('"""Test module."""\n\nVALUE = 1  # noqa: S105, RUF012 - Core reason.\n', encoding="utf-8")
+
+    export = exporter.build_export(root, 1)
+
+    assert b"\nVALUE = 1\n" in export.component["__init__.py"]
+    assert b'TEXT = "# noqa: S105"' in export.component["__init__.py"]
+    assert b"VALUE = 1  # noqa: RUF012 - Core reason." in export.tests["test_init.py"]
+    assert component.read_text(encoding="utf-8") == source
 
 
 def test_import_of_a_later_row_fails_and_closure_adds_it(tmp_path: Path) -> None:
@@ -900,12 +949,8 @@ def test_const_keeps_one_line_per_exported_module() -> None:
         ],
     }
     assert "const.py" not in last.cuts
-    # nothing is cut from the last row; core's formatter only wraps the one line that does not fit in 88 columns
     source = (REPO_ROOT / "integration" / DOMAIN / "const.py").read_text(encoding="utf-8")
-    assert last.component["const.py"].decode() == source.replace(
-        'CONF_GENERATE_LIGHTCONTROLLER_SUBCONTROLS: Final = "generate_lightcontroller_subcontrols"',
-        'CONF_GENERATE_LIGHTCONTROLLER_SUBCONTROLS: Final = (\n    "generate_lightcontroller_subcontrols"\n)',
-    )
+    assert ast.dump(ast.parse(last.component["const.py"])) == ast.dump(ast.parse(source))
 
 
 @pytest.mark.parametrize(
@@ -1032,6 +1077,37 @@ class Pulse:
     assert any(
         "`# feature: ghost` names neither a scheduled member of switch nor a module" in p for p in _expect_error(root)
     ), _expect_error(root)
+
+
+def test_export_strips_retained_feature_markers(tmp_path: Path) -> None:
+    """Keep marked text with its feature while removing the scheduling syntax."""
+    switch = '''"""Switch.
+
+The sensor supplies the second reading.  # feature: sensor
+"""
+
+VALUE = 1  # feature: sensor
+
+
+def send(code):
+    """Send."""
+    return call(
+        "first",
+        code=code,  # feature: sensor
+    )
+'''
+    root = make_repo(tmp_path, files={"switch.py": switch})
+
+    before = exporter.build_export(root, 1).component["switch.py"].decode()
+    after = exporter.build_export(root, 2).component["switch.py"].decode()
+
+    assert "# feature:" not in after
+    assert ast.get_docstring(ast.parse(after)) == "Switch.\n\nThe sensor supplies the second reading."
+    assert "VALUE = 1" in after
+    assert "code=code" in after
+    assert "The sensor supplies the second reading." not in before
+    assert "VALUE = 1" not in before
+    assert 'return call("first")' in before
 
 
 def test_a_marker_on_one_line_of_a_statement_drops_just_that_line(tmp_path: Path) -> None:
@@ -1662,14 +1738,16 @@ def _helper() -> None:
 
 
 def test_real_pr1_config_flow_carries_no_cut_step() -> None:
-    """Minor 2 on the real tree: PR 1's flow carries the step it has; the full build keeps the rest."""
+    """Preserve the module docstring while cutting the DHCP step's details."""
     text = exporter.build_export(REPO_ROOT, 1).component["config_flow.py"].decode()
-    assert text.startswith('"""The config flow: one step per way in, each validated before it writes (WP-B.4).\n')
+    full = (REPO_ROOT / "integration" / DOMAIN / "config_flow.py").read_text(encoding="utf-8")
+    docstring = ast.get_docstring(ast.parse(full))
+    assert docstring
+    assert ast.get_docstring(ast.parse(text)) == docstring
     assert "DHCP_PROBE_PORT" not in text
     assert "The port the DHCP step probes" not in text
     assert "async def _async_claim_serial(self, serial: str) -> None:" in text
     assert "discovered_host: str | None" not in text
-    full = (REPO_ROOT / "integration" / DOMAIN / "config_flow.py").read_text(encoding="utf-8")
     assert "async def _async_claim_serial(self, serial: str, *, discovered_host: str | None = None) -> None:" in full
 
 
@@ -1789,7 +1867,8 @@ def test_real_pr1_entity_ships_no_lock_attributes() -> None:
     assert "SHARED_ATTRIBUTES" not in entity
     assert "_unrecorded_attributes" not in entity
     assert "LOCK_ATTRIBUTES" not in entity
-    assert "attributes = dict(self.entity_description.attrs_fn(" in entity
+    assert "**self.entity_description.attrs_fn(" in entity
+    assert "_shared_state_attributes" not in entity
     assert "ATTR_LOCKED" not in entity
     for gone in ("ATTR_LOCKED", "ATTR_LOCKED_BY", "ATTR_LOCK_REASON"):
         assert gone not in const, gone
@@ -1821,11 +1900,11 @@ def test_real_diagnostics_row_restores_the_attributes() -> None:
     entity = export.component["entity.py"].decode()
     switch = export.component["switch.py"].decode()
     assert "SHARED_ATTRIBUTES = LOCK_ATTRIBUTES | STATIC_ATTRIBUTES" in entity
-    assert "attributes |= {ATTR_LOCKED: lock.is_locked}" in entity
+    assert "**self._shared_state_attributes()" in entity
+    assert "ATTR_LOCKED: lock.is_locked" in entity
     assert "_COUNTDOWN: frozenset[str] = frozenset(" in switch
     assert "attrs_fn=timed_switch_attributes," in switch
-    # the core formatter may parenthesise the long union assignment
-    assert "_unrecorded_attributes=(SHARED_ATTRIBUTES|_COUNTDOWN)" in "".join(switch.split())
+    assert "_unrecorded_attributes = SHARED_ATTRIBUTES | _COUNTDOWN" in ast.unparse(ast.parse(switch))
     strings = _strings(export)
     # the three rows scheduled up to 21 ship their keys; the mute row (23) does not
     assert set(strings.get("entity", {}).get("switch", {})) == {
@@ -1915,12 +1994,14 @@ def test_real_pr1_floors_keep_the_behaviour_it_can_still_show() -> None:
     """PR 1's floors: plain sends, model = control type, read-only rows still refused."""
     export = exporter.build_export(REPO_ROOT, 1)
     commands = export.component["commands.py"].decode()
+    init = export.component["__init__.py"].decode()
     devices = export.component["devices.py"].decode()
     platform_setup = export.component["platform_setup.py"].decode()
     compact = "".join(commands.split())
-    # P.23b2 Major 2: the plain path is a named helper, not a dead store
-    assert "result=await_send_plain(session,command)" in compact
-    assert "returnawaitsession.command(command)" in compact
+    assert "result=awaitsession.command(command)" in compact
+    assert "_send_plain" not in commands
+    assert "session = build_session(hass, entry)" in init
+    assert "raise translate_error(entity, err) from err" in commands
     assert "model=_model_of(control)" in devices
     assert "returncontrol.type" in "".join(devices.split())
     # the write-on-read-only guard survives as the loop's floor
@@ -1974,7 +2055,9 @@ def test_real_guard_and_migration_strings_ride_their_rows() -> None:
 
 def test_real_pr1_drops_the_strings_no_exported_step_reaches() -> None:
     """PR 1 shows no discovered-flow title and reaches no repair: those keys must not ride along."""
-    strings = _strings(exporter.build_export(REPO_ROOT, 1))
+    export = exporter.build_export(REPO_ROOT, 1)
+    strings = _strings(export)
+    assert "icons.json" not in export.component
     assert "flow_title" not in strings["config"]
     # The issues section is keyed on what an exported ``async_create_issue`` can raise; PR 1
     # exports no create site (the replaced repair and the duplicate-uuid hook arrive at row 25),
@@ -1988,8 +2071,14 @@ def test_real_pr1_drops_the_strings_no_exported_step_reaches() -> None:
         "[%key:common::config_flow::abort::already_configured_device%]"
     )
     assert "reconfigure_successful" not in strings["config"]["abort"]
+    two = _strings(exporter.build_export(REPO_ROOT, 2))
+    for subset in (strings, two):
+        mismatch = subset["config"]["abort"]["unique_id_mismatch"]
+        assert "Remove this entry and add the Miniserver again." in mismatch
+        assert "Fix the address" not in mismatch
     three = _strings(exporter.build_export(REPO_ROOT, 3))
     assert "reconfigure_successful" in three["config"]["abort"]
+    assert "Fix the address" in three["config"]["abort"]["unique_id_mismatch"]
     # the firmware exception text is filled from the library floor, not hard-coded
     assert "{minimum_firmware}" in strings["exceptions"]["firmware_unsupported"]["message"]
 

@@ -64,9 +64,9 @@ Go to **Settings → Devices & services → Add integration** and search for "Lo
 
 | Field | Meaning |
 |---|---|
-| Host | Host name or IP address of the Miniserver. For HTTPS use its dynamic-DNS name: the certificate does not cover an IP address. |
+| Host | Enter the Miniserver's hostname or IP address, using its dynamic DNS name for HTTPS. The certificate is issued for the name. |
 | Port | Web server port, 80 by default. The port never decides encryption: port 443 can be plain HTTP. |
-| Use HTTPS | Connect over HTTPS and an encrypted websocket (Miniserver Gen 2 and Compact only). |
+| Use HTTPS | Connect over HTTPS and an encrypted WebSocket on a Miniserver Gen 2 or Compact. |
 | Verify the certificate | Shown only with HTTPS on. Turn it off only for a certificate Home Assistant does not trust. |
 | Username | The Miniserver user from the prerequisites; case-sensitive. |
 | Password | That user's password. |

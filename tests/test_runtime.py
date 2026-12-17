@@ -140,12 +140,12 @@ async def test_hub_device_info_leaves_unset_fields_undefined(
 
     info = hub_device_info(runtime.session.probe, runtime.structure, mock_config_entry)
 
-    assert info.connections == {(CONNECTION_NETWORK_MAC, "50:4f:94:00:00:01")}
+    assert info.connections == {(CONNECTION_NETWORK_MAC, runtime.session.probe.serial)}
     assert info.suggested_area is UNDEFINED
     assert info.via_device_id is UNDEFINED
     assert info.identifiers == {(DOMAIN, "504F94000001")}
     assert info.as_dict()["serial_number"] == "504F94000001"
-    assert info.as_dict()["connections"] == {(CONNECTION_NETWORK_MAC, "50:4f:94:00:00:01")}
+    assert info.as_dict()["connections"] == {(CONNECTION_NETWORK_MAC, runtime.session.probe.serial)}
 
 
 @pytest.mark.parametrize(

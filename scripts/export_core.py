@@ -20,7 +20,7 @@ What it writes under ``<dest>/homeassistant/components/loxone_miniserver/``:
   for keys the code computes (an f-string over an enum, an attribute) the key
   set the map declares under ``computed_translation_keys``; a key the exporter
   cannot resolve is an error, not a note;
-* ``icons.json`` reduced to the entity keys and actions that survive;
+* ``icons.json`` reduced to the entity keys and actions that survive, when any remain;
 * ``quality_scale.yaml`` for that PR (plan 2.7): a rule is ``done`` or
   ``exempt`` only when a row up to ``n`` claims it, every other rule ``todo``,
   and ``brands`` stays ``todo`` until the map says the brands PR merged. A
@@ -56,12 +56,14 @@ from __future__ import annotations
 import argparse
 import ast
 import importlib.util
+import io
 import json
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import tokenize
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, cast
@@ -88,6 +90,24 @@ CUSTOM_ONLY_ROOTS = frozenset({"compat", "takeover", "legacy_compat"})
 CUSTOM_ONLY_NAMES = re.compile(r"legacy_compat|LEGACY_COMPAT|takeover|TAKEOVER", re.IGNORECASE)
 #: Absolute spellings of this integration; core-bound code imports itself relatively.
 ABSOLUTE_SELF = ("custom_components", "homeassistant.components.{domain}", "{domain}")
+_INTERNAL_REFERENCE = re.compile(
+    r"\b(?:WP-|P\.\d|R\d §|D-\d|takeover|legacy|overlay|custom build|custom_components|PyLoxone)|§\d|\.md\b",
+    re.IGNORECASE,
+)
+_REFERENCE_EXCEPTIONS = {
+    "component/climate.py": {
+        # Error keys for writes on the older IRoomController generation.
+        'translation_key="legacy_room_controller_unverified",',
+        'translation_domain=DOMAIN, translation_key="legacy_target_index_unknown"',
+        # Schema key for that controller generation.
+        'key="legacy_room_controller",',
+    },
+    "component/strings.json": {
+        # Definitions for the IRoomController error keys above.
+        '"legacy_room_controller_unverified": {',
+        '"legacy_target_index_unknown": {',
+    },
+}
 #: Manifest order hassfest expects: these first, the rest sorted.
 MANIFEST_HEAD = ("domain", "name")
 #: ``strings.json`` sections that belong to one module: dropped when it is not exported.
@@ -217,6 +237,7 @@ class ExportMap:
     manifest_drop: tuple[str, ...]
     loggers: tuple[str, ...]
     prs: dict[int, PrRow]
+    guard_through: int = 0
     computed_keys: tuple[ComputedKeys, ...] = ()
     entity_platforms: dict[str, str] = field(default_factory=dict)
     registrations: Registrations | None = None
@@ -349,6 +370,9 @@ def load_map(path: Path) -> ExportMap:  # noqa: C901 - one validation ladder, ea
     if not isinstance(data, dict) or not isinstance(data.get("prs"), dict) or not data["prs"]:
         raise ExportError([f"{path}: needs a mapping with a non-empty 'prs' mapping"])
     problems: list[str] = []
+    guard_through = data.get("guard_through", 0)
+    if not isinstance(guard_through, int) or isinstance(guard_through, bool) or guard_through < 0:
+        problems.append(f"{path.name}: guard_through must be a non-negative row number")
     prs: dict[int, PrRow] = {}
     seen: dict[str, int] = {}
     for number, raw in data["prs"].items():
@@ -394,6 +418,7 @@ def load_map(path: Path) -> ExportMap:  # noqa: C901 - one validation ladder, ea
         manifest_drop=tuple(data.get("manifest_drop") or ("version", "issue_tracker")),
         loggers=tuple(data.get("manifest_loggers") or ("aioloxone",)),
         prs=prs,
+        guard_through=guard_through,
         computed_keys=_computed_keys(data.get("computed_translation_keys"), path),
         entity_platforms=dict(data.get("entity_platforms") or {}),
         registrations=_registrations(data.get("registrations"), prs, path),
@@ -596,7 +621,7 @@ def test_import_problems(info: ModuleInfo, domain: str, overlay_only: set[str]) 
 
 #: Marker comment that ties a source line to what brings it: a module or a scheduled member.
 FEATURE_MARKER = "feature:"
-_MARKER = re.compile(r"#\s*feature:\s*(?P<owner>[A-Za-z_][A-Za-z0-9_]*)\s*$", re.MULTILINE)
+_MARKER = re.compile(r"[ \t]*#[ \t]*feature:[ \t]*(?P<owner>[A-Za-z_][A-Za-z0-9_]*)[ \t]*(?=\r?$)", re.MULTILINE)
 #: Longest line the exporter writes when it rewrites an import statement.
 _LINE_LIMIT = 120
 #: Core's ruff settings for the two rules the export must pass and this repository
@@ -613,6 +638,12 @@ CORE_RUFF_CONFIG: dict[str, Any] = {
 }
 #: The two ruff runs that produce that style: the import sections, then the formatter.
 _CORE_RUFF_RUNS = (("check", "--select", "I", "--fix"), ("format",))
+# Core Ruff leaves these repository lint rules disabled.
+_LOCAL_NOQA_CODES = frozenset({"ARG001", "ARG002", "ASYNC110", "FBT001", "PLR0911", "PLR0913", "S101", "S105"})
+_NOQA = re.compile(
+    r"(?P<prefix>#\s*(?:(?:ruff|flake8):\s*)?noqa:\s*)(?P<codes>[A-Z]+\d+(?:[, \t]+[A-Z]+\d+)*)",
+    re.IGNORECASE,
+)
 _MAX_STAGES = 40
 
 
@@ -863,6 +894,26 @@ def _empty_suite(node: ast.stmt, parents: dict[int, ast.AST], removed: set[int])
     return None
 
 
+def _remove_cut_keyword_commas(tree: ast.Module, lines: list[str], removed: set[int]) -> None:
+    """Drop the formatter's magic comma when a cut removes a call's last keyword."""
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call) or not node.keywords or node.end_lineno in removed:
+            continue
+        arguments: list[ast.expr | ast.keyword] = [*node.args, *node.keywords]
+        arguments.sort(key=lambda arg: (arg.lineno, arg.col_offset))
+        if not isinstance(arguments[-1], ast.keyword) or arguments[-1].lineno not in removed:
+            continue
+        last = next((arg for arg in reversed(arguments) if arg.lineno not in removed), None)
+        if last is None or last.end_lineno is None or last.end_col_offset is None:
+            continue
+        line_index = last.end_lineno - 1
+        # AST columns use UTF-8 byte offsets.
+        line = lines[line_index].encode()
+        offset = last.end_col_offset
+        if line[offset : offset + 1] == b",":
+            lines[line_index] = (line[:offset] + line[offset + 1 :]).decode()
+
+
 def cut_module(  # noqa: C901, PLR0912, PLR0915 - one branch per cut rule
     name: str, source: str, *, export_map: ExportMap, pr: int, exported: set[str], modules: set[str]
 ) -> Cut:
@@ -874,7 +925,7 @@ def cut_module(  # noqa: C901, PLR0912, PLR0915 - one branch per cut rule
     is not in the export, and a parameter the map schedules for a later row leaves
     the signature of its function. The imports those cuts leave unused go with
     them, so the rest of the module is what a reviewer of that pull request would
-    expect. A file without cuts comes back byte for byte.
+    expect. Strip feature markers from the lines that remain.
     """
     tree = ast.parse(source)
     lines = source.splitlines(keepends=True)
@@ -905,7 +956,7 @@ def cut_module(  # noqa: C901, PLR0912, PLR0915 - one branch per cut rule
                 labels.append(member)
                 gone.add(member)
     for number, line in enumerate(lines, 1):
-        if not (marker := _MARKER.search(line)) or "# feature:" not in line:
+        if not (marker := _MARKER.search(line)):
             continue
         if _owner(marker["owner"], name, members, pr, exported, modules):
             continue
@@ -950,19 +1001,20 @@ def cut_module(  # noqa: C901, PLR0912, PLR0915 - one branch per cut rule
                 first -= 1
                 removed.add(first)
         _drop_emptied(tree, removed)
+        _remove_cut_keyword_commas(tree, lines, removed)
         out: list[str] = []
         boundaries: set[int] = set()
         for number, line in enumerate(lines, 1):
             if number in removed:
                 boundaries.add(len(out))
                 continue
-            out.append(line)
+            out.append(_MARKER.sub("", line))
         text, dropped = _prune_exports("".join(_settle(out, boundaries)), gone)
         labels += dropped
         text, dropped = _prune_imports(text)
         labels += dropped
     else:
-        text = source
+        text = _MARKER.sub("", source)
     trimmed, parameters = _cut_parameters(text, name, members, pr)
     if parameters:
         # a cut parameter can strand the type its annotation named (P.23b2
@@ -2074,6 +2126,33 @@ def _dump_json(data: dict[str, Any]) -> bytes:
     return (json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode()
 
 
+def _strip_local_noqa(source: bytes) -> bytes:
+    """Drop repository-only lint codes from Python comments."""
+    text = io.StringIO(source.decode("utf-8"))
+    lines = text.readlines()
+    text.seek(0)
+    for token in tokenize.generate_tokens(text.readline):
+        if token.type != tokenize.COMMENT or not (directive := _NOQA.match(token.string)):
+            continue
+        codes = re.split(r"[, \t]+", directive["codes"])
+        kept = [code for code in codes if code.upper() not in _LOCAL_NOQA_CODES]
+        if kept == codes:
+            continue
+
+        suffix = token.string[directive.end() :]
+        if kept:
+            comment = directive["prefix"] + ", ".join(kept) + suffix
+        else:
+            # Keep a separate trailing directive, such as a feature marker.
+            _, marker, detail = suffix.partition("#")
+            comment = marker + detail
+        row, start = token.start
+        line = lines[row - 1]
+        prefix = line[:start] if comment else line[:start].rstrip()
+        lines[row - 1] = prefix + comment + line[token.end[1] :]
+    return "".join(lines).encode()
+
+
 def _core_style(files: dict[str, bytes]) -> dict[str, bytes]:
     """Rewrite the export's Python to the style core's ruff enforces: its isort sections, then its formatter.
 
@@ -2085,7 +2164,7 @@ def _core_style(files: dict[str, bytes]) -> dict[str, bytes]:
     repository sorts it third-party. Both are ruff's job, on the written text, so
     nothing here has to re-implement the rules.
     """
-    pythons = {name: content for name, content in files.items() if name.endswith(".py")}
+    pythons = {name: _strip_local_noqa(content) for name, content in files.items() if name.endswith(".py")}
     if not pythons:
         return dict(files)
     if importlib.util.find_spec("ruff") is None:
@@ -2108,6 +2187,21 @@ def _core_style(files: dict[str, bytes]) -> dict[str, bytes]:
                 raise ExportError([f"ruff {run[0]} on the export failed: {done.stderr.strip() or done.stdout.strip()}"])
         styled = {name: (root / name).read_bytes() for name in pythons}
     return {**files, **styled}
+
+
+def _internal_reference_problems(component: dict[str, bytes], tests: dict[str, bytes]) -> list[str]:
+    """Find internal references in the files as they would be written."""
+    problems = []
+    for group, files in (("component", component), ("tests", tests)):
+        for name, blob in sorted(files.items()):
+            if Path(name).suffix not in (".py", ".json", ".yaml"):
+                continue
+            path = f"{group}/{name}"
+            allowed = _REFERENCE_EXCEPTIONS.get(path, set())
+            for lineno, line in enumerate(blob.decode("utf-8").splitlines(), 1):
+                if (match := _INTERNAL_REFERENCE.search(line)) and line.strip() not in allowed:
+                    problems.append(f"{path}:{lineno}: internal export reference {match[0]!r}")
+    return problems
 
 
 @dataclass(slots=True)
@@ -2292,8 +2386,6 @@ def build_export(  # noqa: C901, PLR0912, PLR0915 - the export pipeline in order
     except ExportError as err:
         problems += err.problems
         quality = QualityResult("", {}, [], [])
-    if problems:
-        raise ExportError(problems)
     warnings = quality.warnings
     if not tests:
         warnings.append(f"no core tests for PRs 1..{pr} under {export_map.tests_source} (P.22 ports them)")
@@ -2301,12 +2393,20 @@ def build_export(  # noqa: C901, PLR0912, PLR0915 - the export pipeline in order
     component = {name: texts[name].encode() if name in texts else (core_dir / name).read_bytes() for name in exported}
     component[MANIFEST] = _dump_json(manifest)
     component[STRINGS] = _dump_json(subset)
-    component[ICONS] = _dump_json(reduce_icons(json.loads((core_dir / ICONS).read_text("utf-8")), subset, services))
+    icons = reduce_icons(json.loads((core_dir / ICONS).read_text("utf-8")), subset, services)
+    if icons:
+        component[ICONS] = _dump_json(icons)
     component[QUALITY_SCALE] = quality.text.encode()
+    component = _core_style(component)
+    tests = _core_style(tests)
+    if pr <= export_map.guard_through:
+        problems += _internal_reference_problems(component, tests)
+    if problems:
+        raise ExportError(problems)
     return Export(
         pr=pr,
-        component=_core_style(component),
-        tests=_core_style(tests),
+        component=component,
+        tests=tests,
         closure_added=closure_added,
         warnings=warnings,
         notes=notes,

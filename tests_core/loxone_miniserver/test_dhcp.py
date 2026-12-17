@@ -7,8 +7,6 @@ the user form, so the test cannot live in ``test_config_flow.py`` where P.22a
 review blocker 1 found it red.
 """
 
-from __future__ import annotations
-
 from typing import Any
 from unittest.mock import patch
 
@@ -60,4 +58,5 @@ async def test_a_pending_discovery_does_not_end_a_manual_add(hass: HomeAssistant
     result = await submit(hass, result["flow_id"], user_input(miniserver))
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["result"].unique_id == miniserver.serial
     assert hass.config_entries.flow.async_progress_by_handler(DOMAIN) == []

@@ -14,8 +14,6 @@ signal: the sensor listens to that directly, and the coordinator only
 decides whether the ``/jdev/sys/info`` counters are current.
 """
 
-from __future__ import annotations
-
 import logging
 from typing import TYPE_CHECKING, Final
 

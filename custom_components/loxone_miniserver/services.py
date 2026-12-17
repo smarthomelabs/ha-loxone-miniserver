@@ -42,8 +42,6 @@ library's ``secured_command`` (CG-F12-2): it enters no log line, no
 ``secured_command_invalid_code`` error (``services-and-events.md`` §1).
 """
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING, Any, Final, Literal, cast
 
 import probatio

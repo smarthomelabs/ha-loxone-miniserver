@@ -14,14 +14,11 @@ transform — and both the create path and the reconfigure path walk them, so a
 reconfigure shows the same form with the stored link filled in.
 """
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING, Any, Final
 
 import probatio
 from homeassistant.config_entries import (
     SOURCE_RECONFIGURE,
-    ConfigEntry,
     ConfigEntryState,
     ConfigSubentryFlow,
     SubentryFlowResult,
@@ -59,6 +56,8 @@ if TYPE_CHECKING:
 
     from aioloxone.structure import Control
 
+    from .runtime import LoxoneConfigEntry
+
 #: Bounds of the minimum interval between two sends of one link, in seconds.
 MIN_INTERVAL_MIN: Final = 0
 MIN_INTERVAL_MAX: Final = 3600
@@ -75,7 +74,7 @@ _INTERVAL_SELECTOR = NumberSelector(
 _FACTOR_SELECTOR = NumberSelector(NumberSelectorConfig(step="any", mode=NumberSelectorMode.BOX))
 
 
-def async_get_supported_subentry_types(config_entry: ConfigEntry) -> dict[str, type[ConfigSubentryFlow]]:
+def async_get_supported_subentry_types(config_entry: LoxoneConfigEntry) -> dict[str, type[ConfigSubentryFlow]]:
     """Return the subentry types an entry supports: a value link, once the entry is loaded.
 
     A link is chosen out of the structure the Miniserver reported, so an entry that

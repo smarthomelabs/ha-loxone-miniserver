@@ -14,8 +14,6 @@ duplicated there on purpose: each file must run alone against its own row's
 export.
 """
 
-from __future__ import annotations
-
 import importlib
 from contextlib import AbstractContextManager
 from dataclasses import dataclass

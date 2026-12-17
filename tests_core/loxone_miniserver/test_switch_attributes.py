@@ -7,8 +7,6 @@ nor the TimedSwitch countdown pair. It rides the diagnostics row (21), the
 row that brings both back.
 """
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 from homeassistant.const import Platform
@@ -16,7 +14,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import snapshot_platform
 
-from .test_switch import HALL, HALL_ACTIVE, SWITCH_HOUSE, _state
+from .test_switch import HALL, HALL_ACTIVE, SWITCH_HOUSE, _entity_id, _state
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
@@ -28,6 +26,7 @@ if TYPE_CHECKING:
 
 async def test_every_switch_entity(
     hass: HomeAssistant,
+    entity_registry: er.EntityRegistry,
     fake_miniserver: Callable[..., Awaitable[Loaded]],
     snapshot: SnapshotAssertion,
 ) -> None:
@@ -35,6 +34,6 @@ async def test_every_switch_entity(
     loaded: Loaded = await fake_miniserver(structure=SWITCH_HOUSE, states={}, platforms=[Platform.SWITCH])
     loaded.client.push(HALL_ACTIVE, 1.0)
     await hass.async_block_till_done()
-    assert _state(hass, HALL).state == "on"  # the snapshot pins a reported switch
+    assert _state(hass, _entity_id(entity_registry, HALL)).state == "on"
 
-    await snapshot_platform(hass, er.async_get(hass), snapshot, loaded.entry.entry_id)
+    await snapshot_platform(hass, entity_registry, snapshot, loaded.entry.entry_id)

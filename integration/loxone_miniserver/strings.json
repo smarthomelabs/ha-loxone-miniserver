@@ -49,9 +49,9 @@
           "verify_ssl": "Verify the certificate"
         },
         "data_description": {
-          "host": "The host name or IP address of the Miniserver on your network. For an encrypted (HTTPS) connection, use the Miniserver's dynamic-DNS name: its certificate does not cover an IP address.",
+          "host": "Enter the Miniserver's hostname or IP address, using its dynamic DNS name for HTTPS.",
           "port": "The port of the Miniserver's web server, usually 80 for HTTP or 443 for HTTPS. The port does not decide encryption: choose that below.",
-          "ssl": "Connect over HTTPS and an encrypted websocket. Only the Miniserver Gen 2 and Compact offer this; the Miniserver Gen 1 talks plain HTTP and encrypts the login itself.",
+          "ssl": "Connect over HTTPS on a Miniserver Gen 2 or Compact.",
           "verify_ssl": "Check the Miniserver's HTTPS certificate. Turn this off only if the Miniserver uses a certificate your Home Assistant does not trust."
         },
         "description": "Change the address or the encryption of the connection. The Miniserver at the new address must be the same one; if a different Miniserver answers, the flow stops and nothing changes. A replaced Miniserver is taken over through its repair card instead.",
@@ -67,10 +67,10 @@
           "verify_ssl": "Verify the certificate"
         },
         "data_description": {
-          "host": "The host name or IP address of the Miniserver on your network. For an encrypted (HTTPS) connection, use the Miniserver's dynamic-DNS name: its certificate does not cover an IP address.",
+          "host": "Enter the Miniserver's hostname or IP address, using its dynamic DNS name for HTTPS.",
           "password": "The password of that Miniserver user.",
           "port": "The port of the Miniserver's web server, usually 80 for HTTP or 443 for HTTPS. The port does not decide encryption: choose that below.",
-          "ssl": "Connect over HTTPS and an encrypted websocket. Only the Miniserver Gen 2 and Compact offer this; the Miniserver Gen 1 talks plain HTTP and encrypts the login itself.",
+          "ssl": "Connect over HTTPS on a Miniserver Gen 2 or Compact.",
           "username": "A Miniserver user created in Loxone Config for Home Assistant. User names are case-sensitive: a wrongly cased name is refused like a wrong password.",
           "verify_ssl": "Check the Miniserver's HTTPS certificate. Turn this off only if the Miniserver uses a certificate your Home Assistant does not trust."
         },

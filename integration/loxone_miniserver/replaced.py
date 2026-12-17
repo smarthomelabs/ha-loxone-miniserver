@@ -42,8 +42,6 @@ flow removes the card when the fix flow finishes
 (``services-and-events.md`` §4).
 """
 
-from __future__ import annotations
-
 import logging
 from typing import TYPE_CHECKING, Any, cast
 
@@ -69,7 +67,6 @@ from .serial import same_serial
 if TYPE_CHECKING:
     from aioloxone import TokenData
     from homeassistant.components.repairs.models import RepairsFlowResult
-    from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
 
     from .runtime import LoxoneConfigEntry
@@ -110,7 +107,7 @@ async def async_adopt_serial(hass: HomeAssistant, entry: LoxoneConfigEntry, new_
     hass.config_entries.async_update_entry(entry, unique_id=new_serial)
 
 
-def _entry_with_serial(hass: HomeAssistant, serial: str) -> ConfigEntry | None:
+def _entry_with_serial(hass: HomeAssistant, serial: str) -> LoxoneConfigEntry | None:
     """Return the domain's entry whose unique id names *serial* (the config flow's rule)."""
     for candidate in hass.config_entries.async_entries(DOMAIN):
         if same_serial(candidate.unique_id, serial):
@@ -129,7 +126,7 @@ class MiniserverReplacedFixFlow(RepairsFlow):
         entry = self.hass.config_entries.async_get_entry(entry_id)
         return cast("LoxoneConfigEntry | None", entry)
 
-    def _placeholders(self, entry: ConfigEntry) -> dict[str, str]:
+    def _placeholders(self, entry: LoxoneConfigEntry) -> dict[str, str]:
         """Return the description placeholders of the password form (never a credential).
 
         The firmware floor rides along for the ``firmware_unsupported`` error

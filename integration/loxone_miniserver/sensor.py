@@ -29,8 +29,6 @@ names (``StructureIndex.credential_state_uuids``, CG-F12-8), so not even a
 description that named one by mistake could read it.
 """
 
-from __future__ import annotations
-
 import dataclasses
 import functools
 import json

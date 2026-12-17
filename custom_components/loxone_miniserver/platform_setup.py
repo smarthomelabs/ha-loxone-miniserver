@@ -1,45 +1,4 @@
-"""Generic platform setup: one entity plan per entry, built once, read by everyone (WP-B.5, F1).
-
-:func:`plan_entry` decides, once per setup, which (control, row) pairs of the
-entry build an entity. Every consumer reads that one :class:`EntryPlan`, so
-they cannot disagree:
-
-* the control devices (``entry.py``: :meth:`EntryPlan.device_controls`) — a
-  control none of whose entities is planned gets no device;
-* the duplicate-uuid hook (:func:`.devices.claim_unique_id`, C.4 fills it) —  # feature: claim_unique_id
-  asked here, during planning, so a refused id creates no device either;  # feature: claim_unique_id
-* the unmatched list (:attr:`EntryPlan.unmatched`, B.26's input);
-* every platform build (:func:`async_setup_platform`);
-* the stale sweep of rows the plan no longer builds  # feature: async_remove_unplanned
-  (:func:`async_remove_unplanned`) — an option turned off.  # feature: async_remove_unplanned
-
-The rules applied in planning, once for every platform:
-
-* a row applies by the structure alone (:meth:`.registry.ControlSchema.matches`,
-  parent-aware) and is built only when the entry wants it
-  (:meth:`.registry.ControlSchema.wanted_by`, the entry's ``options``);
-* the selective-import option (:mod:`.selective`, WP-B.26) plans an excluded  # feature: async_remove_unplanned
-  control's rows as :attr:`Unplanned.NOT_WANTED` too — it is an entry option  # feature: async_remove_unplanned
-  like any ``wanted`` gate, so the sweep treats it alike;  # feature: async_remove_unplanned
-* a description that ``writes`` is never built for a control the structure marks
-  read-only (``restrictions`` bit 1/5 [D] R4 §2.9) — the library's
-  ``is_writable`` answers, with the side unknown (fail closed);
-* every unique id passes the duplicate-uuid hook;  # feature: claim_unique_id
-* the entity rides the device of :func:`.devices.device_control` (I-D1).
-
-Each platform module's ``async_setup_entry`` is one call to
-:func:`async_setup_platform`. It stores the platform's add-entities callback in
-``runtime.add_entities`` and adds the entry plan's entities of that platform.
-The live structure pass reads those callbacks: controls that arrive with a
-deploy grow their rows through them (``dynamic._async_add_arrived``, audit
-M4); a moved section, a moved plan row or an unknown type still ends in one
-debounced entry reload.
-
-No broad exception is caught: a defect in a schema fails the setup loudly
-instead of disappearing one entity at a time.
-"""
-
-from __future__ import annotations
+"""Plan and set up entities for a Miniserver config entry."""
 
 from dataclasses import dataclass
 from enum import StrEnum
@@ -68,7 +27,7 @@ if TYPE_CHECKING:
 
 
 class Unplanned(StrEnum):
-    """Why a row that applies to a control builds nothing on this entry."""
+    """Describe why an applicable row did not produce an entity."""
 
     #: The row excludes this control.  # feature: _unplanned_reason
     EXCLUDED = "excluded"  # feature: _unplanned_reason
@@ -77,7 +36,6 @@ class Unplanned(StrEnum):
     #: The control's own named capability detail answers ``false`` (the ventilation ``has*``
     #: details, ``LC-I.F9-5``) — the second reason the sweep acts, gated on the takeover review.
     NOT_ADVERTISED = "not_advertised"  # feature: async_remove_unplanned
-    #: A writing row on a control the structure marks read-only.
     READ_ONLY = "read_only"
     #: The duplicate-uuid hook refused the id.  # feature: claim_unique_id
     REFUSED = "refused"  # feature: claim_unique_id
@@ -85,11 +43,7 @@ class Unplanned(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class PlannedEntity:
-    """One entity the registry plans: the control, its row and the control whose device it rides.
-
-    ``reason`` is ``None`` for a planned entity and says why for an
-    :attr:`EntryPlan.unplanned` one.
-    """
+    """Pair a control and its description with the control that owns the device."""
 
     control: Control
     schema: ControlSchema
@@ -98,28 +52,18 @@ class PlannedEntity:
 
     @property
     def unique_id(self) -> str:
-        """The entity's unique id, from its description's builder (``storage-layout.md`` §3)."""
+        """Build the entity's unique ID from its description."""
         return self.schema.description.unique_id_fn(self.control)
 
     @property
     def registry_key(self) -> tuple[str, str]:
-        """The entity registry's key for this entity within the domain: (platform domain, unique id)."""
+        """Return the entity registry key as the platform and unique ID pair."""
         return (str(self.schema.platform), self.unique_id)
 
 
 @dataclass(frozen=True, slots=True)
 class EntryPlan:
-    """What one entry builds, decided once per setup (:func:`plan_entry`).
-
-    Attributes:
-        entities: The entities to build, in structure order then row order.
-        unplanned: The rows that apply to a control but build nothing on this
-            entry, each with its :class:`Unplanned` reason.
-            The sweep  # feature: async_remove_unplanned
-            (:func:`async_remove_unplanned`) acts only on  # feature: async_remove_unplanned
-            :attr:`Unplanned.NOT_WANTED` and :attr:`Unplanned.NOT_ADVERTISED`.  # feature: async_remove_unplanned
-        unmatched: Visualised controls with no applicable row, when collected.
-    """
+    """Store the entities and refusals found while planning an entry."""
 
     entities: tuple[PlannedEntity, ...] = ()
     unplanned: tuple[PlannedEntity, ...] = ()
@@ -152,13 +96,7 @@ def plan_entities(
     schemas: Iterable[ControlSchema] | None = None,
     options: Mapping[str, Any] | None = None,
 ) -> list[PlannedEntity]:
-    """Every (control, row) pair that builds an entity under ``options``, optionally for one platform.
-
-    The pure part of :func:`plan_entry`. ``options`` are an entry's options; ``None`` reads as no options at all, so
-    every ``wanted`` gate answers its own default. The order is the
-    structure's control order, then the row order, so a reload plans the same
-    list.
-    """
+    """Yield entities permitted by the control, its schema, and the entry options."""
     return list(_plan(structure, schemas, options or {}, platform=platform).entities)
 
 
@@ -169,10 +107,7 @@ def plan_entry(
     *,
     schemas: Iterable[ControlSchema] | None = None,
 ) -> EntryPlan:
-    """Return the entry's one plan: :func:`plan_entities` under its options.
-
-    Past the duplicate-uuid hook, so a refused unique id builds nothing.  # feature: claim_unique_id
-    """
+    """Build the entity plan for the entry."""
     return _plan(structure, schemas, entry.options, hass=hass, entry_id=entry.entry_id)
 
 
@@ -302,7 +237,7 @@ async def async_setup_platform(
     async_add_entities: AddConfigEntryEntitiesCallback,
     platform: Platform,
 ) -> None:
-    """Set one platform up: remember its callback, build the entry plan's entities of it, add them."""
+    """Add this platform's planned entities."""
     runtime = entry.runtime_data
     runtime.add_entities[platform] = async_add_entities
     entities: list[LoxoneEntity] = [

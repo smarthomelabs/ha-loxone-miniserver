@@ -1,38 +1,4 @@
-"""The control registry: which Loxone controls become which entities (WP-B.5).
-
-The Z-Wave JS / Matter discovery-schema pattern (R2 §2.3): a declarative table of
-:class:`ControlSchema` rows, each mapping a Loxone control type (plus an optional
-predicate on the typed control) to one ``(platform, description, entity class)``.
-Every platform module owns its rows in a module-level ``SCHEMAS`` tuple; this
-module only collects them (:func:`all_schemas`) and answers which rows match a
-control (:func:`schemas_for`). Adding a control type is adding rows, never a
-branch here (``docs/development.md`` "Adding a control type").
-
-Rows match the library's typed control classes (``aioloxone.controls``), never a
-raw structure dict; ``control.type`` is the Loxone type string verbatim.
-
-A row answers two questions (WP-B.5 follow-up F1):
-
-* **Does it apply?** (:meth:`ControlSchema.matches`) — the structure alone
-  decides: the type, the sub-control flag, the ``predicate`` on the control and
-  the ``parent_predicate`` on the control and its parent. A control no row
-  applies to is *unmatched*, B.26's "unsupported" input.
-* **Is it wanted on this entry?** (:meth:`ControlSchema.wanted_by`) — the
-  entry's options decide (``generate_lightcontroller_subcontrols``,
-  ``generate_scenes``, …). A row that applies but is not wanted builds nothing,
-  and its control is **not** unmatched: the type is supported, the owner
-  switched it off.
-
-A third, structural answer sits between the two: :meth:`ControlSchema.excludes`
-(``exclude``) — a supported control the spec never builds through this row (a
-lighting controller's master). It is not unmatched either, and, unlike an
-option, it never sweeps a registry entry away.
-
-The entry-level plan built from both answers is
-:func:`.platform_setup.plan_entry`; every consumer reads that one plan.
-"""
-
-from __future__ import annotations
+"""Map Loxone controls to Home Assistant entities."""
 
 import importlib
 from dataclasses import dataclass
@@ -52,40 +18,7 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True, kw_only=True)
 class ControlSchema:
-    """One registry row: a control type (plus predicate) becomes one entity on one platform.
-
-    Attributes:
-        control_types: The Loxone type strings this row matches.
-        platform: The Home Assistant platform the entity is built on.
-        description: The entity's description.
-        entity_cls: The platform's entity class (a :class:`LoxoneEntity`).
-        predicate: An extra test on the typed control (its details or states);
-            ``None`` matches every control of the listed types.
-        sub_controls: Whether a sub-control (``control.parent`` set) of a
-            listed type matches too; top-level controls always do.
-        parent_predicate: A structural test that also sees the control's parent
-            (``None`` for a top-level control, or when the structure has no
-            such parent): ``(control, parent) -> bool``. A control it refuses
-            is not matched, so it is unmatched unless another row applies.
-        exclude: A structural exclusion of a control the row applies to,
-            ``(control, parent) -> bool``: the spec names it supported but never
-            built by this row (a lighting controller's master). It is not
-            unmatched, gets no entity, and an existing registry entry for it is
-            never removed by the option sweep.
-        wanted: An entry-aware gate, ``(control, parent, options) -> bool``,
-            read with the entry's ``options`` only; ``None`` is always wanted.
-            A control it refuses still matches (it is supported, not
-            unmatched) but gets no entity, and no device unless another row
-            builds one; the reload after the option changed removes what it
-            built before (:func:`.platform_setup.async_remove_unplanned`).
-        refused: The control's own answer, ``(control) -> bool``: the row
-            applies and the control streams the state, yet the control's named
-            capability detail says ``false`` (the ventilation ``has*`` details,
-            ``LC-I.F9-5``). Like ``wanted`` it builds nothing and can have an
-            existing record removed — but by the control's answer, not the
-            entry's option, so the removal waits while the entry's takeover
-            review is open. ``None`` is never refused.
-    """
+    """Describe how a control type maps to an entity."""
 
     control_types: frozenset[str]
     platform: Platform
@@ -99,13 +32,7 @@ class ControlSchema:
     refused: Callable[[Control], bool] | None = None
 
     def matches(self, control: Control, parent: Control | None = None) -> bool:
-        """Whether this row applies to ``control`` (whose parent control is ``parent``).
-
-        The structure alone decides; the entry's options do not
-        (:meth:`wanted_by`). Pass the parent for a sub-control
-        (:func:`parent_of`): a row with a ``parent_predicate`` sees ``None``
-        otherwise.
-        """
+        """Return whether the row applies to the control and its parent."""
         if control.type not in self.control_types:
             return False
         if control.parent is not None and not self.sub_controls:
@@ -115,32 +42,20 @@ class ControlSchema:
         return self.parent_predicate is None or self.parent_predicate(control, parent)
 
     def wanted_by(self, control: Control, parent: Control | None, options: Mapping[str, Any]) -> bool:
-        """Whether the entry's ``options`` want this row's entity for ``control`` (``None`` gate: yes)."""
+        """Return whether the entry options allow this entity."""
         return self.wanted is None or self.wanted(control, parent, options)
 
     def excludes(self, control: Control, parent: Control | None) -> bool:
-        """Whether the spec never builds this row's entity for ``control`` (``None``: never excluded)."""
+        """Return whether the row excludes this control."""
         return self.exclude is not None and self.exclude(control, parent)
 
     def refused_by(self, control: Control) -> bool:
-        """Whether the control itself refuses this row's feature (``None`` gate: never).
-
-        The ventilation ``has*`` capability details (``LC-I.F9-5``): the row applies — the
-        control streams the state — but its named detail answers ``false``. Such a row builds
-        nothing and is unplanned as :attr:`~.platform_setup.Unplanned.NOT_ADVERTISED`, one of
-        the two reasons :func:`.platform_setup.async_remove_unplanned` may remove an existing
-        record for (never while the entry's takeover review is open).
-        """
+        """Return whether a capability reported by the control rules out the entity."""
         return self.refused is not None and self.refused(control)
 
 
 def is_unmatched(control: Control, applying: Iterable[ControlSchema]) -> bool:
-    """Apply the one unmatched rule: a visualised control no row applies to.
-
-    A control with an empty type is "do not visualise" [D Structure File v17
-    p. 15] and is never unmatched. :func:`unmatched_controls` and the entry
-    plan (:attr:`.platform_setup.EntryPlan.unmatched`) both use this.
-    """
+    """Return whether a visible control matches no row."""
     return control.visualised and not any(True for _ in applying)
 
 
@@ -165,12 +80,7 @@ def nothing_built(_control: Control | None, _parent: Control | None) -> bool:
 
 
 def all_schemas() -> tuple[ControlSchema, ...]:
-    """Every row of every platform module's ``SCHEMAS``, in platform order, each once.
-
-    A shared module's rows (``health.SCHEMAS`` in both ``sensor`` and
-    ``binary_sensor``) are reachable from two platform modules; the row object
-    is collected once.
-    """
+    """Return the entity descriptions in platform order."""
     seen: set[int] = set()
     rows: list[ControlSchema] = []
     for module in _PLATFORM_MODULES:
@@ -228,17 +138,9 @@ def unmatched_controls(structure: Structure, schemas: Iterable[ControlSchema] | 
     ]
 
 
-# Every platform module, imported here once so :func:`all_schemas` never imports in
-# the event loop (Home Assistant imports this package in its executor). The list is
-# ``const.PLATFORMS``, the one the entry forwards, read by name the way Home
-# Assistant's own loader imports a platform: a platform joins the registry with its
-# one line there, and this module names no platform (WP-P.21r: a core pull request
-# carries only the platforms it adds). The platform modules import
-# :class:`ControlSchema` from this module, which is defined above, so the cycle
-# resolves; ``SCHEMAS`` is only read at call time.
+# Import the platforms before entering the event loop. They import ControlSchema above.
 _PACKAGE = __name__.rpartition(".")[0]
 
-#: The platform modules in ``const.PLATFORMS`` order (a test pins the two equal).
 _PLATFORM_MODULES: tuple[ModuleType, ...] = tuple(
     importlib.import_module(f"{_PACKAGE}.{platform}") for platform in PLATFORMS
 )

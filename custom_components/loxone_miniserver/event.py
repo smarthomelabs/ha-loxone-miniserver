@@ -29,8 +29,6 @@ streams its description names — ``historyDate`` and the history *reply*, never
 record carries no ``description`` field and none is ever invented.
 """
 
-from __future__ import annotations
-
 import json
 import logging
 from collections.abc import Mapping, Sequence

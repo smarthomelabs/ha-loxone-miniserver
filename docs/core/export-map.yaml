@@ -36,6 +36,8 @@ domain: loxone_miniserver
 tests_source: tests_core/loxone_miniserver
 documentation: https://www.home-assistant.io/integrations/loxone_miniserver
 brands_merged: false
+# Reject internal references in exported component and test files through this row.
+guard_through: 1
 # Manifest keys of the core-bound manifest that only appear from a given PR on.
 manifest_keys_from:
   dhcp: 2
@@ -65,6 +67,9 @@ strings_overrides:
   - key: [exceptions, miniserver_replaced, message]
     until: 24
     text: "A different Miniserver answered at this entry's address. Remove the Miniserver and add it again."
+  - key: [config, abort, unique_id_mismatch]
+    until: 2
+    text: "A different Miniserver answered at this entry's address. Remove this entry and add the Miniserver again."
   - key: [config, abort, unique_id_mismatch]
     until: 24
     text: "A different Miniserver answered at that address: it is not the one this entry belongs to. Fix the address if the old Miniserver is still in service. If you replaced the hardware, remove this entry and add the new Miniserver as its own entry."
@@ -163,6 +168,7 @@ members_from:
     # diagnostics row brings the locks back.
     LOCK_ATTRIBUTES: 21
     SHARED_ATTRIBUTES: 21
+    _shared_state_attributes: 21
     # the description field, however, is written by energy.py (row 6) and
     # light.py (row 7): the field's first writer schedules it, or those rows'
     # exports raise TypeError building their schemas. device_type_of and the
@@ -332,11 +338,8 @@ members_from:
     # M2 #10 (WP P.23b), reshaped in P.23b2 Major 2: the visualisation-password
     # path (the parameter, the marked secured branch and its helper, its two
     # error keys and the library's refusal word) ships with the alarm panel
-    # that supplies a code (row 12); PR 1 sends every command through
-    # _send_plain. The unverified-write signal ships with the coordinator that
-    # listens for it (row 26); its call sits in _checked behind the marked
-    # line. `wrong_code_key` rebuilds the signature of both functions; the
-    # docstring lines that named the cut keys are marked and went with it.
+    # that supplies a code (row 12). The unverified-write signal ships with
+    # the coordinator that listens for it (row 26).
     secured_code: 12
     _send_secured: 12
     wrong_code_key: 12
@@ -426,20 +429,20 @@ prs:
       # Bronze
       action-setup:
         status: exempt
-        comment: This pull request adds no actions, so there is nothing to register. Actions arrive with a later pull request of this series and are registered in the integration's async_setup then.
+        comment: The integration registers no actions.
       appropriate-polling:
         status: done
-        comment: All control state is pushed by the Miniserver over its websocket; nothing polls.
+        comment: The Miniserver pushes control state over its WebSocket.
       common-modules: done
       config-flow: {status: done, files: [config_flow.py], tests: [test_config_flow.py, test_reauth.py]}
       config-flow-test-coverage: {status: done, files: [config_flow.py], tests: [test_config_flow.py, test_reauth.py]}
       reauthentication-flow: {status: done, files: [config_flow.py], tests: [test_reauth.py]}
       dependency-transparency:
         status: done
-        comment: aioloxone 0.2.0 is published on PyPI from the public repository's release workflow with provenance attestations, and this manifest pins aioloxone==0.2.0 exactly.
+        comment: The manifest pins aioloxone to an exact PyPI release.
       docs-actions:
         status: exempt
-        comment: This pull request adds no actions.
+        comment: The integration provides no actions.
       docs-conditions: exempt
       docs-high-level-description: done
       docs-installation-instructions: done

@@ -1,35 +1,4 @@
-"""Every unique id this integration builds, in one module (WP-B.5; owned here alone).
-
-A takeover keeps the legacy entity registry entries, so every **frozen** shape
-below is reproduced byte for byte — the separators (hyphen, underscore, path
-slash) are part of the string, and normalising one breaks history
-(``storage-layout.md`` §3, notes). Nothing carries a serial prefix except the hub
-diagnostics, which have no control uuid to use (owner decision D16, R8 §3: unique
-ids belong to the project, the serial to the hardware).
-
-Platform packages **never edit this module** (prompts README §2). An id a
-platform needs must already be a row of ``storage-layout.md`` §3; an id that is
-not listed there is not built — the row lands in the spec first.
-
-Shape and builder, each from ``storage-layout.md`` §3:
-
-* ``<uuidAction>`` — :func:`primary` (row 1);
-* ``<sub-control uuidAction>`` (``…/AI<n>`` circuits) — :func:`sub_control` (row 2);
-* ``<state uuid>`` — :func:`state`;
-* ``<uuidAction>/answer`` … ``/sun-auto``, ``_override``, ``-code_date`` …,
-  ``<contact uuid>-window`` … — :func:`suffixed` over :data:`FROZEN_SUFFIXES`;
-* ``<light-controller uuidAction>-<mood id>`` — :func:`mood` (also ``scene.md`` §2);
-* ``<serial>-loxone_…`` — :func:`miniserver_diag` (the four hub diagnostic rows);
-* the "New ids" table — :func:`new_id` over :data:`NEW_SUFFIXES`.
-
-Two ids that look as if they belonged to the table do not: the legacy
-notifications *sensor* is a plain ``<state uuid>`` id (the
-``globalStates.notifications`` state uuid, ``sensor`` platform — :func:`state`),
-and no legacy variant had a weather entity, so there is no frozen weather id
-(the new ``<serial>-loxone_weather`` is in :data:`NEW_SUFFIXES`).
-"""
-
-from __future__ import annotations
+"""Build entity unique IDs from Loxone identifiers."""
 
 from dataclasses import dataclass
 from enum import StrEnum
@@ -126,11 +95,11 @@ NEW_SUFFIXES: Final[MappingProxyType[tuple[str, str], NewId]] = MappingProxyType
 
 
 class UnregisteredIdError(ValueError):
-    """An id shape that ``storage-layout.md`` §3 does not register: it is not built."""
+    """Reject an invalid or unsupported unique ID."""
 
 
 def _require(part: str, what: str) -> str:
-    """Refuse an empty id part: an empty id silently detaches an entity (``foundation.md`` §1.2)."""
+    """Reject empty parts of a unique ID."""
     if not part:
         msg = f"{what} must not be empty"
         raise ValueError(msg)
@@ -138,7 +107,7 @@ def _require(part: str, what: str) -> str:
 
 
 def primary(control: Control) -> str:
-    """``<uuidAction>``: the main entity of a control (``storage-layout.md`` §3 row 1)."""
+    """Use the control's action UUID as its main entity's unique ID."""
     return _require(control.uuid_action, "a control's uuidAction")
 
 
