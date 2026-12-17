@@ -510,3 +510,30 @@ Ship runtime fields and entity callbacks with the platforms that first use
 them, and require the entity plan at entry setup. Keep the core user flow and
 its unexpected-error path direct while preserving the custom takeover setup
 form and later repair behavior.
+
+The integrator committed step 9 as `f474978`. The hooks and all 2,519 custom
+tests passed. The coverage gate reported 98.80% for `_core/config_flow.py`
+because the replacement repair's unexpected-error path was unreached.
+
+## Step 9b — Exercise unexpected replacement repair errors
+
+The repair still receives unexpected library exceptions. A test opens the
+replacement issue through Home Assistant's repair flow manager and injects
+an unexpected probe failure at the Miniserver boundary. It checks that the
+exception is logged, the password form returns with `unknown`, and the issue
+and entry remain intact.
+
+Non-vacuous: tests/repairs/test_replaced.py::test_an_unexpected_probe_error_leaves_the_repair_open fails with drop-unexpected-repair-error.patch applied (1 failed), passes without it (1 passed).
+
+Coverage.py combined the integrator's step 9 data with the new test's
+measured branch coverage. The refreshed `coverage.json` reports 100% for
+`_core/config_flow.py`, and the gate passes for all 71 modules. The three
+in-process repair checks, Mypy, Ruff, and custom build checks passed. The
+full suite still needs the integrator's run because the sandbox blocks
+loopback binds.
+
+STEP 9b READY: test: cover unexpected Miniserver replacement errors
+
+Exercise the replacement repair through Home Assistant so the remaining
+unexpected-error branch is covered and the user can retry without losing
+their entry or dismissing the issue.

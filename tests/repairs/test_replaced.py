@@ -18,21 +18,23 @@ from unittest.mock import patch
 
 import pytest
 from aioloxone.testing import Fault, LlCode401
-from custom_components.loxone_miniserver import config_flow, issues
+from custom_components.loxone_miniserver import config_flow, issues, replaced
 from custom_components.loxone_miniserver import repairs as integration_repairs
 from custom_components.loxone_miniserver._core import config_flow as core_config_flow
 from custom_components.loxone_miniserver.const import CONF_TOKEN, DOMAIN
 from custom_components.loxone_miniserver.issues import ISSUE_DATA_ENTRY_ID, ISSUE_KEY_REPLACED
+from homeassistant.components.repairs import repairs_flow_manager
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
-from homeassistant.const import CONF_PASSWORD, Platform
+from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_USERNAME, Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant.common import MockConfigEntry
 from pytest_homeassistant.components.repairs import process_repair_fix_flow, start_repair_fix_flow
-from tests.conftest import FAKE_SERIAL
+from tests.conftest import FAKE_PASSWORD, FAKE_SERIAL, FAKE_USERNAME
 
 if TYPE_CHECKING:
     from aioloxone.testing import MiniserverHarness
@@ -464,6 +466,35 @@ async def test_a_wrong_password_shows_the_form_again_and_changes_nothing(
     assert entry.unique_id == FAKE_SERIAL
     assert _serial_records(hass, entry.entry_id, FAKE_SERIAL) == serial_records
     assert (DOMAIN, _issue_id(entry.entry_id)) in ir.async_get(hass).issues
+
+
+async def test_an_unexpected_probe_error_leaves_the_repair_open(
+    hass: HomeAssistant, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Log the exception and let the user retry without changing the entry or dismissing the issue."""
+    assert await async_setup_component(hass, DOMAIN, {})
+    data = {CONF_HOST: "192.0.2.10", CONF_PORT: 80, CONF_USERNAME: FAKE_USERNAME, CONF_PASSWORD: FAKE_PASSWORD}
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=FAKE_SERIAL, data=data)
+    entry.add_to_hass(hass)
+    issues.async_raise_miniserver_replaced(hass, entry, new_serial=NEW_SERIAL)
+    assert await async_setup_component(hass, "repairs", {})
+    repairs = repairs_flow_manager(hass)
+    assert repairs is not None
+    issue_id = _issue_id(entry.entry_id)
+    form = await repairs.async_init(DOMAIN, context={"issue_id": issue_id})
+    assert form["step_id"] == "confirm"
+    failure = RuntimeError("Synthetic Miniserver probe failure")
+
+    with patch.object(replaced, "probe", side_effect=failure):
+        retry = await repairs.async_configure(form["flow_id"], {CONF_PASSWORD: "replacement-password"})
+
+    assert retry["type"] is FlowResultType.FORM
+    assert retry["step_id"] == "confirm"
+    assert retry["errors"] == {"base": "unknown"}
+    assert entry.unique_id == FAKE_SERIAL
+    assert entry.data == data
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is not None
+    assert any(record.exc_info and record.exc_info[1] is failure for record in caplog.records)
 
 
 async def test_a_card_naming_no_usable_entry_aborts_before_any_form(
