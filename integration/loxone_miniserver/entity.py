@@ -2,7 +2,7 @@
 
 import functools
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, override
 
 from aioloxone.structure import UNLOCKED, LockState, parse_lock
 from homeassistant.core import callback
@@ -234,6 +234,7 @@ class LoxoneEntity(Entity):
         return self.entity_description.value_fn(self.control, self._values)
 
     @property
+    @override
     def available(self) -> bool:
         """Require a connection, a present control, and the description's availability condition."""
         return (
@@ -244,6 +245,7 @@ class LoxoneEntity(Entity):
         )
 
     @property
+    @override
     def extra_state_attributes(self) -> Mapping[str, Any]:
         """Return the entity's state attributes."""
         return (
@@ -265,6 +267,7 @@ class LoxoneEntity(Entity):
         """Return the current structure applied by the session."""
         return self._runtime.session.structure
 
+    @override
     async def async_added_to_hass(self) -> None:
         """Seed from the snapshot, then subscribe; every handle is released by ``async_on_remove``."""
         await super().async_added_to_hass()

@@ -219,3 +219,58 @@ references in the docs check just as the custom build does. Check the shared
 takeover error messages while verifying that the corrected address is saved.
 Import connection keys at their users, reuse the lock name, and tidy spacing
 left by export cuts.
+
+The integrator committed step 4 as `1146a38`. The hooks and coverage gate
+passed, and the full custom suite reported 2,509 passed.
+
+## Step 5 — Verify the first export's quality claims
+
+Core registers all five rules without individual validators in
+`script/hassfest/quality_scale_validation`. The claims were checked against
+Core's rule list and the repository's cached quality-scale checklists.
+
+- `appropriate-polling` is exempt in PR 1. The manifest declares local push,
+  entities disable polling, and the session delivers state over the WebSocket.
+  Row 26 claims appropriate polling for the health coordinator's 15-minute
+  system-information check.
+- `async-dependency` and `inject-websession` are done. The pinned
+  `aioloxone==0.2.0` uses asyncio and aiohttp. The entry and flow give it
+  Home Assistant's client session, which it uses for HTTP and WebSocket calls.
+  The TLS flow test checks the session and certificate-verification setting.
+- `log-when-unavailable` is done. The Core entry test checks the exact INFO
+  records and availability changes after connection loss and recovery. It also
+  delivers a connection attempt during an outage to check that no additional
+  loss is logged. Row 19 defers the claim for its media-player logging.
+- `test-coverage` is done in PR 1. The Core run covered 653 of 657 lines,
+  with every component file above 95% and all 127 flow lines covered. Row 2
+  resets the claim because its flow covers 155 of 167 lines (92.81%).
+
+The Core entry module drops the export list. Entity and switch overrides carry
+`@override`, and switch descriptions now require their readers and command
+builders. The three tests of the former defaults and sentinel were removed.
+The switch inventory and service tests still exercise the descriptions through
+Home Assistant. In `aioloxone` 0.2.0, `probe` is `ApiKeyInfo | None` and the
+resolved target's serial is `str | None`, so both existing casts are needed.
+
+Non-vacuous: tests_core/loxone_miniserver/test_init.py::test_connection_loss_and_recovery_log_once_each_at_info fails with repeat-loss-on-each-reconnect-attempt.patch applied (1 failed, 5 warnings in 0.49s), passes without it (1 passed, 5 warnings in 0.41s).
+
+Non-vacuous: tests/test_export_core.py::test_real_pr1_claims_only_what_it_can_back fails with drop-measured-pr1-coverage-claim.patch applied (1 failed, 5 warnings in 0.58s), passes without it (1 passed, 5 warnings in 0.48s).
+
+| Gate | Result |
+| --- | --- |
+| Scratch Core PR 1 export, including translations | 69 passed. Lowest line coverage was 96.88%. Core Ruff and Pylint passed. |
+| Scratch Core row 2 export, including translations | 70 passed |
+| `tests_core` and custom quality checks, omitting the socket fixture case | 116 passed, 1 skipped, 1 deselected. Four snapshots matched. |
+| `tests/test_export_core.py` | 186 passed |
+| Custom switch comfort fallback | 1 passed |
+| `test_config_flow_fields_translated` and `tests/test_core_pr1.py` | Sandbox denies loopback binds. |
+| `scripts/check_coverage.py` on the integrator's step 4 report | Passed for 71 modules |
+| Mypy, Ruff, custom build, complete strings, supported controls, entity names, compatibility, and library ref checks | Passed |
+| Full custom suite and hooks | Integrator gates. The loopback and protected-file restrictions recorded in step 1 still apply locally. |
+
+STEP 5 READY: core: record verified quality claims and simplify switch descriptions
+
+Record the first export's push exemption, async library and injected session,
+availability logging, and measured coverage. Adjust later rows when DHCP,
+media-player logging, or health polling changes the evidence. Require the
+switch builders at construction and annotate the inherited entity methods.

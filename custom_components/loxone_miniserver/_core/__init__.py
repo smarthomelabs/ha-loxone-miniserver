@@ -42,16 +42,6 @@ if TYPE_CHECKING:
 
     from ..runtime import LoxoneConfigEntry
 
-__all__ = [
-    "CONFIG_SCHEMA",
-    "async_migrate_entry",
-    "async_remove_config_entry_device",
-    "async_remove_entry",
-    "async_setup",
-    "async_setup_entry",
-    "async_unload_entry",
-]
-
 _LOGGER = logging.getLogger(__name__)
 
 #: Every Miniserver is configured through a config entry.

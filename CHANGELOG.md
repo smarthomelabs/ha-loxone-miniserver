@@ -10,6 +10,9 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Fixed
 
+- Record verified coverage, session injection, and availability logging in the
+  first Core export's quality assessment.
+
 - Use Home Assistant's shared setup labels and connection, authentication, and
   unexpected-error messages.
 

@@ -1,7 +1,7 @@
 """Expose Loxone Switch and TimedSwitch controls as switches."""
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Final, cast
+from typing import TYPE_CHECKING, Any, Final, cast, override
 
 from aioloxone import Command
 from aioloxone.controls.climate import ActiveMode, IRoomControllerV2, parse_override_entries
@@ -205,24 +205,13 @@ def zone_presence_off(_control: Control) -> str:
     return presence_command(enabled=False)
 
 
-def _unknown(_control: Control, _values: Mapping[str, RawValue]) -> bool | None:
-    """Leave the switch state unknown when the description has no reader."""
-    return None
-
-
-def _no_command(_control: Control) -> str:
-    """Reject a write when the description has no command builder."""
-    msg = "a switch row without a command"
-    raise NotImplementedError(msg)
-
-
 @dataclass(frozen=True, kw_only=True)
 class LoxoneSwitchDescription(LoxoneEntityDescription, SwitchEntityDescription):
     """Describe how to read and operate a Loxone switch."""
 
-    is_on_fn: Callable[[Control, Mapping[str, RawValue]], bool | None] = _unknown
-    turn_on_cmd: Callable[[Control], str] = _no_command
-    turn_off_cmd: Callable[[Control], str] = _no_command
+    is_on_fn: Callable[[Control, Mapping[str, RawValue]], bool | None]
+    turn_on_cmd: Callable[[Control], str]
+    turn_off_cmd: Callable[[Control], str]
     writes: bool = True
 
 
@@ -233,15 +222,18 @@ class LoxoneSwitchEntity(LoxoneEntity, SwitchEntity):
     _unrecorded_attributes = SHARED_ATTRIBUTES | _COUNTDOWN  # feature: timed_switch_attributes
 
     @property
+    @override
     def is_on(self) -> bool | None:
         """Return the last reported switch state, if available."""
         return self.entity_description.is_on_fn(self.control, self.values)
 
+    @override
     @loxone_command  # feature: light
     async def async_turn_on(self, **_kwargs: Any) -> None:
         """Send the switch's turn-on command."""
         await self._send(self.entity_description.turn_on_cmd(self.control))
 
+    @override
     @loxone_command  # feature: light
     async def async_turn_off(self, **_kwargs: Any) -> None:
         """Send the switch's turn-off command."""

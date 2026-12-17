@@ -664,12 +664,7 @@ def test_evidence_file_of_a_later_row_downgrades(tmp_path: Path) -> None:
 
 
 def test_real_pr1_claims_only_what_it_can_back() -> None:
-    """PR 1 claims the flow rules and the device rule it can back (the exported
-    flow is at core's 100 %, WP P.22e; the hub registry tests are ported, WP
-    P.22f) and dependency-transparency (aioloxone 0.2.0 is on PyPI from the
-    public repo's release workflow with attestations, pinned in the manifest,
-    WP P.22g), the exemptions hold, and PR 1 is still not ready: brands (not
-    merged) stays todo."""
+    """Check the verified PR 1 claims and the pending brands rule."""
     export = exporter.build_export(REPO_ROOT, 1)
     rules = yaml.safe_load(export.component["quality_scale.yaml"])["rules"]
     assert rules["config-flow-test-coverage"] == "done"
@@ -677,6 +672,11 @@ def test_real_pr1_claims_only_what_it_can_back() -> None:
     assert rules["docs-installation-parameters"] == "done"
     assert rules["devices"] == "done"
     assert rules["dependency-transparency"]["status"] == "done"
+    assert rules["appropriate-polling"]["status"] == "exempt"
+    assert rules["inject-websession"] == "done"
+    assert rules["async-dependency"] == "done"
+    assert rules["log-when-unavailable"] == "done"
+    assert rules["test-coverage"] == "done"
     assert rules["action-setup"]["status"] == "exempt"
     assert rules["docs-actions"]["status"] == "exempt"
     assert rules["docs-triggers"] == {"status": "exempt", "comment": "The integration provides no triggers."}
@@ -709,16 +709,16 @@ def test_builder_refusal_support_starts_with_light(pr: int, *, includes_builder_
 
 
 def test_coverage_claim_is_overridden_until_the_flow_tests_arrive() -> None:
-    """PR 1 exports config-flow-test-coverage done; PRs 2, 3 and later export the
-    row override todo, because their flow tests (DHCP, reauth, reconfigure) are
-    not ported yet and the exported flow sits below 100 % there."""
+    """Keep both coverage claims with the tested PR 1 flow until the later tests arrive."""
     pr1 = yaml.safe_load(exporter.build_export(REPO_ROOT, 1).component["quality_scale.yaml"])["rules"]
     assert pr1["config-flow-test-coverage"] == "done"
+    assert pr1["test-coverage"] == "done"
     for pr, kwargs in ((2, {}), (3, {}), (10, {"with_closure": True})):
         rules = yaml.safe_load(exporter.build_export(REPO_ROOT, pr, **kwargs).component["quality_scale.yaml"])["rules"]
-        claim = rules["config-flow-test-coverage"]
-        status = claim["status"] if isinstance(claim, dict) else claim
-        assert status == "todo", f"PR {pr}"
+        for rule in ("config-flow-test-coverage", "test-coverage"):
+            claim = rules[rule]
+            status = claim["status"] if isinstance(claim, dict) else claim
+            assert status == "todo", f"PR {pr}: {rule}"
 
 
 def test_map_code_claims_name_their_tests() -> None:

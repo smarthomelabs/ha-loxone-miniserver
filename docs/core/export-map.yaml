@@ -467,7 +467,7 @@ prs:
         status: exempt
         comment: The integration registers no actions.
       appropriate-polling:
-        status: done
+        status: exempt
         comment: The Miniserver pushes control state over its WebSocket.
       common-modules: done
       config-flow: {status: done, files: [config_flow.py], tests: [test_config_flow.py, test_reauth.py]}
@@ -500,15 +500,10 @@ prs:
       docs-installation-parameters: done
       entity-unavailable: {status: done, files: [entity.py], tests: [test_switch.py]}
       integration-owner: done
-      # Not claimed yet (P.22f review major 2, option c): the core-layout
-      # test_init.py now proves one info line on loss and one on recovery per
-      # flip (perturbation P4 red), but the in-memory fake reconnects within
-      # the same tick, so no test can hold the link down across a second
-      # failed attempt until aioloxone's FakeClient can refuse reconnects
-      # (library follow-up); "no repeat while down" stays untested. When the
-      # rule is claimed, PRs 19 (media_player), 23 (camera) and 26
-      # (coordinator) must add their own log tests: their availability log
-      # lines live outside entry.py (review minor 3).
+      log-when-unavailable: {status: done, files: [entry.py], tests: [test_init.py]}
+      test-coverage: {status: done, tests: [test_config_flow.py, test_init.py, test_reauth.py, test_switch.py]}
+      async-dependency: {status: done, files: [entry.py], tests: [test_init.py]}
+      inject-websession: {status: done, files: [entry.py, config_flow.py], tests: [test_config_flow.py]}
       parallel-updates: {status: done, files: [switch.py]}
       # Not claimed yet (P.22b review major 1): every entity test_switch.py
       # builds is the main entity of its device (translation_key None,
@@ -536,6 +531,9 @@ prs:
       config-flow-test-coverage:
         status: todo
         comment: The DHCP flow tests arrive with this package's port; the exported config_flow.py is not yet at 100 %.
+      test-coverage:
+        status: todo
+        comment: The exported DHCP tests do not yet cover enough of config_flow.py.
   3:
     title: Reconfigure
     files: []
@@ -624,6 +622,10 @@ prs:
     title: media_player and media diagnostics
     files: [media_player.py, media_diagnostics.py]
     tests: []
+    quality_scale:
+      log-when-unavailable:
+        status: todo
+        comment: The media player availability logging needs its own exported tests.
   20:
     title: Options flow (selective.py only if O-5 says core)
     tier: silver
@@ -632,10 +634,6 @@ prs:
     tests: [test_options_flow_hooks.py, test_optional_plan.py]
     quality_scale:
       docs-configuration-parameters: done
-      # test-coverage not claimed yet (P.22a2 recheck N2): the exporter takes
-      # any core test as backing for it, and the ported suites so far are the
-      # user flow and DHCP only. Claim it when the exported tests_core suite
-      # keeps every module above 95 %.
   21:
     title: diagnostics
     files: [diagnostics.py]
@@ -682,6 +680,10 @@ prs:
     title: Health coordinator, system health, Message Center sensors
     files: [coordinator.py, health.py, system_health.py]
     tests: [test_unmatched.py]
+    quality_scale:
+      appropriate-polling:
+        status: done
+        comment: The health coordinator polls system information every 15 minutes. Control state is pushed.
   27:
     title: send_command and send_secured_command (O-4)
     files: []
@@ -697,6 +699,4 @@ prs:
     files: []
     tests: []
     quality_scale:
-      async-dependency: done
-      inject-websession: done
       strict-typing: done

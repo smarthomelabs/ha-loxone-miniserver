@@ -16,9 +16,7 @@ from aioloxone import (
     Snapshot,
     StateValue,
 )
-from aioloxone.structure import parse_structure
 from aioloxone.testing import SWITCH_ACTION_UUID, FakeClient, Fault
-from homeassistant.components.loxone_miniserver import switch
 from homeassistant.components.loxone_miniserver.const import DOMAIN
 from homeassistant.const import (
     EVENT_STATE_CHANGED,
@@ -290,16 +288,6 @@ async def test_every_writable_row_ships_a_command_builder(
         await _call(hass, "turn_on", entity_id)
         await _call(hass, "turn_off", entity_id)
     assert _writes(loaded.client) == [f"{HALL}/on", f"{HALL}/off", f"{PORCH}/on", f"{PORCH}/off"]
-
-
-def test_an_incomplete_switch_description_refuses_to_write() -> None:
-    """Keep state unknown and reject writes when the description omits its builders."""
-    control = parse_structure(SWITCH_HOUSE).all_controls[HALL]
-    description = switch.LoxoneSwitchDescription(key="incomplete")
-
-    assert description.is_on_fn(control, {}) is None
-    with pytest.raises(NotImplementedError):
-        description.turn_on_cmd(control)
 
 
 STAIR, STAIR_DELAY, STAIR_TOTAL = P + "e031", P + "e032", P + "e033"

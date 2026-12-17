@@ -10,12 +10,12 @@ from typing import Any
 import homeassistant.components.loxone_miniserver as integration
 import pytest
 from aioloxone import (
+    ConnectionChanged,
     ConnectionState,
     LoxoneConnectionError,
     LoxoneError,
     LoxoneUnsupportedError,
     SessionEvent,
-    StructureChanged,
     TokenChanged,
     TokenData,
     Unsubscribe,
@@ -343,6 +343,8 @@ async def test_connection_loss_and_recovery_log_once_each_at_info(
     entity_registry: er.EntityRegistry,
 ) -> None:
     """Log connection loss and recovery once each and update entity availability."""
+    poster = _Posting(serial=MINISERVER_SERIAL)
+    fake_session.add(poster)
     entry = synthetic_entry()
     await setup_entry(hass, entry)
     session = entry.runtime_data.session
@@ -362,8 +364,7 @@ async def test_connection_loss_and_recovery_log_once_each_at_info(
             written.append("-" if event.data["new_state"] is None else event.data["new_state"].state)
             observed.set()
 
-    async def drop_and_wait_for_transitions(count: int) -> None:
-        session.inject(Fault.DROP_TCP)
+    async def wait_for_transitions(count: int) -> None:
         async with asyncio.timeout(5):
             while min(len(flips), len(written)) < count:
                 await observed.wait()
@@ -376,24 +377,32 @@ async def test_connection_loss_and_recovery_log_once_each_at_info(
     caplog.clear()
 
     try:
-        await drop_and_wait_for_transitions(2)
+        session.inject(Fault.DROP_TCP)
+        await wait_for_transitions(2)
         assert session.stats.reconnects == 1
         assert entry.runtime_data.connected is True
         assert session.state is ConnectionState.CONNECTED
 
-        await drop_and_wait_for_transitions(4)
+        session.inject(Fault.DROP_TCP)
+        await wait_for_transitions(4)
         assert session.stats.reconnects == 2
+
+        # A retry changes the session state while the entity is already unavailable.
+        poster.post(ConnectionChanged(state=ConnectionState.RECONNECTING))
+        poster.post(ConnectionChanged(state=ConnectionState.CONNECTING))
+        poster.post(ConnectionChanged(state=ConnectionState.CONNECTED))
+        await wait_for_transitions(6)
     finally:
         unsubscribe_connection()
         unsubscribe_state()
-    assert flips == [False, True, False, True]
-    assert written == [STATE_UNAVAILABLE, "off"] * 2
+    assert flips == [False, True] * 3
+    assert written == [STATE_UNAVAILABLE, "off"] * 3
     ours = _ours(caplog, logging.INFO)
-    assert [r.levelno for r in ours] == [logging.INFO] * 4
+    assert [r.levelno for r in ours] == [logging.INFO] * 6
     assert [r.getMessage().split(";")[0] for r in ours] == [
         f"Lost the connection to the Miniserver (entry {entry.entry_id})",
         f"The connection to the Miniserver (entry {entry.entry_id}) is back",
-    ] * 2
+    ] * 3
 
 
 async def test_newer_major_version_is_a_migration_error(
@@ -531,7 +540,7 @@ async def test_removal_proceeds_when_the_token_cannot_be_revoked(
 class _Posting(FakeClient):
     """Expose event posting on the fake client."""
 
-    def post(self, event: TokenChanged | StructureChanged) -> None:
+    def post(self, event: SessionEvent) -> None:
         """Queue one session event for the entry's subscriber."""
         self._post_event(event)
 
