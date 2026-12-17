@@ -274,3 +274,114 @@ Record the first export's push exemption, async library and injected session,
 availability logging, and measured coverage. Adjust later rows when DHCP,
 media-player logging, or health polling changes the evidence. Require the
 switch builders at construction and annotate the inherited entity methods.
+
+The integrator committed step 5 as `76e4526`. The hooks and coverage gate
+passed, and the full custom suite reported 2,507 passed. Step 6 adds this
+verification report.
+
+## Step 6 — Final verification
+
+The PR 1 export ran in a scratch copy of the Core checkout with its existing
+Python environment (Home Assistant 2027.1.0.dev0). The repository gates used
+the frozen 2026.11.0 environment. The Core run used these commands, with
+`CORE_COPY` and `CORE_PYTHON` pointing to the scratch checkout and Core
+interpreter.
+
+~~~bash
+UV_OFFLINE=1 uv run --frozen python scripts/export_core.py --pr 1 --dest "$CORE_COPY"
+cd "$CORE_COPY"
+"$CORE_PYTHON" -m script.translations develop --all
+"$CORE_PYTHON" -m pytest -q -p no:cacheprovider tests/components/loxone_miniserver
+"$CORE_PYTHON" -m pytest --collect-only -q -p no:cacheprovider tests/components/loxone_miniserver
+"$CORE_PYTHON" -m pytest -q -p no:cacheprovider --basetemp "$CASE_TMP" "$NODE"
+"$CORE_PYTHON" -m coverage run --branch --include='homeassistant/components/loxone_miniserver/*' \
+  -m pytest -q -p no:cacheprovider tests/components/loxone_miniserver
+"$CORE_PYTHON" -m coverage json -o ../core-coverage.json
+"$CORE_PYTHON" -m ruff check --no-cache homeassistant/components/loxone_miniserver tests/components/loxone_miniserver
+"$CORE_PYTHON" -m ruff format --check --no-cache homeassistant/components/loxone_miniserver tests/components/loxone_miniserver
+"$CORE_PYTHON" -m pylint --rcfile=pyproject.toml homeassistant/components/loxone_miniserver tests/components/loxone_miniserver
+~~~
+
+Core compiled translations. The suite reported `69 passed in 2.93s`.
+All 69 collected nodes also passed in separate pytest processes with separate
+temporary directories. The two Ruff checks and Pylint passed on the Core
+export. Coverage ran against the exported Core tests alone.
+
+| Component file | Covered lines | Statements | Line coverage |
+| --- | ---: | ---: | ---: |
+| `__init__.py` | 71 | 71 | 100.00% |
+| `commands.py` | 42 | 42 | 100.00% |
+| `config_flow.py` | 127 | 127 | 100.00% |
+| `const.py` | 18 | 18 | 100.00% |
+| `devices.py` | 32 | 32 | 100.00% |
+| `entity.py` | 116 | 118 | 98.31% |
+| `entry.py` | 80 | 80 | 100.00% |
+| `exceptions.py` | 13 | 13 | 100.00% |
+| `platform_setup.py` | 37 | 38 | 97.37% |
+| `registry.py` | 31 | 32 | 96.88% |
+| `runtime.py` | 22 | 22 | 100.00% |
+| `serial.py` | 6 | 6 | 100.00% |
+| `switch.py` | 50 | 50 | 100.00% |
+| `unique_ids.py` | 8 | 8 | 100.00% |
+| **Total** | **653** | **657** | **99.39%** |
+
+Core branch coverage was 132 of 138 (95.65%). The line counts below use
+`wc -l` on the exported files before Core generates translations. The test
+line counts include Python files only.
+
+| PR 1 export | `d0456fd` | `76e4526` | Difference |
+| --- | ---: | ---: | ---: |
+| Component Python | 1,666 | 1,544 | −122 |
+| Component JSON and YAML | 193 | 193 | 0 |
+| **Component total** | **1,859** | **1,737** | **−122** |
+| Test Python | 2,324 | 2,234 | −90 |
+| **Component and test Python plus the component metadata** | **4,183** | **3,971** | **−212** |
+
+### Export rows 1–29 against `d0456fd`
+
+Each revision used its own exporter. Rows 1–3 and 28–29 exported strictly.
+Rows 5–27 exported with dependency closure. Both versions reported the same
+26 missing health-sensor translation keys for row 4, so a scratch-only
+comparison filtered those diagnostics to inspect the assembled row. Strict
+and closure diagnostics matched across the sweep after accounting for source
+line numbers.
+
+The import probe reproduced the baseline closure errors in rows 5–7
+(missing `FEATURES`) and rows 8–19 (missing `CONF_EXCLUDED`). All other rows
+with a normal export imported successfully on both revisions. With the
+row 4 translation diagnostics filtered, the baseline import also reached
+a binary-sensor constructor error for the missing `value_fn` field. The
+final scratch row 4 package imported with platform loading deferred.
+
+| Compared | Result |
+| --- | --- |
+| Members moved | The capability, exclusion and option gates begin in rows 4, 6 and 7. Pure planning, skipped-row records and synchronous schema lookup begin in row 20. Unmatched-control support begins in row 26. Discovery priority begins in row 2, the device logger in row 25, and the command logger in row 26. |
+| Members removed or replaced | The internal `_plan` is folded into `plan_entry`. The eager module cache and package prefix give way to the loader and schema collector. The six Home Assistant connection-key re-exports, the Core entry export list, and the two switch fallback functions leave the component. |
+| Tests | The schema-gate test moves to row 7, the pure plan and registry-key tests to row 20, and the unmatched test to row 26. The original nested-control unit check is covered by the PR 1 registry test and the row 4 parent-device test. The private plan inspection, threaded UDP source scan, and incomplete switch description test were removed as documented in steps 1, 3 and 5. All remaining test functions are present and all exported snapshots match byte for byte. |
+| Strings | Every translation key is present in the same rows. The edited values are the step 4 shared references and wording. |
+| Claims | Every rule key is present in the same rows. Only the push-polling, async dependency, websession injection, availability logging and coverage claims change, as recorded in step 5. |
+| Manifests and closure files | Identical on all 29 rows. |
+
+### Repository gates
+
+| Gate | Result |
+| --- | --- |
+| `uv run --frozen pytest -q -p no:cacheprovider --no-cov tests_core` | 85 passed, four snapshots matched |
+| `uv run --frozen pytest -q -p no:cacheprovider --no-cov tests/test_export_core.py tests/test_core_pr1.py` | 186 passed. The sandbox denied the PR 1 smoke test fake's loopback bind, reproduced in its child process. The integrator's full suite at `76e4526` passed. |
+| `uv run --frozen python scripts/check_coverage.py` | Passed for 71 modules using the integrator's step 5 report |
+| `uv run --frozen mypy` | No issues in 241 source files |
+| `uv run --frozen ruff check` and `uv run --frozen ruff format --check` | All checks passed, 311 files already formatted |
+| `uv run --frozen python scripts/build_custom.py --check` | Custom component current |
+| `uv run --frozen python scripts/build_strings.py --check --require-complete` | Translations and icons current |
+| `uv run --frozen python scripts/gen_supported.py --check` | Supported controls current |
+| Entity names, compatibility generation and library ref checks | Passed |
+| Full custom suite and hooks | 2,507 passed and hooks green in the integrator's run at `76e4526`. |
+
+STEP 6 READY: docs: record final PR 1 export verification
+
+Record the Core translation build, isolated test runs, per-file coverage and
+size measurements. Reconcile the planned changes against all 29 baseline
+exports and record the existing closure limitations and repository gate
+results.
+
+WP P.23e STATUS: DONE | head 76e4526 (integrator commits) | PR 1 passed all 69 Core tests together and individually, every component file exceeded 95% line coverage, and the 29-row sweep matched the planned changes.
