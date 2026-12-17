@@ -2022,7 +2022,9 @@ def test_real_pr1_ships_only_the_setup_machinery() -> None:
     assert "NOT_WANTED =" not in platform_setup
     assert "NOT_ADVERTISED =" not in platform_setup
     assert "EXCLUDED =" not in platform_setup
-    assert 'READ_ONLY = "read_only"' in platform_setup
+    for member in ("class Unplanned", "unplanned:", "unmatched:", "def plan_entities", "def registry_key"):
+        assert member not in platform_setup
+    assert "def plan_entry(structure: Structure)" in platform_setup
     assert "REFUSED" not in platform_setup
     assert "duplicate-uuid" not in platform_setup
     assert "async_remove_unplanned" not in platform_setup
@@ -2034,7 +2036,19 @@ def test_real_pr1_ships_only_the_setup_machinery() -> None:
     for name in ("def new_id", "def mood", "def state", "def suffixed", "def sub_control", "NEW_SUFFIXES:"):
         assert name not in unique_ids, name
     # PR 1's registry has no later-row sweeps and no energy/climate exclude
-    for name in ("def nothing_built", "def schemas_for", "def unmatched_controls", "def type_unsupported_controls"):
+    for name in (
+        "def nothing_built",
+        "def schemas_for",
+        "def is_unmatched",
+        "def unmatched_controls",
+        "def type_unsupported_controls",
+        "wanted:",
+        "exclude:",
+        "refused:",
+        "def wanted_by",
+        "def excludes",
+        "def refused_by",
+    ):
         assert name not in registry, name
     # the secured path and the unverified signal (P.23b2 Major 2: the whole
     # branch, its parameter, its error keys and the docstring rows are markers,
@@ -2092,8 +2106,7 @@ def test_real_pr1_floors_keep_the_behaviour_it_can_still_show() -> None:
     assert "model=_model_of(control)" in devices
     assert "returncontrol.type" in "".join(devices.split())
     # the write-on-read-only guard survives as the loop's floor
-    assert "row.description.writes" in "".join(platform_setup.split())
-    assert "item.device_control,Unplanned.READ_ONLY" in "".join(platform_setup.split())
+    assert "if row.description.writes and not is_writable(control, UNLOCKED):" in platform_setup
 
 
 @pytest.mark.parametrize(
@@ -2107,20 +2120,28 @@ def test_real_pr1_floors_keep_the_behaviour_it_can_still_show() -> None:
         (5, "def new_id", "unique_ids.py"),
         (5, "ATTR_DEVICE_TYPE_SUB", "const.py"),
         (5, "def meter_model", "devices.py"),
+        (5, "def refused_by", "registry.py"),
+        (5, "def _unplanned_reason", "platform_setup.py"),
+        (6, 'EXCLUDED = "excluded"', "platform_setup.py"),
+        (6, "def excludes", "registry.py"),
         (7, "def sub_control", "unique_ids.py"),
+        (7, "def wanted_by", "registry.py"),
+        (7, "NOT_WANTED", "platform_setup.py"),
         (12, "session.secured_command(command, secured_code)", "commands.py"),
         (12, "CONF_ALARM_CODE_FORMAT", "const.py"),
         (18, "def mood", "unique_ids.py"),
         (18, "SOURCE_INTEGRATION_DISCOVERY", "config_flow.py"),
-        (20, "def _unplanned_reason", "platform_setup.py"),
-        (20, 'EXCLUDED = "excluded"', "platform_setup.py"),
-        (20, "NOT_WANTED", "platform_setup.py"),
+        (20, "def plan_entities", "platform_setup.py"),
+        (20, "def registry_key", "platform_setup.py"),
+        (20, "unplanned: tuple[PlannedEntity, ...]", "platform_setup.py"),
         (20, "CONF_EXCLUDED", "const.py"),
         (24, "async def async_migrate_entry", "__init__.py"),
         (24, "subscribe_structure_changed", "entity.py"),
         (25, "def claim_unique_id", "devices.py"),
         (25, 'REFUSED = "refused"', "platform_setup.py"),
-        (25, "claim_unique_id(hass, row.platform", "platform_setup.py"),
+        (25, "claim_hass, row.platform, item.unique_id, config_entry.entry_id", "platform_setup.py"),
+        (26, "def is_unmatched", "registry.py"),
+        (26, "unmatched: tuple[Control, ...]", "platform_setup.py"),
         (26, "def unmatched_controls", "registry.py"),
         (26, "on_unverified(entity, command, result)", "commands.py"),
     ],

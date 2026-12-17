@@ -108,7 +108,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
             structure=structure,
             hub_device_id=hub.id,
             serial=probe.serial,
-            plan=plan_entry(hass, entry, structure),
+            plan=plan_entry(
+                hass,  # feature: claim_unique_id
+                entry,  # feature: plan_options
+                structure,
+            ),
         )
         events.runtime = runtime
         entry.runtime_data = runtime

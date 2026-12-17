@@ -29,13 +29,12 @@ if TYPE_CHECKING:
 class Unplanned(StrEnum):
     """Describe why an applicable row did not produce an entity."""
 
-    #: The row excludes this control.  # feature: _unplanned_reason
-    EXCLUDED = "excluded"  # feature: _unplanned_reason
+    #: The row excludes this control.
+    EXCLUDED = "excluded"
     #: The entry's options switched it off (``ControlSchema.wanted``).
-    NOT_WANTED = "not_wanted"  # feature: option_disabled_keys
-    #: The control's own named capability detail answers ``false`` (the ventilation ``has*``
-    #: details, ``LC-I.F9-5``) — the second reason the sweep acts, gated on the takeover review.
-    NOT_ADVERTISED = "not_advertised"  # feature: async_remove_unplanned
+    NOT_WANTED = "not_wanted"
+    #: The control's own capability detail answers ``false`` (LC-I.F9-5).
+    NOT_ADVERTISED = "not_advertised"
     READ_ONLY = "read_only"
     #: The duplicate-uuid hook refused the id.  # feature: claim_unique_id
     REFUSED = "refused"  # feature: claim_unique_id
@@ -63,7 +62,7 @@ class PlannedEntity:
 
 @dataclass(frozen=True, slots=True)
 class EntryPlan:
-    """Store the entities and refusals found while planning an entry."""
+    """Store the result of planning an entry."""
 
     entities: tuple[PlannedEntity, ...] = ()
     unplanned: tuple[PlannedEntity, ...] = ()
@@ -97,32 +96,26 @@ def plan_entities(
     options: Mapping[str, Any] | None = None,
 ) -> list[PlannedEntity]:
     """Yield entities permitted by the control, its schema, and the entry options."""
-    return list(_plan(structure, schemas, options or {}, platform=platform).entities)
+    if platform is not None:
+        schemas = tuple(row for row in (all_schemas() if schemas is None else schemas) if row.platform == platform)
+    return list(plan_entry(None, None, structure, schemas=schemas, option_overrides=options).entities)
 
 
 def plan_entry(
-    hass: HomeAssistant,
-    entry: LoxoneConfigEntry,
+    claim_hass: HomeAssistant | None,
+    config_entry: LoxoneConfigEntry | None,
     structure: Structure,
     *,
     schemas: Iterable[ControlSchema] | None = None,
+    option_overrides: Mapping[str, Any] | None = None,
 ) -> EntryPlan:
     """Build the entity plan for the entry."""
-    return _plan(structure, schemas, entry.options, hass=hass, entry_id=entry.entry_id)
-
-
-def _plan(  # noqa: PLR0913 - the planner's inputs, keyword-only beyond the first three
-    structure: Structure,
-    schemas: Iterable[ControlSchema] | None,
-    options: Mapping[str, Any],
-    *,
-    platform: Platform | None = None,
-    hass: HomeAssistant | None = None,
-    entry_id: str | None = None,
-) -> EntryPlan:
-    rows = tuple(all_schemas() if schemas is None else schemas)
-    if platform is not None:
-        rows = tuple(row for row in rows if row.platform == platform)
+    rows = all_schemas()
+    if schemas is not None:  # feature: plan_entities
+        rows = tuple(schemas)
+    row_options = {} if config_entry is None else config_entry.options  # feature: NOT_WANTED
+    if option_overrides is not None:  # feature: plan_entities
+        row_options = option_overrides
     planned: list[PlannedEntity] = []
     unplanned: list[PlannedEntity] = []
     unmatched: list[Control] = []
@@ -133,34 +126,46 @@ def _plan(  # noqa: PLR0913 - the planner's inputs, keyword-only beyond the firs
             unmatched.append(control)
         for row in applying:
             item = PlannedEntity(control, row, device_control(control, structure))
-            if (reason := _unplanned_reason(item, parent, options)) is not None:  # feature: _unplanned_reason
-                unplanned.append(PlannedEntity(item.control, row, item.device_control, reason))
+            if (  # feature: _unplanned_reason
+                _reason := _unplanned_reason(
+                    item,
+                    parent,  # feature: EXCLUDED
+                    row_options,  # feature: NOT_WANTED
+                )
+            ) is not None:
+                unplanned.append(PlannedEntity(control, row, item.device_control, _reason))  # feature: unplanned
                 continue
             if row.description.writes and not is_writable(control, UNLOCKED):
-                unplanned.append(PlannedEntity(control, row, item.device_control, Unplanned.READ_ONLY))
+                unplanned.append(  # feature: unplanned
+                    PlannedEntity(control, row, item.device_control, Unplanned.READ_ONLY)
+                )
                 continue
             if (  # feature: claim_unique_id
-                hass is not None
-                and entry_id is not None
-                and not claim_unique_id(hass, row.platform, item.unique_id, entry_id)
+                claim_hass is not None
+                and config_entry is not None
+                and not claim_unique_id(claim_hass, row.platform, item.unique_id, config_entry.entry_id)
             ):
                 unplanned.append(PlannedEntity(control, row, item.device_control, Unplanned.REFUSED))
                 continue
             planned.append(item)
-    return EntryPlan(tuple(planned), tuple(unplanned), tuple(unmatched))
+    return EntryPlan(
+        tuple(planned),
+        unplanned=tuple(unplanned),  # feature: unplanned
+        unmatched=tuple(unmatched),  # feature: unmatched_controls
+    )
 
 
 def _unplanned_reason(
     item: PlannedEntity,
-    parent: Control | None,
-    options: Mapping[str, Any],
+    row_parent: Control | None,
+    plan_options: Mapping[str, Any],
 ) -> Unplanned | None:
     """Return exclusions from the row, the entry's options or the control's capabilities."""
-    if item.schema.excludes(item.control, parent):
+    if item.schema.excludes(item.control, row_parent):  # feature: EXCLUDED
         return Unplanned.EXCLUDED
-    if not item.schema.wanted_by(item.control, parent, options):
+    if not item.schema.wanted_by(item.control, row_parent, plan_options):  # feature: NOT_WANTED
         return Unplanned.NOT_WANTED
-    if features.control_excluded(options, item.control, parent):  # feature: features
+    if features.control_excluded(plan_options, item.control, row_parent):  # feature: plan_entities
         # An excluding entry option (the selective import, WP-B.26, D18, joins here
         # through features.py) switched it off, so the sweep below removes the
         # entities and emptied devices.

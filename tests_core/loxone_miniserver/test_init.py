@@ -22,7 +22,7 @@ from aioloxone import (
 )
 from aioloxone.structure import parse_structure
 from aioloxone.testing import SWITCH_ACTION_UUID, FakeClient, Fault, default_states, default_structure
-from homeassistant.components.loxone_miniserver import switch, unique_ids
+from homeassistant.components.loxone_miniserver import unique_ids
 from homeassistant.components.loxone_miniserver.const import (
     CONF_PASSWORD,
     CONF_TOKEN,
@@ -30,14 +30,11 @@ from homeassistant.components.loxone_miniserver.const import (
     CONF_TOKEN_VALID_UNTIL,
     DOMAIN,
 )
-from homeassistant.components.loxone_miniserver.devices import device_control
 from homeassistant.components.loxone_miniserver.entity import strip_device_prefix
-from homeassistant.components.loxone_miniserver.platform_setup import PlannedEntity, plan_entities, plan_entry
-from homeassistant.components.loxone_miniserver.registry import ControlSchema, is_unmatched
 from homeassistant.components.loxone_miniserver.runtime import AUTH_FAILURES, LoxoneRuntime, signal_connection
 from homeassistant.components.loxone_miniserver.serial import same_serial
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import ATTR_RESTORED, EVENT_STATE_CHANGED, STATE_UNAVAILABLE, Platform
+from homeassistant.const import ATTR_RESTORED, EVENT_STATE_CHANGED, STATE_UNAVAILABLE
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
@@ -627,95 +624,6 @@ def test_primary_refuses_an_empty_uuid_action() -> None:
     control = replace(_default_control(), uuid_action="")
     with pytest.raises(ValueError, match="must not be empty"):
         unique_ids.primary(control)
-
-
-def test_a_planned_entity_carries_its_frozen_identity() -> None:
-    """Use the row's unique ID builder and platform for the registry key."""
-    control = _default_control()
-    row = switch.SCHEMAS[0]
-    planned = PlannedEntity(control=control, schema=row, device_control=control)
-    assert planned.unique_id == control.uuid_action
-    assert planned.registry_key == (str(Platform.SWITCH), control.uuid_action)
-
-
-def test_plan_entities_answers_the_pure_plan_both_ways() -> None:
-    """Plan entities in structure order with and without a platform filter."""
-    structure = parse_structure(default_structure())
-    row = switch.SCHEMAS[0]
-    assert [item.control.uuid_action for item in plan_entities(structure, schemas=(row,))]
-    filtered = plan_entities(structure, platform=Platform.SWITCH, schemas=(row,))
-    assert [item.control.uuid_action for item in filtered]
-
-
-async def test_the_plan_hands_out_the_device_controls(
-    hass: HomeAssistant,
-    fake_session: SessionSeam,
-) -> None:
-    """List each device-owning control once in plan order."""
-    entry = synthetic_entry()
-    await setup_entry(hass, entry)
-
-    plan = plan_entry(hass, entry, entry.runtime_data.structure)
-
-    assert plan.entities
-    owners = plan.device_controls()
-    assert owners
-    assert len(owners) == len({owner.uuid for owner in owners})
-
-
-def test_a_schema_gate_decides_by_its_own_callable() -> None:
-    """Exercise the schema gates with and without their optional predicates."""
-    control = _default_control()
-    row = switch.SCHEMAS[0]
-    silent = ControlSchema(
-        control_types=row.control_types,
-        platform=row.platform,
-        description=row.description,
-        entity_cls=row.entity_cls,
-        predicate=lambda control_: False,
-    )
-    assert not silent.matches(control)
-    assert row.wanted_by(control, None, {})
-    assert not row.excludes(control, None)
-    assert not row.refused_by(control)
-    gated = ControlSchema(
-        control_types=row.control_types,
-        platform=row.platform,
-        description=row.description,
-        entity_cls=row.entity_cls,
-        wanted=lambda *_: False,
-        exclude=lambda *_: True,
-        refused=lambda *_: True,
-    )
-    assert not gated.wanted_by(control, None, {})
-    assert gated.excludes(control, None)
-    assert gated.refused_by(control)
-
-
-def test_is_unmatched_follows_the_applying_rows() -> None:
-    """Mark a visible control as unmatched when no row applies to it."""
-    control = _default_control()
-    assert is_unmatched(control, [])
-    assert not is_unmatched(control, [switch.SCHEMAS[0]])
-
-
-def test_a_row_refuses_a_sub_control_it_does_not_own_and_the_child_rides_its_parent() -> None:
-    """Skip a sub-control in a top-level row and use its parent's device."""
-    document = json.loads(json.dumps(default_structure()))
-    key = next(k for k, v in document["controls"].items() if v.get("uuidAction") == SWITCH_ACTION_UUID)
-    document["controls"][f"{key}/0"] = {
-        **document["controls"][key],
-        "uuidAction": f"{SWITCH_ACTION_UUID}/0",
-        "name": "Circuit 1",
-    }
-    structure = parse_structure(document)
-    parent = next(c for c in structure.all_controls.values() if c.uuid_action == SWITCH_ACTION_UUID)
-    child = next(c for c in structure.all_controls.values() if c.uuid_action == f"{SWITCH_ACTION_UUID}/0")
-
-    assert child.parent == parent.uuid
-    assert not switch.SCHEMAS[0].matches(child, parent)  # sub_controls=False
-    assert device_control(child, structure) is parent
-    assert device_control(parent, structure) is parent
 
 
 def test_the_device_prefix_is_stripped_once() -> None:

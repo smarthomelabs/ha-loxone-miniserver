@@ -29,6 +29,7 @@ from homeassistant.const import (
 )
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
@@ -131,6 +132,29 @@ async def test_the_switch_inventory(
     for uid in (HALL, PORCH):
         assert built[uid].original_name is None  # the main entity, named by its device
         assert built[uid].entity_category is None
+
+
+async def test_a_nested_switch_is_not_registered(
+    device_registry: dr.DeviceRegistry,
+    entity_registry: er.EntityRegistry,
+    fake_miniserver: Callable[..., Awaitable[Loaded]],
+) -> None:
+    """Keep the parent switch and omit its nested switch and the nested device."""
+    child = f"{HALL}/0"
+    controls = {
+        **SWITCH_HOUSE["controls"],
+        child: {**SWITCH_HOUSE["controls"][HALL], "uuidAction": child, "name": "Nested Switch"},
+    }
+    loaded: Loaded = await fake_miniserver(structure={**SWITCH_HOUSE, "controls": controls}, states={})
+    entries = er.async_entries_for_config_entry(entity_registry, loaded.entry.entry_id)
+
+    parent = device_registry.async_get_device_by_identifier((DOMAIN, HALL), loaded.entry.entry_id)
+    assert parent is not None
+    assert {(entry.unique_id, entry.device_id) for entry in entries if entry.device_id == parent.id} == {
+        (HALL, parent.id)
+    }
+    assert entity_registry.async_get_entity_id("switch", DOMAIN, child) is None
+    assert device_registry.async_get_device_by_identifier((DOMAIN, child), loaded.entry.entry_id) is None
 
 
 async def test_a_switch_reads_back_and_never_assumes(

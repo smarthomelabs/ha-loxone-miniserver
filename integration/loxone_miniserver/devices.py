@@ -127,10 +127,7 @@ class NamedPart(Protocol):
 
 def device_control(control: Control, structure: Structure) -> Control:
     """Use the parent device for a sub-control when its parent is present."""
-    if control.parent is None:
-        return control
-    parent = structure.all_controls.get(control.parent)
-    return control if parent is None else parent
+    return structure.all_controls.get(control.parent, control) if control.parent is not None else control
 
 
 def control_device_info(control: Control, runtime: LoxoneRuntime) -> DeviceInfo:

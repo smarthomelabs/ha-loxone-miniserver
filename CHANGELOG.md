@@ -10,6 +10,9 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Fixed
 
+- Keep planner options, refusal bookkeeping, and unmatched-control reporting
+  with the core exports that use them.
+
 - Use Home Assistant's own reauthentication success translation in core exports.
 
 - Clean up feature markers and empty icon metadata in core exports, and

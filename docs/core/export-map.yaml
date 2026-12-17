@@ -111,6 +111,8 @@ members_from:
     async_migrate_entry: 24
     # Only the later feature hooks need Home Assistant for identity checks.
     repair_hass: 8
+    plan_options: 7
+    claim_unique_id: 25
   exceptions.py:
     UnknownEntryVersionError: 24
   entry.py:
@@ -273,18 +275,28 @@ members_from:
     CONF_EXCLUDED: 20
   platform_setup.py:
     add_entities: 24
-    # PR 1's planner records only read-only refusals. The row predicates and
-    # stale-entity sweep arrive with options in row 20. Duplicate UUID refusals
-    # arrive with the registry check in row 25. `claim_unique_id` and
-    # `unmatched_controls` are no-op rows: they only name the owners of the
-    # markers in this file (the members themselves are scheduled in devices.py
-    # and registry.py).
-    _unplanned_reason: 20
+    # Binary sensors first refuse an unsupported capability, energy first
+    # excludes a known control, and light first reads an option. Recording
+    # skipped entities starts with the options cleanup.
+    Unplanned: 4
+    _unplanned_reason: 4
+    EXCLUDED: 6
+    row_parent: 6
+    NOT_WANTED: 7
+    plan_options: 7
+    config_entry: 7
+    READ_ONLY: 20
+    reason: 20
+    unplanned: 20
+    registry_key: 20
+    plan_entities: 20
+    schemas: 20
+    option_overrides: 20
     option_disabled_keys: 20
     async_remove_unplanned: 20
-    NOT_WANTED: 20
-    NOT_ADVERTISED: 20
+    claim_hass: 25
     claim_unique_id: 25
+    unmatched: 26
     unmatched_controls: 26
   devices.py:
     # M3 (WP P.23b), reshaped in P.23b2 Major 2: the §1.4 area pass ships with
@@ -341,8 +353,15 @@ members_from:
     # health key (26); the entry's own unmatched list is marked in
     # platform_setup.py.
     nothing_built: 6
+    refused: 4
+    refused_by: 4
+    exclude: 6
+    excludes: 6
+    wanted: 7
+    wanted_by: 7
     type_unsupported_controls: 20
     schemas_for: 26
+    is_unmatched: 26
     unmatched_controls: 26
   runtime.py:
     add_entities: 24
@@ -531,7 +550,7 @@ prs:
   4:
     title: binary_sensor and window contacts
     files: [binary_sensor.py, window_contacts.py]
-    tests: []
+    tests: [test_device_ownership.py]
     quality_scale:
       entity-category: {status: done, files: [binary_sensor.py], tests: [test_binary_sensor.py]}
       entity-device-class: {status: done, files: [binary_sensor.py], tests: [test_binary_sensor.py]}
@@ -549,7 +568,7 @@ prs:
   7:
     title: light
     files: [light.py]
-    tests: [test_builder_refusal.py]
+    tests: [test_builder_refusal.py, test_schema_gates.py]
   8:
     title: cover and its entity actions
     files: [cover.py, services.py, services.yaml, features.py]
@@ -607,7 +626,7 @@ prs:
     tier: silver
     files: [options_flow.py, selective.py]
     # the options hooks ship here; their tests ship with them (review P.23a Minor 2)
-    tests: [test_options_flow_hooks.py]
+    tests: [test_options_flow_hooks.py, test_optional_plan.py]
     quality_scale:
       docs-configuration-parameters: done
       # test-coverage not claimed yet (P.22a2 recheck N2): the exporter takes
@@ -659,7 +678,7 @@ prs:
   26:
     title: Health coordinator, system health, Message Center sensors
     files: [coordinator.py, health.py, system_health.py]
-    tests: []
+    tests: [test_unmatched.py]
   27:
     title: send_command and send_secured_command (O-4)
     files: []
