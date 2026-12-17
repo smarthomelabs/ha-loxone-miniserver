@@ -108,6 +108,54 @@ def test_export_guard_checks_written_component_and_test_files(tmp_path: Path) ->
     assert b"# Ported from PyLoxone." in later.tests["test_init.py"]
 
 
+def test_export_guard_rejects_short_internal_ids(tmp_path: Path) -> None:
+    """Report both internal ID shapes and keep other spellings out of the report."""
+    export_map = default_map()
+    export_map["guard_through"] = 1
+    source = '"""Init."""\n\n# See I.7.\n# See J-2.\n# Strings i.7 and j-2.\n'
+    root = make_repo(tmp_path, export_map=export_map, files={"__init__.py": source})
+
+    assert _expect_error(root) == [
+        "component/__init__.py:3: internal export reference 'I.7'",
+        "component/__init__.py:4: internal export reference 'J-2'",
+    ]
+
+
+def test_export_guard_allows_only_the_exact_line_in_its_original_file(tmp_path: Path) -> None:
+    """Allow the schema key on its own line and file only."""
+    export_map = default_map()
+    export_map["guard_through"] = 1
+    export_map["prs"][1]["files"].append("climate.py")
+    allowed = 'key="legacy_room_controller",'
+    source = f'"""Describe a controller."""\n\nSCHEMA = dict(\n    {allowed}\n    enabled=True,\n)\n'
+    root = make_repo(tmp_path, export_map=export_map, files={"climate.py": source})
+    export = exporter.build_export(root, 1)
+    assert allowed.encode() in export.component["climate.py"]
+
+    climate = root / "integration" / DOMAIN / "climate.py"
+    climate.write_text(source.replace(allowed, f"{allowed}  # Added context."), encoding="utf-8")
+    test = root / "tests_core" / DOMAIN / "test_init.py"
+    test.write_text(source, encoding="utf-8")
+    assert _expect_error(root) == [
+        "component/climate.py:4: internal export reference 'legacy'",
+        "tests/test_init.py:4: internal export reference 'legacy'",
+    ]
+
+
+def test_export_guard_reports_references_alongside_other_export_errors(tmp_path: Path) -> None:
+    """Include a quality-scale error and a reference in the same failure."""
+    export_map = default_map()
+    export_map["guard_through"] = 1
+    export_map["prs"][1]["quality_scale"]["no-such-rule"] = "done"
+    source = '"""Init."""\n\n# See WP-A for context.\n'
+    root = make_repo(tmp_path, export_map=export_map, files={"__init__.py": source})
+
+    assert _expect_error(root) == [
+        "quality_scale: PR claim for unknown rule 'no-such-rule'",
+        "component/__init__.py:3: internal export reference 'WP-'",
+    ]
+
+
 def test_real_pr1_fails_when_a_seam_module_is_scheduled_later(tmp_path: Path) -> None:
     """The loud path still exists on the real tree: a module core imports, scheduled later, stops the export by name."""
     root = _real_copy(tmp_path)
@@ -1890,7 +1938,7 @@ def test_real_pr1_entity_ships_no_lock_attributes() -> None:
     assert "SHARED_ATTRIBUTES" not in entity
     assert "_unrecorded_attributes" not in entity
     assert "LOCK_ATTRIBUTES" not in entity
-    assert "**self.entity_description.attrs_fn(" in entity
+    assert "return dict(self.entity_description.attrs_fn(self.control, self._values))" in entity
     assert "_shared_state_attributes" not in entity
     assert "ATTR_LOCKED" not in entity
     for gone in ("ATTR_LOCKED", "ATTR_LOCKED_BY", "ATTR_LOCK_REASON"):
@@ -1923,7 +1971,10 @@ def test_real_diagnostics_row_restores_the_attributes() -> None:
     entity = export.component["entity.py"].decode()
     switch = export.component["switch.py"].decode()
     assert "SHARED_ATTRIBUTES = LOCK_ATTRIBUTES | STATIC_ATTRIBUTES" in entity
-    assert "**self._shared_state_attributes()" in entity
+    assert (
+        "dict(self.entity_description.attrs_fn(self.control, self._values)) | self._shared_state_attributes()"
+        in ast.unparse(ast.parse(entity))
+    )
     assert "ATTR_LOCKED: lock.is_locked" in entity
     assert "_COUNTDOWN: frozenset[str] = frozenset(" in switch
     assert "attrs_fn=timed_switch_attributes," in switch

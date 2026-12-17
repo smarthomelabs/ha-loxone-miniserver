@@ -246,10 +246,10 @@ class LoxoneEntity(Entity):
     @property
     def extra_state_attributes(self) -> Mapping[str, Any]:
         """Return the entity's state attributes."""
-        return {
-            **self.entity_description.attrs_fn(self.control, self._values),
-            **self._shared_state_attributes(),  # feature: _shared_state_attributes
-        }
+        return (
+            dict(self.entity_description.attrs_fn(self.control, self._values))
+            | self._shared_state_attributes()  # feature: _shared_state_attributes
+        )
 
     def _shared_state_attributes(self) -> dict[str, Any]:
         """Return the attributes shared across platforms."""

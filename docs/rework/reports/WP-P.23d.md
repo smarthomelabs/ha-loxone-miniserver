@@ -235,4 +235,44 @@ Register cleanup for the client that was actually constructed. This keeps
 cleanup outside login error mapping and removes the unreachable fallthrough
 that lowered branch coverage for the custom config flow.
 
-WP P.23d STATUS: BLOCKED | head pending integrator commit | Waiting for the integrator's step 4b reply before step 5.
+The integrator committed step 4b as `c4184d6` and reported green hooks,
+2,495 passing tests, and a passing repository coverage gate.
+
+## Step 5 — Export guard and entity attributes
+
+The export guard recognizes uppercase letter-and-number IDs with a dot or
+hyphen, such as `I.7` and `J-2`. PR 1 passes with the existing exceptions,
+which name keys for the older room controller in `climate.py` and
+`strings.json`. The tests verify that an exception applies only to its
+original file and full trimmed line, and that the guard reports a reference
+alongside an earlier quality-scale error in the same failure.
+
+PR 1 now returns a direct `dict(...)` copy of the platform attributes. Row 21
+and the custom build merge the shared attributes afterward, preserving key
+order and the shared values' precedence.
+
+All five `prove_nonvacuous.sh` runs failed with their defects and passed
+after restoration. The probes removed the new ID pattern, let an exception
+apply in every file, let an exception match a line prefix, discarded the
+earlier export error, and restored the one-item dictionary unpacking.
+
+| Gate | Result |
+| --- | --- |
+| PR 1 Core harness, using the step 1 commands | All translations compiled and all 76 tests passed |
+| Core Ruff check and format | All checks passed, 20 files already formatted |
+| `uv run --frozen pytest -q -p no:cacheprovider --no-cov tests_core` | 87 passed, four snapshots passed |
+| `uv run --frozen pytest -q -p no:cacheprovider --no-cov tests/test_export_core.py tests/test_core_pr1.py` | 174 passed. The sandbox denied the fake server's loopback bind in the PR 1 subprocess smoke test. |
+| `uv run --frozen python scripts/check_coverage.py` | Passed for 71 modules using the integrator's step 4b coverage report |
+| `uv run --frozen mypy` | No issues in 237 source files |
+| `uv run --frozen ruff check` and `uv run --frozen ruff format --check` | All checks passed, 307 files already formatted |
+| `uv run --frozen python scripts/build_custom.py --check` | Custom component current |
+| `uv run --frozen python scripts/build_strings.py --check --require-complete` | Translations and icons current |
+| `uv run --frozen python scripts/gen_supported.py --check` | Supported controls current |
+
+STEP 5 READY: core: catch short internal references and simplify entity attributes
+
+Reject short internal IDs and test the file-and-line exception scope and
+diagnostic aggregation. Use a direct dictionary copy for PR 1 attributes
+and keep the shared attribute merge with the row that introduces it.
+
+WP P.23d STATUS: BLOCKED | head pending integrator commit | Waiting for `committed 5` before step 6.

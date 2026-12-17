@@ -91,6 +91,7 @@ CUSTOM_ONLY_NAMES = re.compile(r"legacy_compat|LEGACY_COMPAT|takeover|TAKEOVER",
 #: Absolute spellings of this integration; core-bound code imports itself relatively.
 ABSOLUTE_SELF = ("custom_components", "homeassistant.components.{domain}", "{domain}")
 _INTERNAL_REFERENCE = re.compile(
+    r"(?-i:\b[A-Z][.-]\d+\b)|"
     r"\b(?:WP-|P\.\d|R\d §|D-\d|takeover|legacy|overlay|custom build|custom_components|PyLoxone)|§\d|\.md\b",
     re.IGNORECASE,
 )
