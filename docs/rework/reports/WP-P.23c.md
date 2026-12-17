@@ -274,4 +274,55 @@ build, complete strings, and supported controls checks passed.
 
 STEP 5 READY: core: shorten connection help and explain the hub MAC
 
-WP P.23c STATUS: BLOCKED | head 07c67b4 | Awaiting the integrator's step 5 commit.
+The integrator committed step 5 as `45cc776` and reported green hooks.
+The full suite reported 2,488 passes and one failure under investigation.
+
+## Step 6 — Export finish and connection recovery
+
+- The exporter strips trailing feature markers from retained code and
+  docstrings. Step 1 removed the old prose that carried all 45 embedded
+  docstring markers. The current component and core-layout test source
+  docstrings contain zero markers.
+- Exports omit empty icon files. Rows 1–2 tell the user to remove and add
+  the Miniserver again when reauthentication reaches a different device.
+  The address-editing guidance starts with reconfiguration at row 3.
+- Removing the final keyword argument also removes the formatting comma
+  on the preceding argument. PR 1 emits both the session construction
+  and error translation calls on one line. The plain command path calls
+  the session directly.
+- The hub docstring describes the probe identity and firmware. The hub
+  registry test checks its lack of an area and the control's suggested
+  room area.
+- The setup-retry test observes a live switch before the scanner refuses
+  setup and checks afterward that any remaining switch states are
+  unavailable restored states.
+
+The connection-recovery test records dispatcher notifications on the event
+loop with a `@callback` listener. After each injected disconnect it waits
+for the signal and entity-state records before starting the next cycle.
+It still asserts the four flips, four state writes, and four INFO log
+records in order, and checks both reconnect counts.
+
+The synthetic export test failed with marker stripping disabled and again
+with comma removal disabled. Both runs passed after restoring the fix.
+The setup-retry test failed at its final assertion with platform unload
+disabled and passed after the unload was restored.
+
+`test_connection_loss_and_recovery_log_once_each_at_info` passed **30
+consecutive pytest invocations** with `--frozen -p no:cacheprovider`.
+All 28 rows that exported with closure carried zero retained feature
+markers. Row 4 reported its existing 26 missing health sensor translations.
+
+Core Ruff check and format and core Pylint passed for PR 1. The isolated
+export passed all 76 tests. The core-layout suite plus the takeover
+setup-retry test passed all 87 tests with four passing snapshots.
+
+The exporter suite passed all 166 tests after updating the row 21 assertion
+to compare the recorder assignment independently of format. Mypy, local
+Ruff check and format, and the custom build, complete strings, and supported
+controls checks passed. The subprocess smoke test still fails when the
+sandbox denies its fake server's loopback bind.
+
+STEP 6 READY: core: finish export polish and stabilize recovery test
+
+WP P.23c STATUS: BLOCKED | head 45cc776 | Awaiting the integrator's step 6 commit.

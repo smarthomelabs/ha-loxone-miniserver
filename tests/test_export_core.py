@@ -1079,6 +1079,37 @@ class Pulse:
     ), _expect_error(root)
 
 
+def test_export_strips_retained_feature_markers(tmp_path: Path) -> None:
+    """Keep marked text with its feature while removing the scheduling syntax."""
+    switch = '''"""Switch.
+
+The sensor supplies the second reading.  # feature: sensor
+"""
+
+VALUE = 1  # feature: sensor
+
+
+def send(code):
+    """Send."""
+    return call(
+        "first",
+        code=code,  # feature: sensor
+    )
+'''
+    root = make_repo(tmp_path, files={"switch.py": switch})
+
+    before = exporter.build_export(root, 1).component["switch.py"].decode()
+    after = exporter.build_export(root, 2).component["switch.py"].decode()
+
+    assert "# feature:" not in after
+    assert ast.get_docstring(ast.parse(after)) == "Switch.\n\nThe sensor supplies the second reading."
+    assert "VALUE = 1" in after
+    assert "code=code" in after
+    assert "The sensor supplies the second reading." not in before
+    assert "VALUE = 1" not in before
+    assert 'return call("first")' in before
+
+
 def test_a_marker_on_one_line_of_a_statement_drops_just_that_line(tmp_path: Path) -> None:
     """P.23b2 M2: a marker may sit on one element of a multi-line statement; only that line leaves.
 
@@ -1873,8 +1904,7 @@ def test_real_diagnostics_row_restores_the_attributes() -> None:
     assert "ATTR_LOCKED: lock.is_locked" in entity
     assert "_COUNTDOWN: frozenset[str] = frozenset(" in switch
     assert "attrs_fn=timed_switch_attributes," in switch
-    # the core formatter may parenthesise the long union assignment
-    assert "_unrecorded_attributes=(SHARED_ATTRIBUTES|_COUNTDOWN)" in "".join(switch.split())
+    assert "_unrecorded_attributes = SHARED_ATTRIBUTES | _COUNTDOWN" in ast.unparse(ast.parse(switch))
     strings = _strings(export)
     # the three rows scheduled up to 21 ship their keys; the mute row (23) does not
     assert set(strings.get("entity", {}).get("switch", {})) == {
@@ -1964,12 +1994,14 @@ def test_real_pr1_floors_keep_the_behaviour_it_can_still_show() -> None:
     """PR 1's floors: plain sends, model = control type, read-only rows still refused."""
     export = exporter.build_export(REPO_ROOT, 1)
     commands = export.component["commands.py"].decode()
+    init = export.component["__init__.py"].decode()
     devices = export.component["devices.py"].decode()
     platform_setup = export.component["platform_setup.py"].decode()
     compact = "".join(commands.split())
-    # P.23b2 Major 2: the plain path is a named helper, not a dead store
-    assert "result=await_send_plain(session,command)" in compact
-    assert "returnawaitsession.command(command)" in compact
+    assert "result=awaitsession.command(command)" in compact
+    assert "_send_plain" not in commands
+    assert "session = build_session(hass, entry)" in init
+    assert "raise translate_error(entity, err) from err" in commands
     assert "model=_model_of(control)" in devices
     assert "returncontrol.type" in "".join(devices.split())
     # the write-on-read-only guard survives as the loop's floor
@@ -2023,7 +2055,9 @@ def test_real_guard_and_migration_strings_ride_their_rows() -> None:
 
 def test_real_pr1_drops_the_strings_no_exported_step_reaches() -> None:
     """PR 1 shows no discovered-flow title and reaches no repair: those keys must not ride along."""
-    strings = _strings(exporter.build_export(REPO_ROOT, 1))
+    export = exporter.build_export(REPO_ROOT, 1)
+    strings = _strings(export)
+    assert "icons.json" not in export.component
     assert "flow_title" not in strings["config"]
     # The issues section is keyed on what an exported ``async_create_issue`` can raise; PR 1
     # exports no create site (the replaced repair and the duplicate-uuid hook arrive at row 25),
@@ -2037,8 +2071,14 @@ def test_real_pr1_drops_the_strings_no_exported_step_reaches() -> None:
         "[%key:common::config_flow::abort::already_configured_device%]"
     )
     assert "reconfigure_successful" not in strings["config"]["abort"]
+    two = _strings(exporter.build_export(REPO_ROOT, 2))
+    for subset in (strings, two):
+        mismatch = subset["config"]["abort"]["unique_id_mismatch"]
+        assert "Remove this entry and add the Miniserver again." in mismatch
+        assert "Fix the address" not in mismatch
     three = _strings(exporter.build_export(REPO_ROOT, 3))
     assert "reconfigure_successful" in three["config"]["abort"]
+    assert "Fix the address" in three["config"]["abort"]["unique_id_mismatch"]
     # the firmware exception text is filled from the library floor, not hard-coded
     assert "{minimum_firmware}" in strings["exceptions"]["firmware_unsupported"]["message"]
 

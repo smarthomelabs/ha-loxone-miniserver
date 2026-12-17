@@ -20,7 +20,7 @@ What it writes under ``<dest>/homeassistant/components/loxone_miniserver/``:
   for keys the code computes (an f-string over an enum, an attribute) the key
   set the map declares under ``computed_translation_keys``; a key the exporter
   cannot resolve is an error, not a note;
-* ``icons.json`` reduced to the entity keys and actions that survive;
+* ``icons.json`` reduced to the entity keys and actions that survive, when any remain;
 * ``quality_scale.yaml`` for that PR (plan 2.7): a rule is ``done`` or
   ``exempt`` only when a row up to ``n`` claims it, every other rule ``todo``,
   and ``brands`` stays ``todo`` until the map says the brands PR merged. A
@@ -621,7 +621,7 @@ def test_import_problems(info: ModuleInfo, domain: str, overlay_only: set[str]) 
 
 #: Marker comment that ties a source line to what brings it: a module or a scheduled member.
 FEATURE_MARKER = "feature:"
-_MARKER = re.compile(r"#\s*feature:\s*(?P<owner>[A-Za-z_][A-Za-z0-9_]*)\s*$", re.MULTILINE)
+_MARKER = re.compile(r"[ \t]*#[ \t]*feature:[ \t]*(?P<owner>[A-Za-z_][A-Za-z0-9_]*)[ \t]*(?=\r?$)", re.MULTILINE)
 #: Longest line the exporter writes when it rewrites an import statement.
 _LINE_LIMIT = 120
 #: Core's ruff settings for the two rules the export must pass and this repository
@@ -894,6 +894,26 @@ def _empty_suite(node: ast.stmt, parents: dict[int, ast.AST], removed: set[int])
     return None
 
 
+def _remove_cut_keyword_commas(tree: ast.Module, lines: list[str], removed: set[int]) -> None:
+    """Drop the formatter's magic comma when a cut removes a call's last keyword."""
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call) or not node.keywords or node.end_lineno in removed:
+            continue
+        arguments: list[ast.expr | ast.keyword] = [*node.args, *node.keywords]
+        arguments.sort(key=lambda arg: (arg.lineno, arg.col_offset))
+        if not isinstance(arguments[-1], ast.keyword) or arguments[-1].lineno not in removed:
+            continue
+        last = next((arg for arg in reversed(arguments) if arg.lineno not in removed), None)
+        if last is None or last.end_lineno is None or last.end_col_offset is None:
+            continue
+        line_index = last.end_lineno - 1
+        # AST columns use UTF-8 byte offsets.
+        line = lines[line_index].encode()
+        offset = last.end_col_offset
+        if line[offset : offset + 1] == b",":
+            lines[line_index] = (line[:offset] + line[offset + 1 :]).decode()
+
+
 def cut_module(  # noqa: C901, PLR0912, PLR0915 - one branch per cut rule
     name: str, source: str, *, export_map: ExportMap, pr: int, exported: set[str], modules: set[str]
 ) -> Cut:
@@ -905,7 +925,7 @@ def cut_module(  # noqa: C901, PLR0912, PLR0915 - one branch per cut rule
     is not in the export, and a parameter the map schedules for a later row leaves
     the signature of its function. The imports those cuts leave unused go with
     them, so the rest of the module is what a reviewer of that pull request would
-    expect. A file without cuts comes back byte for byte.
+    expect. Strip feature markers from the lines that remain.
     """
     tree = ast.parse(source)
     lines = source.splitlines(keepends=True)
@@ -936,7 +956,7 @@ def cut_module(  # noqa: C901, PLR0912, PLR0915 - one branch per cut rule
                 labels.append(member)
                 gone.add(member)
     for number, line in enumerate(lines, 1):
-        if not (marker := _MARKER.search(line)) or "# feature:" not in line:
+        if not (marker := _MARKER.search(line)):
             continue
         if _owner(marker["owner"], name, members, pr, exported, modules):
             continue
@@ -981,19 +1001,20 @@ def cut_module(  # noqa: C901, PLR0912, PLR0915 - one branch per cut rule
                 first -= 1
                 removed.add(first)
         _drop_emptied(tree, removed)
+        _remove_cut_keyword_commas(tree, lines, removed)
         out: list[str] = []
         boundaries: set[int] = set()
         for number, line in enumerate(lines, 1):
             if number in removed:
                 boundaries.add(len(out))
                 continue
-            out.append(line)
+            out.append(_MARKER.sub("", line))
         text, dropped = _prune_exports("".join(_settle(out, boundaries)), gone)
         labels += dropped
         text, dropped = _prune_imports(text)
         labels += dropped
     else:
-        text = source
+        text = _MARKER.sub("", source)
     trimmed, parameters = _cut_parameters(text, name, members, pr)
     if parameters:
         # a cut parameter can strand the type its annotation named (P.23b2
@@ -2372,7 +2393,9 @@ def build_export(  # noqa: C901, PLR0912, PLR0915 - the export pipeline in order
     component = {name: texts[name].encode() if name in texts else (core_dir / name).read_bytes() for name in exported}
     component[MANIFEST] = _dump_json(manifest)
     component[STRINGS] = _dump_json(subset)
-    component[ICONS] = _dump_json(reduce_icons(json.loads((core_dir / ICONS).read_text("utf-8")), subset, services))
+    icons = reduce_icons(json.loads((core_dir / ICONS).read_text("utf-8")), subset, services)
+    if icons:
+        component[ICONS] = _dump_json(icons)
     component[QUALITY_SCALE] = quality.text.encode()
     component = _core_style(component)
     tests = _core_style(tests)

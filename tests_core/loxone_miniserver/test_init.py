@@ -321,29 +321,43 @@ async def test_connection_loss_and_recovery_log_once_each_at_info(
     flips: list[bool] = []
     written: list[str] = []
     entity_id = _switch_entity(entity_registry, entry)
+    observed = asyncio.Event()
+
+    @callback
+    def record_connection(connected: bool) -> None:  # noqa: FBT001 - dispatcher payload
+        flips.append(connected)
+        observed.set()
 
     @callback
     def record(event: Event[Any]) -> None:
         if event.data["entity_id"] == entity_id:
             written.append("-" if event.data["new_state"] is None else event.data["new_state"].state)
+            observed.set()
 
-    unsubscribe = async_dispatcher_connect(hass, signal_connection(entry.entry_id), flips.append)
-    hass.bus.async_listen(EVENT_STATE_CHANGED, record)
+    async def drop_and_wait_for_transitions(count: int) -> None:
+        session.inject(Fault.DROP_TCP)
+        async with asyncio.timeout(5):
+            while min(len(flips), len(written)) < count:
+                await observed.wait()
+                observed.clear()
+        await hass.async_block_till_done()
+
+    unsubscribe_connection = async_dispatcher_connect(hass, signal_connection(entry.entry_id), record_connection)
+    unsubscribe_state = hass.bus.async_listen(EVENT_STATE_CHANGED, record)
     caplog.set_level(logging.INFO)
     caplog.clear()
 
-    session.inject(Fault.DROP_TCP)
-    await wait_until(lambda: session.stats.reconnects == 1)
-    await hass.async_block_till_done()
+    try:
+        await drop_and_wait_for_transitions(2)
+        assert session.stats.reconnects == 1
+        assert entry.runtime_data.connected is True
+        assert session.state is ConnectionState.CONNECTED
 
-    assert entry.runtime_data.connected is True  # the fake is back within the tick
-    assert session.state is ConnectionState.CONNECTED
-
-    session.inject(Fault.DROP_TCP)
-    await wait_until(lambda: session.stats.reconnects == 2)
-    await hass.async_block_till_done()
-
-    unsubscribe()
+        await drop_and_wait_for_transitions(4)
+        assert session.stats.reconnects == 2
+    finally:
+        unsubscribe_connection()
+        unsubscribe_state()
     assert flips == [False, True, False, True]
     assert written == [STATE_UNAVAILABLE, "off"] * 2
     ours = _ours(caplog, logging.INFO)

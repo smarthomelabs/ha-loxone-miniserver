@@ -68,6 +68,9 @@ strings_overrides:
     until: 24
     text: "A different Miniserver answered at this entry's address. Remove the Miniserver and add it again."
   - key: [config, abort, unique_id_mismatch]
+    until: 2
+    text: "A different Miniserver answered at this entry's address. Remove this entry and add the Miniserver again."
+  - key: [config, abort, unique_id_mismatch]
     until: 24
     text: "A different Miniserver answered at that address: it is not the one this entry belongs to. Fix the address if the old Miniserver is still in service. If you replaced the hardware, remove this entry and add the new Miniserver as its own entry."
 # What a module carries only from a given PR on: the exporter removes it from an
@@ -335,11 +338,8 @@ members_from:
     # M2 #10 (WP P.23b), reshaped in P.23b2 Major 2: the visualisation-password
     # path (the parameter, the marked secured branch and its helper, its two
     # error keys and the library's refusal word) ships with the alarm panel
-    # that supplies a code (row 12); PR 1 sends every command through
-    # _send_plain. The unverified-write signal ships with the coordinator that
-    # listens for it (row 26); its call sits in _checked behind the marked
-    # line. `wrong_code_key` rebuilds the signature of both functions; the
-    # docstring lines that named the cut keys are marked and went with it.
+    # that supplies a code (row 12). The unverified-write signal ships with
+    # the coordinator that listens for it (row 26).
     secured_code: 12
     _send_secured: 12
     wrong_code_key: 12

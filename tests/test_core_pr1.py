@@ -55,7 +55,6 @@ PR1_FILES: Final = (
     *(f"{name}.py" for name in PR1_MODULES),
     "manifest.json",
     "strings.json",
-    "icons.json",
     "quality_scale.yaml",
 )
 

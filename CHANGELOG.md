@@ -10,6 +10,9 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Fixed
 
+- Clean up feature markers and empty icon metadata in core exports, and
+  match reauthentication guidance to the options in the first two exports.
+
 - Shorten the host and HTTPS field descriptions for setup and reconfiguration.
 
 - Simplify comments and docstrings shared by the custom integration and the

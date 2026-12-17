@@ -113,11 +113,6 @@ def translate_error(  # noqa: PLR0911 - one branch per contract error class
     return _error("command_failed")
 
 
-async def _send_plain(session: MiniserverClient, command: Command) -> CommandResult:
-    """Send one command over the plain path and await its result."""
-    return await session.command(command)
-
-
 async def _send_secured(session: MiniserverClient, command: Command, secured_code: str) -> CommandResult:
     """Send one command with a visualisation password and await its result."""
     return await session.secured_command(command, secured_code)
@@ -144,7 +139,7 @@ async def async_send(
             if secured.verified is False:  # feature: on_unverified
                 on_unverified(entity, command, secured)  # feature: on_unverified
             return secured
-        result = await _send_plain(session, command)
+        result = await session.command(command)
     except LoxoneError as err:
         raise translate_error(
             entity,
