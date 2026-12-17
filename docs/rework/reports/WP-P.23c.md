@@ -325,4 +325,86 @@ sandbox denies its fake server's loopback bind.
 
 STEP 6 READY: core: finish export polish and stabilize recovery test
 
-WP P.23c STATUS: BLOCKED | head 45cc776 | Awaiting the integrator's step 6 commit.
+The integrator committed step 6 as `b4f4bcc` and reported green hooks,
+2,490 passing tests, and a passing coverage gate.
+
+## Step 7 — Coverage of the PR 1 export
+
+After step 6 inlined the plain send, `commands.py` covered 54 of 57
+statements (94.74%). Ported the builder-refusal case to the exported switch
+tests. It supplies a switch description whose builder raises a library
+argument error, calls the real Home Assistant switch service, and verifies
+the translated validation error and the fake Miniserver's empty command
+log. Every final exported component file matches the step 6 export.
+The local core-layout harness aliases the switch module to the instance the
+custom registry uses, so the test exercises the same row in either layout.
+
+Non-vacuity proof from `prove_nonvacuous.sh`.
+`test_a_builder_refusal_is_a_validation_error` failed when the decorator
+re-raised the library error directly and passed after the translation was
+restored.
+
+Coverage from the 77 exported tests alone, on the pinned Home Assistant
+2026.11.0 fixture, covers **732 of 739 statements (99.05%)**.
+
+| Component file | Covered | Statements | Line coverage |
+|---|---:|---:|---:|
+| `__init__.py` | 76 | 76 | 100% |
+| `commands.py` | 56 | 57 | 98.25% |
+| `config_flow.py` | 126 | 126 | 100% |
+| `const.py` | 24 | 24 | 100% |
+| `devices.py` | 41 | 41 | 100% |
+| `entity.py` | 120 | 126 | 95.24% |
+| `entry.py` | 81 | 81 | 100% |
+| `exceptions.py` | 14 | 14 | 100% |
+| `platform_setup.py` | 57 | 57 | 100% |
+| `registry.py` | 41 | 41 | 100% |
+| `runtime.py` | 24 | 24 | 100% |
+| `serial.py` | 6 | 6 | 100% |
+| `switch.py` | 57 | 57 | 100% |
+| `unique_ids.py` | 9 | 9 | 100% |
+
+Each of the 77 collected export tests also passed in a separate pytest
+process.
+
+## Final PR 1 measurements
+
+`wc -l` counts all physical lines. The Python code count excludes docstrings
+and comments. Inline comments are also counted separately.
+
+| Export files | Measure | Base `24211eb` | Final |
+|---|---|---:|---:|
+| Component Python | Physical lines | 2,635 | 1,759 |
+| Component Python | Code lines | 1,278 | 1,251 |
+| Component Python | Comment and docstring lines | 981 | 164 |
+| Component Python | Inline comments | 16 | 6 |
+| Test Python | Physical lines | 2,653 | 2,320 |
+| Test Python | Code lines | 1,726 | 1,800 |
+| Test Python | Comment and docstring lines | 509 | 134 |
+| Test Python | Inline comments | 37 | 26 |
+| Component JSON and YAML | Physical lines | 195 | 194 |
+| Component JSON and YAML | Data lines | 188 | 187 |
+| Component JSON and YAML | Comment lines | 4 | 4 |
+| **Entire export** | **Physical lines** | **5,483** | **4,273** |
+
+## Final verification and handoff
+
+| Check | Result |
+|---|---|
+| Core Ruff check and format and core Pylint | Passed on all 20 exported Python files |
+| Frozen core-layout pytest suite | 87 passed, with four snapshots |
+| Builder-refusal test with the whole repository suite collected | 1 passed |
+| Frozen exporter and subprocess smoke tests | 166 passed. The subprocess smoke test failed while binding the fake server to loopback in the sandbox. |
+| Frozen mypy, local Ruff check and format | Passed |
+| Frozen custom build, complete strings, supported controls, entity names, and compatibility checks | Generated files are current |
+| Library ref check | The resolved library matches its main ref at `4bd565f` |
+| Frozen full-suite coverage gate | Passed for 71 modules using the retained step 6 full-suite coverage artifact |
+
+The integrator reported 2,490 passing full-suite tests and green hooks on
+`b4f4bcc`. Step 7 adds the exported regression test and its local fixture
+alias. The sandbox's loopback and prek cache restrictions leave the final
+full-suite and hook runs to the integrating environment.
+
+STEP 7 READY: tests: cover command-builder rejection in core PR 1
+
+WP P.23c STATUS: BLOCKED | head pending integrator commit | PR 1 coverage and test isolation verified. Final full suite and hooks await the integrator.
