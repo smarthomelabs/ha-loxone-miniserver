@@ -407,4 +407,4 @@ full-suite and hook runs to the integrating environment.
 
 STEP 7 READY: tests: cover command-builder rejection in core PR 1
 
-WP P.23c STATUS: BLOCKED | head pending integrator commit | PR 1 coverage and test isolation verified. Final full suite and hooks await the integrator.
+WP P.23c STATUS: DONE | head 51c960b | Builder steps committed by the integrator (sandbox keeps .git read-only); full suite 2490 passed, coverage gate passed; PR 1 component 1,759 lines, exported tests alone 99.05 %.
