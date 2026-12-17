@@ -462,3 +462,51 @@ Ship planner predicates, parent lookup, schema deduplication, and registry
 keys with their first consumers. Rely on the connection-state guard to avoid
 repeat loss logs, and explain the shared English errors and the HTTPS host
 requirement in the setup guidance.
+
+The integrator committed step 8 as `c2fd3e9`. The hooks and coverage gate
+passed, and the full custom suite reported 2,513 passed.
+
+## Step 9 — Trim the remaining PR 1 helpers
+
+The availability and attribute callbacks ship with the binary sensors in
+row 4. The runtime structure and its update handler ship with contact setup
+in the same row, alongside the existing structure-update test. The hub
+sensors first read the runtime serial in row 5. Entry setup always supplies
+the plan, so the empty-plan default and its two tests went away. Both initial
+setup and dynamic updates still seed subscriptions from the session snapshot.
+
+The user flow logs unexpected connection errors directly, with the original
+error mappings and aborts preserved. The replacement repair's error helper
+ships in row 25. An in-process custom-build check exercised the takeover
+menu's setup form, a rejected password, and a successful retry on the same
+step. Reauth resolves its password label from Home Assistant's common key.
+The DHCP comment ships with discovery in row 2. PR 1 imports `Platform`
+directly, names `jLocked` as `LOCK_STATE_NAME`, and calls
+`plan_entry(structure, schemas)` on one line.
+
+### Reviewer Q&A
+
+**Why does entry setup plan the switches before forwarding the platform?**
+Entry setup uses the platform descriptions to identify which controls will
+produce entities and registers their device-owning controls before forwarding
+platform setup. Each platform then instantiates its entities from that same
+plan. The switch platform is the first consumer, and later platforms use the
+same plan so device registration and entity setup agree on which controls to
+include.
+
+Non-vacuous: tests/test_export_core.py::test_real_pr1_entity_ships_no_lock_attributes fails when the availability callback is exported in PR 1 and passes when it ships in row 4. The relocated structure-update test fails when the session event no longer updates the runtime structure and passes when the write is restored.
+
+| Gate | Result |
+| --- | --- |
+| Scratch Core PR 1 tests and translations | 67 passed. All files exceeded 95% line coverage. The lowest was `entity.py` at 98.13%, and `config_flow.py` reached 100%. Core Ruff check, format, and Pylint passed. |
+| `tests_core`, in-process registry tests, documentation, and strings | 132 passed, 1 skipped, four snapshots matched. |
+| `tests/test_export_core.py` | 198 passed. |
+| Custom wire-fake tests and `tests/test_core_pr1.py` | The sandbox denies the loopback bind. The full custom suite and fresh custom coverage remain for the integrator. |
+| Mypy, Ruff, custom build, complete strings, supported controls, and step 8 integrator coverage report | Passed. |
+
+STEP 9 READY: core: trim unused runtime and config flow machinery from PR 1
+
+Ship runtime fields and entity callbacks with the platforms that first use
+them, and require the entity plan at entry setup. Keep the core user flow and
+its unexpected-error path direct while preserving the custom takeover setup
+form and later repair behavior.

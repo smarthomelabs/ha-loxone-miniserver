@@ -21,14 +21,14 @@ from .const import (
     ATTR_STATE_UUID,
     ATTR_UUID,
     DOMAIN,
-    STATE_LOCKED,
+    LOCK_STATE_NAME,
 )
 from .runtime import signal_connection
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
-    from aioloxone import Snapshot, StateValue, Structure, StructureChanged
+    from aioloxone import StateValue, Structure, StructureChanged
     from aioloxone.structure import Control
     from homeassistant.core import CALLBACK_TYPE
 
@@ -236,12 +236,12 @@ class LoxoneEntity(Entity):
     @property
     @override
     def available(self) -> bool:
-        """Require a connection, a present control, and the description's availability condition."""
+        """Check that the control can report its state."""
         return (
             super().available
             and self._runtime.connected
             and self._present
-            and self.entity_description.available_fn(self)
+            and self.entity_description.available_fn(self)  # feature: available_fn
         )
 
     @property
@@ -273,7 +273,9 @@ class LoxoneEntity(Entity):
         await super().async_added_to_hass()
         snapshot = self._runtime.session.snapshot()
         for name, uuid in self._streams().items():
-            self._subscribe(name, uuid, snapshot)
+            self._subscribe(name, uuid)
+            if snapshot is not None and (seeded := snapshot.states.get(uuid)) is not None:
+                self._apply(name, seeded.value)
         self.async_on_remove(self._unsubscribe_streams)
         self.async_on_remove(
             async_dispatcher_connect(self.hass, signal_connection(self._entry.entry_id), self._on_connection)
@@ -283,14 +285,11 @@ class LoxoneEntity(Entity):
         )
         self._present = self._in_structure()
 
-    def _subscribe(self, name: str, uuid: str, snapshot: Snapshot | None) -> bool:
-        """Subscribe to a state stream and report whether its initial value changed."""
+    def _subscribe(self, name: str, uuid: str) -> None:
+        """Subscribe to a state stream and retain its unsubscribe handle."""
         session = self._runtime.session
         self._stream_unsubs[name] = session.subscribe(uuid, functools.partial(self._on_value, name))
         self._stream_uuids[name] = uuid
-        if snapshot is not None and (seeded := snapshot.states.get(uuid)) is not None:
-            return self._apply(name, seeded.value)
-        return False
 
     @callback
     def _unsubscribe_streams(self) -> None:
@@ -303,7 +302,7 @@ class LoxoneEntity(Entity):
     def _streams(self) -> dict[str, str]:
         """Map each subscribed state name to its stream UUID."""
         states = self.control.states
-        names = (*self.entity_description.state_keys, STATE_LOCKED)
+        names = (*self.entity_description.state_keys, LOCK_STATE_NAME)
         return {name: states[name] for name in names if name in states}
 
     @callback
@@ -314,7 +313,7 @@ class LoxoneEntity(Entity):
 
     def _apply(self, name: str, value: RawValue) -> bool:
         """Store a reported value; return whether anything the entity shows changed."""
-        if name == STATE_LOCKED:
+        if name == LOCK_STATE_NAME:
             lock = parse_lock(value)
             if lock == self._lock_state:
                 return False
@@ -379,7 +378,9 @@ class LoxoneEntity(Entity):
         snapshot = self._runtime.session.snapshot()
         for name, uuid in streams.items():
             if name not in self._stream_unsubs:
-                changed |= self._subscribe(name, uuid, snapshot)
+                self._subscribe(name, uuid)
+                if snapshot is not None and (seeded := snapshot.states.get(uuid)) is not None:
+                    changed |= self._apply(name, seeded.value)
         if self.entity_description.primary:
             primary = self._primary_name(control)
             if primary != self._attr_name:

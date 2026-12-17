@@ -24,6 +24,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, override
 
+from homeassistant.data_entry_flow import FlowResultType
+
 from ._core.config_flow import (
     _FIRMWARE_PLACEHOLDER,
     NO_SERIAL,
@@ -60,4 +62,7 @@ class LoxoneConfigFlow(TakeoverFlowMixin, CoreLoxoneConfigFlow, domain=DOMAIN):
 
     async def async_step_setup(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Show the core connection form, reached from the user menu while a takeover is offered."""
-        return await self._async_connection_form("setup", user_input)
+        result = await super().async_step_user(user_input)
+        if result["type"] is FlowResultType.FORM:
+            result["step_id"] = "setup"
+        return result

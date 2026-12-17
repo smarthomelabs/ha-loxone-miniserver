@@ -149,10 +149,6 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
     @override
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Ask for the Miniserver's address and credentials."""
-        return await self._async_connection_form("user", user_input)
-
-    async def _async_connection_form(self, step_id: str, user_input: dict[str, Any] | None) -> ConfigFlowResult:
-        """Validate the submitted connection details and create the entry."""
         errors: dict[str, str] = {}
         defaults: Mapping[str, Any]
         if user_input is not None:
@@ -165,7 +161,7 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
             defaults = {}
         schema = probatio.Schema({**_connection_schema(defaults), **_credentials_schema(defaults)})
         return self.async_show_form(
-            step_id=step_id, data_schema=schema, errors=errors, description_placeholders=_FIRMWARE_PLACEHOLDER.copy()
+            step_id="user", data_schema=schema, errors=errors, description_placeholders=_FIRMWARE_PLACEHOLDER.copy()
         )
 
     @override
@@ -302,6 +298,7 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
             return None, {"base": "invalid_host"}
         use_tls = bool(data.get(CONF_SSL, DEFAULT_SSL))
         http = async_get_clientsession(self.hass, verify_ssl=bool(data.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL)))
+        errors: dict[str, str] = {}
         async with AsyncExitStack() as cleanup:
             try:
                 # With TLS enabled, use the URL scheme and the shared HTTP client's certificate settings.
@@ -324,8 +321,13 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
                 name = session.structure.ms_info.ms_name
             except AbortFlow:
                 raise
-            except Exception as err:  # noqa: BLE001 - mapped (and the unexpected logged) by _flow_error
-                return None, {"base": _flow_error(err)}
+            except LoxoneError as err:
+                errors["base"] = _library_error_key(err)
+                return None, errors
+            except Exception:
+                _LOGGER.exception("Unexpected error while validating the Miniserver connection")
+                errors["base"] = "unknown"
+                return None, errors
         await self._async_claim_serial(logged_in.serial)
         mapping = token.to_mapping() if token is not None else {}
         return ValidatedMiniserver(serial=logged_in.serial, name=name, token=mapping), {}
@@ -384,13 +386,13 @@ def _flow_error(err: Exception) -> str:
     if not isinstance(err, LoxoneError):
         _LOGGER.exception("Unexpected error while validating the Miniserver connection")
         return "unknown"
-    if isinstance(err, LoxoneConnectionError) and err.reason == PROBE_UNPARSABLE:
-        raise AbortFlow(NO_SERIAL) from err
     return _library_error_key(err)
 
 
 def _library_error_key(err: LoxoneError) -> str:
-    """Map library exceptions to flow errors, checking subclasses first."""
+    """Map library exceptions to flow errors or abort when the serial is missing."""
+    if isinstance(err, LoxoneConnectionError) and err.reason == PROBE_UNPARSABLE:
+        raise AbortFlow(NO_SERIAL) from err
     for kind, key in _AUTH_ERROR_KEYS:
         if isinstance(err, kind):
             return key

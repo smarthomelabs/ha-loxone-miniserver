@@ -97,14 +97,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
         )
         runtime = LoxoneRuntime(
             session=session,
-            structure=structure,
+            structure=structure,  # feature: runtime_structure
             hub_device_id=hub.id,
-            serial=probe.serial,
+            serial=probe.serial,  # feature: runtime_serial
             plan=plan_entry(
-                hass,  # feature: claim_unique_id
-                entry,  # feature: plan_options
                 structure,
                 schemas,
+                claim_hass=hass,  # feature: claim_unique_id
+                config_entry=entry,  # feature: plan_options
             ),
         )
         events.runtime = runtime

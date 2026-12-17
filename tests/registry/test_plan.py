@@ -9,15 +9,13 @@ from __future__ import annotations
 
 import json
 from dataclasses import replace
-from typing import TYPE_CHECKING, Any, Final, cast
+from typing import TYPE_CHECKING, Any, Final
 
 import pytest
 from aioloxone.structure import Structure, parse_structure
 from custom_components.loxone_miniserver import binary_sensor, light, platform_setup, registry, switch
 from custom_components.loxone_miniserver.const import DOMAIN
-from custom_components.loxone_miniserver.platform_setup import EntryPlan, Unplanned, plan_entities, plan_entry
-from custom_components.loxone_miniserver.runtime import LoxoneRuntime
-from homeassistant.const import Platform
+from custom_components.loxone_miniserver.platform_setup import Unplanned, plan_entities, plan_entry
 from homeassistant.core import callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -27,7 +25,6 @@ from tests.registry.conftest import DIMMER, DOWNLIGHT, GARAGE, HALL, KITCHEN, KI
 
 if TYPE_CHECKING:
     from aioloxone.structure import Control
-    from aioloxone.transport import MiniserverClient
     from homeassistant.core import Event, HomeAssistant
     from pytest_homeassistant.common import MockConfigEntry
     from tests.conftest import Loxapp3With, SetupIntegration
@@ -240,17 +237,6 @@ async def test_a_refused_unique_id_gets_no_entity_and_no_device(
     assert [item.control.uuid for item in unplanned if item.schema is GATED_LIGHT] == [DIMMER]
 
 
-def test_a_runtime_starts_with_an_empty_plan(structure: Structure) -> None:
-    """Until the setup plans the entry, ``runtime.plan`` builds nothing (a runtime made elsewhere stays valid)."""
-    runtime = LoxoneRuntime(
-        session=cast("MiniserverClient", None), structure=structure, hub_device_id="hub", serial="serial"
-    )
-
-    assert runtime.plan == EntryPlan()
-    assert runtime.plan.for_platform(Platform.LIGHT) == []
-    assert runtime.plan.device_controls() == []
-
-
 # ------------------------------------------------- what the sweep never removes (review R-1)
 
 
@@ -427,7 +413,7 @@ async def test_a_control_that_is_not_visualised_is_never_unmatched(
     structure = parse_structure(json.dumps(document).encode())
     mock_config_entry.add_to_hass(hass)
 
-    plan = plan_entry(hass, mock_config_entry, structure, schemas=[dummy.SWITCH_ROW])
+    plan = plan_entry(structure, [dummy.SWITCH_ROW], claim_hass=hass, config_entry=mock_config_entry)
 
     assert hidden in structure.all_controls
     assert not structure.all_controls[hidden].visualised

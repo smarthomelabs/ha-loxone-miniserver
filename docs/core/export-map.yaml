@@ -113,6 +113,8 @@ members_from:
     repair_hass: 8
     plan_options: 7
     claim_unique_id: 25
+    runtime_structure: 4
+    runtime_serial: 5
   exceptions.py:
     UnknownEntryVersionError: 24
   entry.py:
@@ -121,6 +123,7 @@ members_from:
     # are marked `# feature: structure_store`; features.py (row 8) is the first
     # module that offers a store to the caller, so the parameter arrives with it.
     structure_store: 8
+    _structure_changed: 4
   config_flow.py:
     # The DHCP step, the confirm step it hands over to, the probe port only they
     # use, the host update whose only caller is the DHCP step, the parameter
@@ -141,6 +144,7 @@ members_from:
     # goes with them (its first caller is async_step_reauth_confirm).
     async_step_reauth*: 1
     _without_token: 1
+    _flow_error: 25
     async_step_reconfigure: 3
     # The bridge takeover card (SOURCE_INTEGRATION_DISCOVERY, whose step lives
     # in the compat overlay's flow) rides with extension.py, row 18; PR 1's
@@ -155,6 +159,12 @@ members_from:
     async_supports_options_flow: 20
     async_get_supported_subentry_types: 28
   entity.py:
+    # Binary-sensor descriptions are the first to supply these callbacks.
+    available_fn: 4
+    _always_available: 4
+    attrs_fn: 4
+    _no_attributes: 4
+    extra_state_attributes: 4
     described_value: 5
     value_fn: 5
     _no_value: 5
@@ -173,9 +183,8 @@ members_from:
     # the state attributes static_attributes_of() copies ride the dynamic
     # entity layer (row 21): nothing before it reads them (review P.23a M2).
     STATIC_ATTRIBUTES: 21
-    # the three lock attributes leave PR 1 too (M4, WP P.23b): the entity's
-    # extra_state_attributes keeps only the platform's own until the
-    # diagnostics row brings the locks back.
+    # The entity exposes platform attributes from row 4 and adds its shared
+    # lock attributes with diagnostics.
     LOCK_ATTRIBUTES: 21
     SHARED_ATTRIBUTES: 21
     _shared_state_attributes: 21
@@ -302,6 +311,7 @@ members_from:
     unmatched: 26
     unmatched_controls: 26
   devices.py:
+    dhcp_mac_comment: 2
     _LOGGER: 25
     # M3 (WP P.23b), reshaped in P.23b2 Major 2: the §1.4 area pass ships with
     # the row that ships the dynamic devices. `_suggested_area`'s marked first
@@ -375,6 +385,9 @@ members_from:
     is_unmatched: 26
     unmatched_controls: 26
   runtime.py:
+    # The contact setup reads the structure and the hub sensors read the serial.
+    structure: 4
+    serial: 5
     add_entities: 24
   commands.py:
     _LOGGER: 26
@@ -560,7 +573,7 @@ prs:
   4:
     title: binary_sensor and window contacts
     files: [binary_sensor.py, window_contacts.py]
-    tests: [test_device_ownership.py]
+    tests: [test_device_ownership.py, test_structure_updates.py]
     quality_scale:
       entity-category: {status: done, files: [binary_sensor.py], tests: [test_binary_sensor.py]}
       entity-device-class: {status: done, files: [binary_sensor.py], tests: [test_binary_sensor.py]}

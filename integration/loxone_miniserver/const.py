@@ -2,7 +2,7 @@
 
 from typing import Final
 
-from homeassistant import const as ha_const
+from homeassistant.const import Platform
 
 DOMAIN = "loxone_miniserver"
 
@@ -61,24 +61,24 @@ CONF_CREATE_AREAS: Final = "create_areas"
 DEFAULT_CREATE_AREAS: Final = True
 CONF_EXCLUDED: Final = "excluded"
 
-PLATFORMS: Final[tuple[ha_const.Platform, ...]] = (
-    ha_const.Platform.ALARM_CONTROL_PANEL,
-    ha_const.Platform.BINARY_SENSOR,
-    ha_const.Platform.BUTTON,
-    ha_const.Platform.CAMERA,
-    ha_const.Platform.CLIMATE,
-    ha_const.Platform.COVER,
-    ha_const.Platform.EVENT,
-    ha_const.Platform.FAN,
-    ha_const.Platform.LIGHT,
-    ha_const.Platform.MEDIA_PLAYER,
-    ha_const.Platform.NUMBER,
-    ha_const.Platform.SCENE,
-    ha_const.Platform.SELECT,
-    ha_const.Platform.SENSOR,
-    ha_const.Platform.SWITCH,
-    ha_const.Platform.TEXT,
-    ha_const.Platform.WEATHER,
+PLATFORMS: Final[tuple[Platform, ...]] = (
+    Platform.ALARM_CONTROL_PANEL,
+    Platform.BINARY_SENSOR,
+    Platform.BUTTON,
+    Platform.CAMERA,
+    Platform.CLIMATE,
+    Platform.COVER,
+    Platform.EVENT,
+    Platform.FAN,
+    Platform.LIGHT,
+    Platform.MEDIA_PLAYER,
+    Platform.NUMBER,
+    Platform.SCENE,
+    Platform.SELECT,
+    Platform.SENSOR,
+    Platform.SWITCH,
+    Platform.TEXT,
+    Platform.WEATHER,
 )
 
 #: Run feature hooks in this order within each entry setup phase.
@@ -97,7 +97,7 @@ FEATURES: Final[tuple[str, ...]] = (
 )
 
 #: State stream name for a control's lock.
-STATE_LOCKED: Final = "jLocked"
+LOCK_STATE_NAME: Final = "jLocked"
 
 ATTR_UUID: Final = "uuid"
 ATTR_DEVICE_TYPE: Final = "device_type"

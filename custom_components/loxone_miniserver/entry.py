@@ -113,7 +113,7 @@ class SessionEvents:
         elif (runtime := self.runtime) is not None:
             if isinstance(event, ConnectionChanged):
                 self._connection_changed(runtime, event)
-            elif isinstance(event, StructureChanged):
+            if isinstance(event, StructureChanged):  # feature: _structure_changed
                 self._structure_changed(runtime, event)
 
     def _token_changed(self, event: TokenChanged) -> None:

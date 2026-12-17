@@ -96,7 +96,7 @@ from homeassistant.util.signal_type import SignalType
 
 from . import unique_ids
 from .commands import async_send
-from .const import DOMAIN, STATE_LOCKED
+from .const import DOMAIN, LOCK_STATE_NAME
 from .entity import LoxoneEntity, LoxoneEntityDescription
 from .features import Feature
 from .runtime import LoxoneConfigEntry, signal_connection
@@ -213,7 +213,7 @@ def eligible_targets(structure: Structure, snapshot: Snapshot | None) -> list[Co
 
 def _lock_of(control: Control, snapshot: Snapshot | None) -> LockState:
     """Return the control's decoded lock from the reported values; unlocked when nothing was reported."""
-    uuid = control.states.get(STATE_LOCKED)
+    uuid = control.states.get(LOCK_STATE_NAME)
     if uuid is None or snapshot is None or (reported := snapshot.states.get(uuid)) is None:
         return UNLOCKED
     return parse_lock(reported.value)
@@ -487,19 +487,19 @@ class _LinkTarget(LoxoneEntity):
     def start(self, hass: HomeAssistant) -> list[Callable[[], None]]:
         """Seed and subscribe ``jLocked``; return the unsubscribe handles to release on unload."""
         self.hass = hass
-        uuid = self.control.states.get(STATE_LOCKED)
+        uuid = self.control.states.get(LOCK_STATE_NAME)
         if uuid is None:
             return []
         session = self.runtime.session
         snapshot = session.snapshot()
         if snapshot is not None and (seeded := snapshot.states.get(uuid)) is not None:
-            self._apply(STATE_LOCKED, seeded.value)
+            self._apply(LOCK_STATE_NAME, seeded.value)
         return [session.subscribe(uuid, self._on_lock)]
 
     @callback
     def _on_lock(self, value: StateValue) -> None:
         """Fold the reported lock in; the write gate reads it on the next send."""
-        self._apply(STATE_LOCKED, value.value)
+        self._apply(LOCK_STATE_NAME, value.value)
 
 
 # ------------------------------------------------------------------ one running link

@@ -30,7 +30,7 @@ from homeassistant.components.loxone_miniserver.const import (
     DOMAIN,
 )
 from homeassistant.components.loxone_miniserver.entity import strip_device_prefix
-from homeassistant.components.loxone_miniserver.runtime import AUTH_FAILURES, LoxoneRuntime, signal_connection
+from homeassistant.components.loxone_miniserver.runtime import AUTH_FAILURES, signal_connection
 from homeassistant.components.loxone_miniserver.serial import same_serial
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import ATTR_RESTORED, CONF_PASSWORD, EVENT_STATE_CHANGED, STATE_UNAVAILABLE
@@ -262,7 +262,9 @@ async def test_two_entries_are_isolated(
     assert entry_one.runtime_data.hub_device_id != entry_two.runtime_data.hub_device_id
     assert entry_one.runtime_data.session is first
     assert entry_two.runtime_data.session is second
-    assert set(entry_one.runtime_data.structure.controls).isdisjoint(entry_two.runtime_data.structure.controls)
+    assert set(entry_one.runtime_data.session.structure.controls).isdisjoint(
+        entry_two.runtime_data.session.structure.controls
+    )
 
     assert await hass.config_entries.async_unload(entry_one.entry_id)
     await hass.async_block_till_done()
@@ -581,22 +583,6 @@ async def test_a_new_token_is_written_to_the_entry_now(
     assert entry.data[CONF_TOKEN_HASH_ALG] == "SHA256"
 
 
-async def test_a_changed_structure_is_adopted_without_a_reload(
-    hass: HomeAssistant,
-    fake_session: SessionSeam,
-) -> None:
-    """Update the runtime structure from the session event without reloading."""
-    poster = _Posting(serial=MINISERVER_SERIAL)
-    fake_session.add(poster)
-    entry = synthetic_entry()
-    await setup_entry(hass, entry)
-    stamp = "2026-02-02 00:00:00"
-
-    poster.set_last_modified(stamp)  # re-parses, applies and posts StructureChanged
-
-    await wait_until(lambda: entry.runtime_data.structure.last_modified == stamp)
-
-
 class _Ends(FakeClient):
     """End the session with a final library error."""
 
@@ -647,9 +633,3 @@ def test_same_serial_matches_nothing_when_a_side_is_absent() -> None:
     assert not same_serial("", None)
     assert not same_serial(MINISERVER_SERIAL, None)
     assert same_serial(MINISERVER_SERIAL, MINISERVER_SERIAL.lower())
-
-
-def test_a_runtime_without_a_plan_reads_the_empty_plan() -> None:
-    """Return an empty entity plan before entry setup builds one."""
-    runtime = LoxoneRuntime(session=None, structure=None, hub_device_id="x", serial="000000000000")
-    assert runtime.plan.entities == ()

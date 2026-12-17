@@ -180,7 +180,7 @@ async def _async_apply_change(hass: HomeAssistant, entry: LoxoneConfigEntry) -> 
         return
     changes = diff(old, new)
     watch.baseline = new
-    new_plan = plan_entry(hass, entry, new, await async_get_schemas(hass))
+    new_plan = plan_entry(new, await async_get_schemas(hass), claim_hass=hass, config_entry=entry)
     kept_rows_moved = _kept_rows(runtime.plan, new) != _kept_rows(new_plan, old)
     extras_moved = _extras_signature(old) != _extras_signature(new)
     if changes.added or changes.removed or changes.changed:

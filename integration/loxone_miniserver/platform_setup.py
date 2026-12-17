@@ -99,15 +99,15 @@ def plan_entities(
     rows = all_schemas() if schemas is None else schemas
     if platform is not None:
         rows = (row for row in rows if row.platform == platform)
-    return list(plan_entry(None, None, structure, rows, option_overrides=options).entities)
+    return list(plan_entry(structure, rows, option_overrides=options).entities)
 
 
 def plan_entry(
-    claim_hass: HomeAssistant | None,
-    config_entry: LoxoneConfigEntry | None,
     structure: Structure,
     schemas: Iterable[ControlSchema],
     *,
+    claim_hass: HomeAssistant | None = None,
+    config_entry: LoxoneConfigEntry | None = None,
     option_overrides: Mapping[str, Any] | None = None,
 ) -> EntryPlan:
     """Build the entity plan for the entry."""

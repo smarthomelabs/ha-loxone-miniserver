@@ -38,7 +38,7 @@
         "title": "Log in to the Miniserver again",
         "description": "The Miniserver refused the stored credentials of the user {username}. Enter that user's current password.",
         "data": {
-          "password": "Password"
+          "password": "[%key:common::config_flow::data::password%]"
         },
         "data_description": {
           "password": "The current password of the Miniserver user named above."

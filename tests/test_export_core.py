@@ -1392,8 +1392,9 @@ def also() -> str:
 
 
 def test_real_pr1_runtime_drops_the_marked_fields_and_imports() -> None:
-    """Part A2 on the real tree: the four per-feature fields and their three type-only imports are gone."""
-    text = exporter.build_export(REPO_ROOT, 1).component["runtime.py"].decode()
+    """Keep the live session and required plan while the later runtime fields are cut."""
+    export = exporter.build_export(REPO_ROOT, 1)
+    text = export.component["runtime.py"].decode()
     for gone in (
         "    health: LoxoneHealthCoordinator",
         "    structure_watch: StructureWatch",
@@ -1401,15 +1402,19 @@ def test_real_pr1_runtime_drops_the_marked_fields_and_imports() -> None:
         "    covers: dict[str, LoxoneCover]",
         "LoxoneCover",
         "StructureWatch",
+        "Structure",
+        "    serial: str",
+        "_no_plan",
     ):
         assert gone not in text, gone
     for kept in (
         "    session: MiniserverClient",
-        "    plan: EntryPlan",
+        "    plan: EntryPlan\n",
         "type LoxoneConfigEntry = ConfigEntry[LoxoneRuntime]",
     ):
         assert kept in text, kept
     assert "if TYPE_CHECKING:" in text  # the rest of the block stays
+    assert b"StructureChanged" not in export.component["entry.py"]
 
 
 def test_real_pr1_config_flow_drops_the_later_steps_and_still_imports(tmp_path: Path) -> None:
@@ -1718,7 +1723,8 @@ def test_the_strict_pr1_export_is_clean_under_cores_ruff(tmp_path: Path) -> None
     formatter = _ruff(core, "format", "--check")
     assert formatter.returncode == 0, formatter.stdout + formatter.stderr
     const = (component_dir / "const.py").read_text(encoding="utf-8")
-    assert "PLATFORMS: Final[tuple[ha_const.Platform, ...]] = (ha_const.Platform.SWITCH,)" in const
+    assert "PLATFORMS: Final[tuple[Platform, ...]] = (Platform.SWITCH,)" in const
+    assert "plan=plan_entry(structure, schemas)," in (component_dir / "__init__.py").read_text(encoding="utf-8")
     runtime = (component_dir / "runtime.py").read_text(encoding="utf-8")
     assert "    from .platform_setup import EntryPlan\n" in runtime
     assert "AddConfigEntryEntitiesCallback" not in runtime
@@ -1831,10 +1837,20 @@ def test_real_pr1_config_flow_mentions_only_the_steps_it_carries() -> None:
     Reauth is not in the list: PR 1 ships it (owner decision, review P.23 B3).
     """
     text = exporter.build_export(REPO_ROOT, 1).component["config_flow.py"].decode()
-    for word in ("reconfigure", "dhcp", "DHCP", "discovered", "updates", "_SOURCES_WINNING_OVER_PROGRESS"):
+    for word in (
+        "reconfigure",
+        "dhcp",
+        "DHCP",
+        "discovered",
+        "updates",
+        "_SOURCES_WINNING_OVER_PROGRESS",
+        "_async_connection_form",
+        "_flow_error",
+    ):
         assert word not in text, word
     assert "async def async_step_reauth" in text
     assert "self._abort_if_unique_id_configured()" in text
+    assert 'errors["base"] = "unknown"' in text
     full = (REPO_ROOT / "integration" / DOMAIN / "config_flow.py").read_text(encoding="utf-8")
     assert "self._discovered_host" in full
     assert "_abort_if_unique_id_configured(updates=" in full
@@ -1849,6 +1865,7 @@ def test_real_pr1_devices_suggests_the_room_area() -> None:
     compact = "".join(devices.split())
     # the suggestion is a function whose floor is Home Assistant's own convention
     assert "suggested_area=_suggested_area(control)," in devices
+    assert "DHCP can track address changes" not in devices
     assert "return(control.room.nameifcontrol.roomisnotNoneandcontrol.room.nameelseUNDEFINED)" in compact
     # the pass, its parameter, its store and its option are all later rows;
     # P.23b2 Major 2: setup ends with the device loop and returns None
@@ -1934,16 +1951,21 @@ def test_real_pr1_switch_ships_only_the_plain_rows() -> None:
 
 
 def test_real_pr1_entity_ships_no_lock_attributes() -> None:
-    """The entity base carries no lock attributes or recorder exclusions."""
+    """The entity base carries no extension callbacks, attributes or recorder exclusions."""
     export = exporter.build_export(REPO_ROOT, 1)
     entity = export.component["entity.py"].decode()
     const = export.component["const.py"].decode()
     assert "SHARED_ATTRIBUTES" not in entity
     assert "_unrecorded_attributes" not in entity
     assert "LOCK_ATTRIBUTES" not in entity
-    assert "return dict(self.entity_description.attrs_fn(self.control, self._values))" in entity
+    assert "extra_state_attributes" not in entity
+    assert "attrs_fn" not in entity
+    assert "available_fn" not in entity
+    assert "_subscribe(self, name: str, uuid: str) -> None:" in entity
     assert "_shared_state_attributes" not in entity
     assert "ATTR_LOCKED" not in entity
+    assert 'LOCK_STATE_NAME: Final = "jLocked"' in const
+    assert "STATE_LOCKED" not in const
     for gone in ("ATTR_LOCKED", "ATTR_LOCKED_BY", "ATTR_LOCK_REASON"):
         assert gone not in const, gone
 
@@ -2131,6 +2153,7 @@ def test_real_pr1_floors_keep_the_behaviour_it_can_still_show() -> None:
     ("pr", "member", "file"),
     [
         (2, "_SOURCES_WINNING_OVER_PROGRESS: Final = (SOURCE_USER,)", "config_flow.py"),
+        (2, "DHCP can track address changes", "devices.py"),
         # row 4 itself does not export yet (health.py's sensor keys are a known
         # pre-existing gap), so everything scheduled at 4 is asserted from the
         # next exportable row
@@ -2143,6 +2166,11 @@ def test_real_pr1_floors_keep_the_behaviour_it_can_still_show() -> None:
         (5, "predicate: Callable[[Control], bool]", "registry.py"),
         (5, "{id(schema): schema for schema in rows}.values()", "registry.py"),
         (5, "def _unplanned_reason", "platform_setup.py"),
+        (5, "    structure: Structure", "runtime.py"),
+        (5, "    serial: str", "runtime.py"),
+        (5, "runtime.structure = runtime.session.structure", "entry.py"),
+        (5, "available_fn: Callable", "entity.py"),
+        (5, "attrs_fn: Callable", "entity.py"),
         (6, 'EXCLUDED = "excluded"', "platform_setup.py"),
         (6, "def excludes", "registry.py"),
         (6, "def parent_of", "registry.py"),
@@ -2162,6 +2190,7 @@ def test_real_pr1_floors_keep_the_behaviour_it_can_still_show() -> None:
         (24, "async def async_migrate_entry", "__init__.py"),
         (24, "subscribe_structure_changed", "entity.py"),
         (25, "def claim_unique_id", "devices.py"),
+        (25, "def _flow_error", "config_flow.py"),
         (25, "_LOGGER = logging.getLogger(__name__)", "devices.py"),
         (25, 'REFUSED = "refused"', "platform_setup.py"),
         (25, "claim_hass, row.platform, item.unique_id, config_entry.entry_id", "platform_setup.py"),
@@ -2201,6 +2230,7 @@ def test_real_pr1_uses_home_assistants_config_labels_and_errors() -> None:
             config["step"]["user"]["data"],
             custom["step"]["user"]["data"],
         ),
+        ("data", ("password",), config["step"]["reauth_confirm"]["data"], custom["step"]["reauth_confirm"]["data"]),
         ("error", ("cannot_connect", "invalid_auth", "unknown"), config["error"], custom["error"]),
     ):
         references = {key: f"[%key:common::config_flow::{section}::{key}%]" for key in keys}
