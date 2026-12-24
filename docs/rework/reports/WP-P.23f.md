@@ -61,9 +61,9 @@ The integrator committed step 2 as `7dd8326` with green hooks, 2,523 tests
 passing, and a refreshed coverage report that passed the gate.
 
 - The validation helper returns form error dictionaries directly. The config
-  flow and replacement repair decide explicitly when to abort for a missing
-  serial. Both keep their existing `no_serial` result, and the error mapper
-  returns only error keys.
+  flow makes the `no_serial` abort decision, and the error mapper returns only
+  error keys. Step 3 routed the replacement repair through a separate
+  `no_serial` abort. Step 3b restores the repair's retry behavior.
 - Schema collection yields the descriptions directly in PR 1. Later rows
   still deduplicate shared descriptions by identity. Control matching returns
   the predicate expression and session dispatch tests the event type and
@@ -96,3 +96,29 @@ Keep flow abort decisions at their callers, and simplify the schema, event
 dispatch, and planner code that PR 1 ships. Use Home Assistant's required
 marker throughout the connection form so the certificate field remains
 conditional on HTTPS in every build.
+
+## Step 3b — Keep the replacement repair open when the probe has no serial
+
+The integrator committed step 3 as `9d9d5fe` with green hooks and 2,525 passing
+tests. The refreshed coverage report gave `replaced.py` 94.44%. Its four
+missing lines and three missing branches were in the special abort handling.
+
+An incomplete probe now uses the repair's existing error mapping and shows
+`cannot_connect` on the same confirmation form. The config flow still aborts
+with `no_serial`. The regression test submits through Home Assistant's repair
+flow manager and checks the flow ID, error, stored entry, and open issue.
+
+Non-vacuous: tests/repairs/test_replaced.py::test_a_probe_without_serial_leaves_the_repair_open fails with restore-repair-missing-serial-abort.patch applied (1 failed, 5 warnings in 0.42s), passes without it (1 passed, 5 warnings in 0.28s). The custom component was rebuilt for each run.
+
+Fresh targeted coverage exercised the error mapper call and the branch that
+returns the retry form. The core-port and selected repair tests reported 87
+passes and four matching snapshots. Four focused exporter tests passed. Mypy,
+Ruff check and format, and the generated custom build check passed. The full
+coverage gate awaits the integrator's refreshed suite result for step 3b.
+
+STEP 3b READY: repairs: keep the replacement form open after an incomplete probe
+
+Map a probe with no serial to the existing `cannot_connect` error so the user
+can retry without reopening the repair. Exercise the retry through Home
+Assistant's repair flow manager and keep the setup flow's serial abort at its
+caller.

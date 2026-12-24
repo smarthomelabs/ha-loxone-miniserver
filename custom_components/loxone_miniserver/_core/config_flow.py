@@ -321,7 +321,7 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
             except AbortFlow:
                 raise
             except LoxoneError as err:
-                if _probe_has_no_serial(err):
+                if isinstance(err, LoxoneConnectionError) and err.reason == PROBE_UNPARSABLE:
                     raise AbortFlow(NO_SERIAL) from err
                 return None, {"base": _library_error_key(err)}
             except Exception:
@@ -386,11 +386,6 @@ def _flow_error(err: Exception) -> str:
         _LOGGER.exception("Unexpected error while validating the Miniserver connection")
         return "unknown"
     return _library_error_key(err)
-
-
-def _probe_has_no_serial(err: Exception) -> bool:
-    """Return whether the probe response could not provide a serial."""
-    return isinstance(err, LoxoneConnectionError) and err.reason == PROBE_UNPARSABLE
 
 
 def _library_error_key(err: LoxoneError) -> str:

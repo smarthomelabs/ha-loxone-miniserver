@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Any, Final
 from unittest.mock import patch
 
 import pytest
+from aioloxone import LoxoneConnectionError
 from aioloxone.testing import Fault, LlCode401
 from custom_components.loxone_miniserver import config_flow, issues, replaced
 from custom_components.loxone_miniserver import repairs as integration_repairs
@@ -495,6 +496,32 @@ async def test_an_unexpected_probe_error_leaves_the_repair_open(
     assert entry.data == data
     assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is not None
     assert any(record.exc_info and record.exc_info[1] is failure for record in caplog.records)
+
+
+async def test_a_probe_without_serial_leaves_the_repair_open(hass: HomeAssistant) -> None:
+    """An incomplete identity response lets the user retry the same repair."""
+    assert await async_setup_component(hass, DOMAIN, {})
+    data = {CONF_HOST: "192.0.2.10", CONF_PORT: 80, CONF_USERNAME: FAKE_USERNAME, CONF_PASSWORD: FAKE_PASSWORD}
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=FAKE_SERIAL, data=data)
+    entry.add_to_hass(hass)
+    issues.async_raise_miniserver_replaced(hass, entry, new_serial=NEW_SERIAL)
+    assert await async_setup_component(hass, "repairs", {})
+    repairs = repairs_flow_manager(hass)
+    assert repairs is not None
+    issue_id = _issue_id(entry.entry_id)
+    form = await repairs.async_init(DOMAIN, context={"issue_id": issue_id})
+    failure = LoxoneConnectionError("Synthetic probe response has no serial", reason="probe-reply-unparsable")
+
+    with patch.object(replaced, "probe", side_effect=failure):
+        retry = await repairs.async_configure(form["flow_id"], {CONF_PASSWORD: "replacement-password"})
+
+    assert retry["type"] is FlowResultType.FORM
+    assert retry["step_id"] == "confirm"
+    assert retry["flow_id"] == form["flow_id"]
+    assert retry["errors"] == {"base": "cannot_connect"}
+    assert entry.unique_id == FAKE_SERIAL
+    assert entry.data == data
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is not None
 
 
 async def test_a_card_naming_no_usable_entry_aborts_before_any_form(
