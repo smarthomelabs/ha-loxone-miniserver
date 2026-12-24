@@ -31,6 +31,7 @@ from ._core.config_flow import (
     NO_SERIAL,
     ValidatedMiniserver,
     _flow_error,
+    _probe_has_no_serial,
     _without_token,
 )
 from ._core.config_flow import LoxoneConfigFlow as CoreLoxoneConfigFlow
@@ -46,6 +47,7 @@ __all__ = [
     "LoxoneConfigFlow",
     "ValidatedMiniserver",
     "_flow_error",
+    "_probe_has_no_serial",
     "_without_token",
 ]
 

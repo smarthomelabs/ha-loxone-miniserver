@@ -131,21 +131,24 @@ def plan_entry(
         if is_unmatched(control, applying):  # feature: unmatched_controls
             unmatched.append(control)
         for row in applying:
-            item = PlannedEntity(control, row, device_control(control, structure))
             if (  # feature: _unplanned_reason
                 _reason := _unplanned_reason(
-                    item,
+                    control,
+                    row,
                     parent,  # feature: EXCLUDED
                     row_options,  # feature: NOT_WANTED
                 )
             ) is not None:
-                unplanned.append(PlannedEntity(control, row, item.device_control, _reason))  # feature: unplanned
+                unplanned.append(  # feature: unplanned
+                    PlannedEntity(control, row, device_control(control, structure), _reason)
+                )
                 continue
             if row.description.writes and not is_writable(control, UNLOCKED):
                 unplanned.append(  # feature: unplanned
-                    PlannedEntity(control, row, item.device_control, Unplanned.READ_ONLY)
+                    PlannedEntity(control, row, device_control(control, structure), Unplanned.READ_ONLY)
                 )
                 continue
+            item = PlannedEntity(control, row, device_control(control, structure))
             if (  # feature: claim_unique_id
                 claim_hass is not None
                 and config_entry is not None
@@ -162,21 +165,22 @@ def plan_entry(
 
 
 def _unplanned_reason(
-    item: PlannedEntity,
+    control: Control,
+    row: ControlSchema,
     row_parent: Control | None,
     plan_options: Mapping[str, Any],
 ) -> Unplanned | None:
     """Return exclusions from the row, the entry's options or the control's capabilities."""
-    if item.schema.excludes(item.control, row_parent):  # feature: EXCLUDED
+    if row.excludes(control, row_parent):  # feature: EXCLUDED
         return Unplanned.EXCLUDED
-    if not item.schema.wanted_by(item.control, row_parent, plan_options):  # feature: NOT_WANTED
+    if not row.wanted_by(control, row_parent, plan_options):  # feature: NOT_WANTED
         return Unplanned.NOT_WANTED
-    if features.control_excluded(plan_options, item.control, row_parent):  # feature: plan_entities
+    if features.control_excluded(plan_options, control, row_parent):  # feature: plan_entities
         # An excluding entry option (the selective import, WP-B.26, D18, joins here
         # through features.py) switched it off, so the sweep below removes the
         # entities and emptied devices.
         return Unplanned.NOT_WANTED
-    if item.schema.refused_by(item.control):
+    if row.refused_by(control):
         # The control's own named capability detail answers false (the ventilation has*
         # details, LC-I.F9-5): the block refuses the feature on itself.
         return Unplanned.NOT_ADVERTISED

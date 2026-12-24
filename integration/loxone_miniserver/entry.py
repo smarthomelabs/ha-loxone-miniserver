@@ -110,11 +110,10 @@ class SessionEvents:
             self._token_changed(event)
         elif isinstance(event, AuthRequired):
             self._start_reauth()
-        elif (runtime := self.runtime) is not None:
-            if isinstance(event, ConnectionChanged):
-                self._connection_changed(runtime, event)
-            if isinstance(event, StructureChanged):  # feature: _structure_changed
-                self._structure_changed(runtime, event)
+        elif isinstance(event, ConnectionChanged) and (runtime := self.runtime) is not None:
+            self._connection_changed(runtime, event)
+        if isinstance(event, StructureChanged) and (runtime := self.runtime) is not None:  # feature: _structure_changed
+            self._structure_changed(runtime, event)
 
     def _token_changed(self, event: TokenChanged) -> None:
         """Persist the refreshed token without reloading the entry."""

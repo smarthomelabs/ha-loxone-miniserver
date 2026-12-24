@@ -54,3 +54,45 @@ Let Home Assistant supply the unset value so the same integration source works
 on the pinned release and core development checkout without deprecated imports.
 Keep room suggestions in the early exports and let the custom build and later
 exports continue to place devices through the area pass.
+
+## Step 3 — Simplify configuration and setup
+
+The integrator committed step 2 as `7dd8326` with green hooks, 2,523 tests
+passing, and a refreshed coverage report that passed the gate.
+
+- The validation helper returns form error dictionaries directly. The config
+  flow and replacement repair decide explicitly when to abort for a missing
+  serial. Both keep their existing `no_serial` result, and the error mapper
+  returns only error keys.
+- Schema collection yields the descriptions directly in PR 1. Later rows
+  still deduplicate shared descriptions by identity. Control matching returns
+  the predicate expression and session dispatch tests the event type and
+  runtime together. The planner checks writability before constructing a
+  planned entity and preserves the priority of skipped-row reasons.
+- The connection form uses Home Assistant's `Required` marker throughout.
+  The certificate field remains conditional on HTTPS in the custom build and
+  every core export. Both the pinned Home Assistant and the core development
+  checkout support `visible=` on Home Assistant's schema markers.
+
+Non-vacuous: tests/test_export_core.py::test_real_core_forms_use_one_required_marker[1] fails with omit-certificate-visibility.patch applied (1 failed, 5 warnings in 0.91s), passes without it (1 passed, 5 warnings in 0.78s).
+
+Non-vacuous: tests/test_export_core.py::test_real_core_forms_use_one_required_marker[1] fails with mix-required-markers.patch applied (1 failed, 5 warnings in 0.88s), passes without it (1 passed, 5 warnings in 0.78s).
+
+Non-vacuous: tests/test_export_core.py::test_real_core_forms_use_one_required_marker[29] fails with omit-certificate-visibility.patch applied (1 failed, 5 warnings in 1.45s), passes without it (1 passed, 5 warnings in 1.30s).
+
+Non-vacuous: tests/test_export_core.py::test_real_core_forms_use_one_required_marker[29] fails with mix-required-markers.patch applied (1 failed, 5 warnings in 1.36s), passes without it (1 passed, 5 warnings in 1.28s).
+
+The core-port suite, custom certificate visibility test, and five planner
+cases reported 90 passes and four matching snapshots. Mypy passed on 242
+source files. Ruff check and format, generated custom files, complete strings,
+and supported controls all passed their checks. The coverage gate passed for
+71 modules using the integrator's step 2 artifact.
+
+The complete exporter suite reported `203 passed, 5 warnings in 154.19s`.
+
+STEP 3 READY: core: simplify configuration and setup paths
+
+Keep flow abort decisions at their callers, and simplify the schema, event
+dispatch, and planner code that PR 1 ships. Use Home Assistant's required
+marker throughout the connection form so the certificate field remains
+conditional on HTTPS in every build.

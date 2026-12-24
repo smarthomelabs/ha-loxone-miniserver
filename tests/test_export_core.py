@@ -1850,7 +1850,7 @@ def test_real_pr1_config_flow_mentions_only_the_steps_it_carries() -> None:
         assert word not in text, word
     assert "async def async_step_reauth" in text
     assert "self._abort_if_unique_id_configured()" in text
-    assert 'errors["base"] = "unknown"' in text
+    assert 'return None, {"base": "unknown"}' in text
     full = (REPO_ROOT / "integration" / DOMAIN / "config_flow.py").read_text(encoding="utf-8")
     assert "self._discovered_host" in full
     assert "_abort_if_unique_id_configured(updates=" in full
@@ -1871,6 +1871,17 @@ def test_real_core_exports_avoid_deprecated_undefined_imports(pr: int) -> None:
         if alias.name in {"UNDEFINED", "UndefinedType"}
     }
     assert not deprecated_imports
+
+
+@pytest.mark.parametrize("pr", [1, 29])
+def test_real_core_forms_use_one_required_marker(pr: int) -> None:
+    """Use Home Assistant's schema markers and keep conditional certificate verification."""
+    export = exporter.build_export(REPO_ROOT, pr, with_closure=True)
+    flow = export.component["config_flow.py"].decode()
+    assert "from homeassistant.data_entry_flow import AbortFlow, Required" in flow
+    assert "probatio.Required(" not in flow
+    assert "probatio.Optional(" not in flow
+    assert 'visible={"field": CONF_SSL, "value": True}' in flow
 
 
 def test_real_pr1_devices_suggests_the_room_area() -> None:
@@ -2182,7 +2193,7 @@ def test_real_pr1_floors_keep_the_behaviour_it_can_still_show() -> None:
         (5, "def meter_model", "devices.py"),
         (5, "def refused_by", "registry.py"),
         (5, "predicate: Callable[[Control], bool]", "registry.py"),
-        (5, "{id(schema): schema for schema in rows}.values()", "registry.py"),
+        (5, "{id(schema): schema for module in modules for schema in module.SCHEMAS}", "registry.py"),
         (5, "def _unplanned_reason", "platform_setup.py"),
         (5, "    structure: Structure", "runtime.py"),
         (5, "    serial: str", "runtime.py"),

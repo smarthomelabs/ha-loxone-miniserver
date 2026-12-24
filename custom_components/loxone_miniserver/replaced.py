@@ -56,7 +56,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, format_mac
 from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType
 
-from .config_flow import _FIRMWARE_PLACEHOLDER, NO_SERIAL, _flow_error, _without_token
+from .config_flow import _FIRMWARE_PLACEHOLDER, NO_SERIAL, _flow_error, _probe_has_no_serial, _without_token
 from .const import DEFAULT_SSL, DEFAULT_VERIFY_SSL, DOMAIN
 from .devices import miniserver_url
 from .issues import ISSUE_DATA_ENTRY_ID, ISSUE_KEY_REPLACED
@@ -156,8 +156,8 @@ class MiniserverReplacedFixFlow(RepairsFlow):
 
         One validation, one broad catch mapped by :func:`._flow_error` (the
         config flow's m6 rule); a refusal shows the form again with the error
-        and has changed nothing. The ``no_serial`` abort of the probe reads as
-        ``cannot_connect`` here: this form has no serial abort of its own.
+        and has changed nothing. A probe that cannot provide a serial aborts
+        before any changes.
         """
         entry = self._entry()
         if entry is None:
@@ -196,6 +196,8 @@ class MiniserverReplacedFixFlow(RepairsFlow):
                 raise
             error = "cannot_connect"
         except Exception as err:  # noqa: BLE001 - mapped (and the unexpected logged) by _flow_error
+            if _probe_has_no_serial(err):
+                return self.async_abort(reason=NO_SERIAL)
             error = _flow_error(err)
         finally:
             if session is not None:
