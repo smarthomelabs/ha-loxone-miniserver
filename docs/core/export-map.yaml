@@ -314,11 +314,11 @@ members_from:
     dhcp_mac_comment: 2
     _LOGGER: 25
     # M3 (WP P.23b), reshaped in P.23b2 Major 2: the §1.4 area pass ships with
-    # the row that ships the dynamic devices. `_suggested_area`'s marked first
-    # line (no suggestion while the pass owns areas) leaves PR 1 with Home
-    # Assistant's own convention; the marked delegating call line at the end of
-    # async_setup_control_devices and the create_areas parameter leave with the
-    # pass itself. PR 1's setup ends with the device loop and returns None.
+    # the row that ships the dynamic devices. The early return in
+    # control_device_info leaves the suggestion unset once the pass owns areas.
+    # The delegating call at the end of async_setup_control_devices and the
+    # create_areas parameter leave with the pass itself. PR 1's setup ends with
+    # the device loop and returns None.
     create_areas: 24
     async_apply_room_areas: 24
     async_seed_room_areas: 24

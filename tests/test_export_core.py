@@ -1856,20 +1856,35 @@ def test_real_pr1_config_flow_mentions_only_the_steps_it_carries() -> None:
     assert "_abort_if_unique_id_configured(updates=" in full
 
 
+@pytest.mark.parametrize("pr", [1, 24, 29])
+def test_real_core_exports_avoid_deprecated_undefined_imports(pr: int) -> None:
+    """The core export does not import either deprecated Home Assistant sentinel alias."""
+    export = exporter.build_export(REPO_ROOT, pr, with_closure=True)
+    deprecated_imports = {
+        (name, alias.name)
+        for files in (export.component, export.tests)
+        for name, content in files.items()
+        if name.endswith(".py")
+        for node in ast.walk(ast.parse(content))
+        if isinstance(node, ast.ImportFrom) and node.module == "homeassistant.helpers.typing"
+        for alias in node.names
+        if alias.name in {"UNDEFINED", "UndefinedType"}
+    }
+    assert not deprecated_imports
+
+
 def test_real_pr1_devices_suggests_the_room_area() -> None:
     """M3 on the real tree: without the §1.4 pass, PR 1 suggests the room and ships none of its parts."""
     export = exporter.build_export(REPO_ROOT, 1)
     devices = export.component["devices.py"].decode()
     init = export.component["__init__.py"].decode()
     const = export.component["const.py"].decode()
-    compact = "".join(devices.split())
-    # the suggestion is a function whose floor is Home Assistant's own convention
-    assert "suggested_area=_suggested_area(control)," in devices
+    assert "if (room := control.room) is not None and room.name:" in devices
+    assert "info.suggested_area = room.name" in devices
     assert (
         "# The Miniserver's serial is its MAC address.\n        connections={(CONNECTION_NETWORK_MAC, probe.serial)},"
     ) in devices
     assert "track address changes" not in devices
-    assert "return(control.room.nameifcontrol.roomisnotNoneandcontrol.room.nameelseUNDEFINED)" in compact
     # the pass, its parameter, its store and its option are all later rows;
     # P.23b2 Major 2: setup ends with the device loop and returns None
     for gone in (
@@ -1897,7 +1912,7 @@ def test_real_areas_row_ships_the_pass_again() -> None:
     init = export.component["__init__.py"].decode()
     const = export.component["const.py"].decode()
     compact = "".join(devices.split())
-    assert "returnUNDEFINED" in compact
+    assert "if(room:=control.room)isnotNoneandroom.name:returninfo" in compact
     assert "awaitasync_apply_room_areas(hass,entry,controls,create_areas=create_areas)" in compact
     assert "_async_apply_area_pass" in devices
     assert "create_areas: bool | None = None" in devices
