@@ -133,3 +133,86 @@ STEP 4 READY: docs: cite PR 1 review briefs by work package ID
 
 Use the work-package ID in the review reports so readers can identify the
 briefs without relying on local file names.
+
+## Step 5 — Verify the final PR 1 export
+
+Verification covered `a4e1aa2`, the integrator's step 4 commit with green hooks.
+The scratch Core checkout used its existing Home Assistant 2027.1.0.dev0
+environment. The local repository gates used the pinned 2026.11.0 environment.
+
+### Core harness
+
+`script.translations develop --all` generated the English component
+translations. The combined run reported `67 passed, 5 warnings in 5.35s`.
+All 67 cases also passed in separate pytest processes with separate temporary
+directories. Core Ruff check and format passed on all 20 files, and Core
+Pylint exited successfully. The combined and isolated test logs contained no
+deprecation warning from the component. The deprecations came from Core's
+HTTP server and `backoff`.
+
+| Component file | Covered lines | Statements | Line coverage |
+| --- | ---: | ---: | ---: |
+| `__init__.py` | 71 | 71 | 100% |
+| `commands.py` | 42 | 42 | 100% |
+| `config_flow.py` | 122 | 122 | 100% |
+| `const.py` | 18 | 18 | 100% |
+| `devices.py` | 32 | 32 | 100% |
+| `entity.py` | 105 | 107 | 98.13% |
+| `entry.py` | 75 | 75 | 100% |
+| `exceptions.py` | 13 | 13 | 100% |
+| `platform_setup.py` | 34 | 34 | 100% |
+| `registry.py` | 15 | 15 | 100% |
+| `runtime.py` | 18 | 18 | 100% |
+| `serial.py` | 6 | 6 | 100% |
+| `switch.py` | 50 | 50 | 100% |
+| `unique_ids.py` | 8 | 8 | 100% |
+| **Total** | **609** | **611** | **99.67%** |
+
+Core covered 118 of 122 branches. `wc -l` on the exported PR 1 component
+measured 1,463 Python lines at `0cbf577` and 1,447 at `a4e1aa2`. With the
+component JSON and YAML, the totals were 1,656 and 1,640 lines.
+
+### Export rows 1–29 against `0cbf577`
+
+Rows 1–3 and 28–29 exported strictly. Rows 5–27 required dependency closure.
+Row 4 produced the same 26 health translation diagnostics on both revisions.
+Filtering those diagnostics for the scratch comparison let both row 4
+packages import. The closure imports reproduced the same missing `FEATURES`
+in rows 5–7 and missing `CONF_EXCLUDED` in rows 8–19. The other packages
+imported on both revisions.
+
+File sets, dependency closure lists, translation strings, manifests, icons,
+quality claims, exported tests, and snapshots matched in every row. The
+component differences were confined to `config_flow.py`, `devices.py`,
+`entry.py`, `platform_setup.py`, and `registry.py` across the sweep, plus
+`replaced.py` in rows 25–29. The diffs contain the MAC comment, default area
+suggestion, validation and form changes, schema and planner simplifications,
+and the replacement repair retry. Every row kept certificate visibility
+conditional on HTTPS and used Home Assistant's schema markers. None imported
+the deprecated Home Assistant sentinel aliases. The existing `brands: todo`
+still blocks hassfest submission for PR 1.
+
+### Repository gates
+
+| Gate | Result |
+| --- | --- |
+| `uv run --frozen pytest -q -p no:cacheprovider --no-cov tests_core` | 84 passed and four snapshots matched |
+| `uv run --frozen pytest -q -p no:cacheprovider --no-cov tests/test_export_core.py` | 203 passed |
+| `uv run --frozen python scripts/check_coverage.py` | Passed for 71 modules using the integrator's refreshed step 3b report. `replaced.py` reached 100% |
+| `uv run --frozen mypy` | No issues in 242 source files |
+| `uv run --frozen ruff check` and `uv run --frozen ruff format --check` | All checks passed and 312 files already formatted |
+| `uv run --frozen python scripts/build_custom.py --check` | Custom component current |
+| `uv run --frozen python scripts/build_strings.py --check --require-complete` | Translations and icons current |
+| `uv run --frozen python scripts/gen_supported.py --check` | Supported controls current |
+| Entity names, compatibility generation, and library ref checks | Passed |
+| Local full custom suite and `tests/test_core_pr1.py` | The sandbox denied the fake server's loopback bind in both runs |
+| Local `uv run --frozen prek run --all-files` | The sandbox stopped `end-of-file-fixer` at the read-only quality-scale skill file |
+| Integrator full suite and hooks | 2,526 passed with green hooks at `d091de0`. The step 4 documentation commit also passed hooks |
+
+STEP 5 READY: docs: record final PR 1 verification
+
+Record the Core harness results and the 29-row export comparison so the
+integrator can verify the final PR 1 scope and distinguish the baseline
+diagnostics from the changes in this work package.
+
+WP P.23f STATUS: DONE | head a4e1aa2 (integrator commits) | PR 1 passed 67 Core tests together and individually, and the 29 export rows matched the expected changes.
