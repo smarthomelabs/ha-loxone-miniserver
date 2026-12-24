@@ -23,17 +23,14 @@ from custom_components.loxone_miniserver import entry as entry_module
 from custom_components.loxone_miniserver.config_flow import LoxoneConfigFlow
 from custom_components.loxone_miniserver.const import (
     CONF_CLIENT_UUID,
-    CONF_PASSWORD,
-    CONF_SSL,
     CONF_TOKEN,
     CONF_TOKEN_RIGHTS,
     CONF_TOKEN_VALID_UNTIL,
-    CONF_VERIFY_SSL,
     DOMAIN,
 )
 from custom_components.loxone_miniserver.runtime import AUTH_FAILURES, signal_connection
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
-from homeassistant.const import Platform
+from homeassistant.const import CONF_PASSWORD, CONF_SSL, CONF_VERIFY_SSL, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
@@ -187,8 +184,8 @@ async def test_start_updates_failure_unloads_the_platforms_and_retries(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
     loxone_harness: MiniserverHarness,
-    setup_integration: SetupIntegration,
     caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A pass that fails after the platforms were forwarded retries cleanly: the platforms unload first.
 
@@ -197,10 +194,10 @@ async def test_start_updates_failure_unloads_the_platforms_and_retries(
     probe platform is set up once only and an error is logged (review B.3
     finding 2).
     """
-    record = await install_probe_platform(hass, loxone_harness, TEMPERATURE_VALUE_UUID)
+    record = install_probe_platform(monkeypatch, loxone_harness, TEMPERATURE_VALUE_UUID)
     loxone_harness.inject(Fault.LL_CODE_503, route="jdev/sps/enablebinstatusupdate")
 
-    with patch("custom_components.loxone_miniserver.const.PLATFORMS", (Platform.SENSOR,)):
+    with patch("custom_components.loxone_miniserver._core.PLATFORMS", (Platform.SENSOR,)):
         await _set_up(hass, mock_config_entry)
         assert mock_config_entry.state is ConfigEntryState.SETUP_RETRY
         assert mock_config_entry.error_reason_translation_key == "cannot_connect"

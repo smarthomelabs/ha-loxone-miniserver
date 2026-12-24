@@ -6,8 +6,9 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 from aioloxone.testing import Fault
-from custom_components.loxone_miniserver.const import CONF_PASSWORD, CONF_TOKEN, CONF_USERNAME, TOKEN_DATA_KEYS
+from custom_components.loxone_miniserver.const import CONF_TOKEN, TOKEN_DATA_KEYS
 from custom_components.loxone_miniserver.runtime import auth_failure_ledger
+from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.data_entry_flow import FlowResultType
 from tests.config_flow.conftest import STALE_TOKEN, submit
 

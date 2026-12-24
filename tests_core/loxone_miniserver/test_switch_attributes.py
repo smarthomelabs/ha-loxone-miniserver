@@ -10,6 +10,7 @@ row that brings both back.
 from typing import TYPE_CHECKING
 from unittest.mock import patch
 
+from homeassistant.components.loxone_miniserver import async_remove_entry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
@@ -32,7 +33,8 @@ async def test_every_switch_entity(
     snapshot: SnapshotAssertion,
 ) -> None:
     """Registry entry and state of every switch the plain rows build, one of them reported."""
-    with patch("homeassistant.components.loxone_miniserver.const.PLATFORMS", (Platform.SWITCH,)):
+    # The custom build re-exports this hook from the module that forwards its platforms.
+    with patch(f"{async_remove_entry.__module__}.PLATFORMS", (Platform.SWITCH,)):
         loaded: Loaded = await fake_miniserver(structure=SWITCH_HOUSE, states={})
         loaded.client.push(HALL_ACTIVE, 1.0)
         await hass.async_block_till_done()

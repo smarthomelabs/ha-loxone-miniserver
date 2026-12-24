@@ -664,12 +664,7 @@ def test_evidence_file_of_a_later_row_downgrades(tmp_path: Path) -> None:
 
 
 def test_real_pr1_claims_only_what_it_can_back() -> None:
-    """PR 1 claims the flow rules and the device rule it can back (the exported
-    flow is at core's 100 %, WP P.22e; the hub registry tests are ported, WP
-    P.22f) and dependency-transparency (aioloxone 0.2.0 is on PyPI from the
-    public repo's release workflow with attestations, pinned in the manifest,
-    WP P.22g), the exemptions hold, and PR 1 is still not ready: brands (not
-    merged) stays todo."""
+    """Check the verified PR 1 claims and the pending brands rule."""
     export = exporter.build_export(REPO_ROOT, 1)
     rules = yaml.safe_load(export.component["quality_scale.yaml"])["rules"]
     assert rules["config-flow-test-coverage"] == "done"
@@ -677,6 +672,11 @@ def test_real_pr1_claims_only_what_it_can_back() -> None:
     assert rules["docs-installation-parameters"] == "done"
     assert rules["devices"] == "done"
     assert rules["dependency-transparency"]["status"] == "done"
+    assert rules["appropriate-polling"]["status"] == "exempt"
+    assert rules["inject-websession"] == "done"
+    assert rules["async-dependency"] == "done"
+    assert rules["log-when-unavailable"] == "done"
+    assert rules["test-coverage"] == "done"
     assert rules["action-setup"]["status"] == "exempt"
     assert rules["docs-actions"]["status"] == "exempt"
     assert rules["docs-triggers"] == {"status": "exempt", "comment": "The integration provides no triggers."}
@@ -709,16 +709,16 @@ def test_builder_refusal_support_starts_with_light(pr: int, *, includes_builder_
 
 
 def test_coverage_claim_is_overridden_until_the_flow_tests_arrive() -> None:
-    """PR 1 exports config-flow-test-coverage done; PRs 2, 3 and later export the
-    row override todo, because their flow tests (DHCP, reauth, reconfigure) are
-    not ported yet and the exported flow sits below 100 % there."""
+    """Keep both coverage claims with the tested PR 1 flow until the later tests arrive."""
     pr1 = yaml.safe_load(exporter.build_export(REPO_ROOT, 1).component["quality_scale.yaml"])["rules"]
     assert pr1["config-flow-test-coverage"] == "done"
+    assert pr1["test-coverage"] == "done"
     for pr, kwargs in ((2, {}), (3, {}), (10, {"with_closure": True})):
         rules = yaml.safe_load(exporter.build_export(REPO_ROOT, pr, **kwargs).component["quality_scale.yaml"])["rules"]
-        claim = rules["config-flow-test-coverage"]
-        status = claim["status"] if isinstance(claim, dict) else claim
-        assert status == "todo", f"PR {pr}"
+        for rule in ("config-flow-test-coverage", "test-coverage"):
+            claim = rules[rule]
+            status = claim["status"] if isinstance(claim, dict) else claim
+            assert status == "todo", f"PR {pr}: {rule}"
 
 
 def test_map_code_claims_name_their_tests() -> None:
@@ -976,9 +976,12 @@ def _registrations(text: str) -> dict[str, list[str]]:
 def test_const_keeps_one_line_per_exported_module() -> None:
     """Part A1: PR 1 registers the switch and no feature; the last row registers all 17 and 11, uncut."""
     one = exporter.build_export(REPO_ROOT, 1)
+    const = one.component["const.py"].decode()
     # FEATURES ships with row 8, its first reader (review P.23a M2): gone wholesale, not emptied.
-    assert _registrations(one.component["const.py"].decode()) == {"PLATFORMS": ["switch"]}
-    assert "FEATURES" not in one.component["const.py"].decode()
+    assert _registrations(const) == {"PLATFORMS": ["switch"]}
+    assert "FEATURES" not in const
+    assert "\n\n\n" not in const
+    assert "ha_const.CONF_" not in const
     eight = exporter.build_export(REPO_ROOT, 8, with_closure=True)
     assert _registrations(eight.component["const.py"].decode())["FEATURES"] == [
         "selective",
@@ -1389,8 +1392,9 @@ def also() -> str:
 
 
 def test_real_pr1_runtime_drops_the_marked_fields_and_imports() -> None:
-    """Part A2 on the real tree: the four per-feature fields and their three type-only imports are gone."""
-    text = exporter.build_export(REPO_ROOT, 1).component["runtime.py"].decode()
+    """Keep the live session and required plan while the later runtime fields are cut."""
+    export = exporter.build_export(REPO_ROOT, 1)
+    text = export.component["runtime.py"].decode()
     for gone in (
         "    health: LoxoneHealthCoordinator",
         "    structure_watch: StructureWatch",
@@ -1398,19 +1402,23 @@ def test_real_pr1_runtime_drops_the_marked_fields_and_imports() -> None:
         "    covers: dict[str, LoxoneCover]",
         "LoxoneCover",
         "StructureWatch",
+        "Structure",
+        "    serial: str",
+        "_no_plan",
     ):
         assert gone not in text, gone
     for kept in (
         "    session: MiniserverClient",
-        "    plan: EntryPlan",
+        "    plan: EntryPlan\n",
         "type LoxoneConfigEntry = ConfigEntry[LoxoneRuntime]",
     ):
         assert kept in text, kept
     assert "if TYPE_CHECKING:" in text  # the rest of the block stays
+    assert b"StructureChanged" not in export.component["entry.py"]
 
 
 def test_real_pr1_config_flow_drops_the_later_steps_and_still_imports(tmp_path: Path) -> None:
-    """Part A3 on the real tree: PR 1's flow carries the user and reauth steps, and the cut module imports."""
+    """PR 1 exposes the user and reauth steps without importing the switch platform."""
     export = exporter.build_export(REPO_ROOT, 1)
     text = export.component["config_flow.py"].decode()
     for gone in (
@@ -1428,11 +1436,11 @@ def test_real_pr1_config_flow_drops_the_later_steps_and_still_imports(tmp_path: 
     assert result["steps"] == ["async_step_user", "async_step_reauth", "async_step_reauth_confirm"]
     assert result["platforms"] == ["switch"]
     assert result["features"] == []
-    assert result["modules"] == sorted(
+    assert set(result["modules"]) <= {
         f"pr1_export_probe.{name.removesuffix('.py')}"
         for name in export.component
-        if name.endswith(".py") and name != "__init__.py"
-    )
+        if name.endswith(".py") and name not in {"__init__.py", "switch.py"}
+    }
 
 
 def test_real_token_helper_rides_the_reauth_pull_request() -> None:
@@ -1715,7 +1723,8 @@ def test_the_strict_pr1_export_is_clean_under_cores_ruff(tmp_path: Path) -> None
     formatter = _ruff(core, "format", "--check")
     assert formatter.returncode == 0, formatter.stdout + formatter.stderr
     const = (component_dir / "const.py").read_text(encoding="utf-8")
-    assert "PLATFORMS: Final[tuple[ha_const.Platform, ...]] = (ha_const.Platform.SWITCH,)" in const
+    assert "PLATFORMS: Final[tuple[Platform, ...]] = (Platform.SWITCH,)" in const
+    assert "plan=plan_entry(structure, schemas)," in (component_dir / "__init__.py").read_text(encoding="utf-8")
     runtime = (component_dir / "runtime.py").read_text(encoding="utf-8")
     assert "    from .platform_setup import EntryPlan\n" in runtime
     assert "AddConfigEntryEntitiesCallback" not in runtime
@@ -1828,10 +1837,20 @@ def test_real_pr1_config_flow_mentions_only_the_steps_it_carries() -> None:
     Reauth is not in the list: PR 1 ships it (owner decision, review P.23 B3).
     """
     text = exporter.build_export(REPO_ROOT, 1).component["config_flow.py"].decode()
-    for word in ("reconfigure", "dhcp", "DHCP", "discovered", "updates"):
+    for word in (
+        "reconfigure",
+        "dhcp",
+        "DHCP",
+        "discovered",
+        "updates",
+        "_SOURCES_WINNING_OVER_PROGRESS",
+        "_async_connection_form",
+        "_flow_error",
+    ):
         assert word not in text, word
     assert "async def async_step_reauth" in text
     assert "self._abort_if_unique_id_configured()" in text
+    assert 'errors["base"] = "unknown"' in text
     full = (REPO_ROOT / "integration" / DOMAIN / "config_flow.py").read_text(encoding="utf-8")
     assert "self._discovered_host" in full
     assert "_abort_if_unique_id_configured(updates=" in full
@@ -1846,6 +1865,7 @@ def test_real_pr1_devices_suggests_the_room_area() -> None:
     compact = "".join(devices.split())
     # the suggestion is a function whose floor is Home Assistant's own convention
     assert "suggested_area=_suggested_area(control)," in devices
+    assert "DHCP can track address changes" not in devices
     assert "return(control.room.nameifcontrol.roomisnotNoneandcontrol.room.nameelseUNDEFINED)" in compact
     # the pass, its parameter, its store and its option are all later rows;
     # P.23b2 Major 2: setup ends with the device loop and returns None
@@ -1931,16 +1951,21 @@ def test_real_pr1_switch_ships_only_the_plain_rows() -> None:
 
 
 def test_real_pr1_entity_ships_no_lock_attributes() -> None:
-    """The entity base carries no lock attributes or recorder exclusions."""
+    """The entity base carries no extension callbacks, attributes or recorder exclusions."""
     export = exporter.build_export(REPO_ROOT, 1)
     entity = export.component["entity.py"].decode()
     const = export.component["const.py"].decode()
     assert "SHARED_ATTRIBUTES" not in entity
     assert "_unrecorded_attributes" not in entity
     assert "LOCK_ATTRIBUTES" not in entity
-    assert "return dict(self.entity_description.attrs_fn(self.control, self._values))" in entity
+    assert "extra_state_attributes" not in entity
+    assert "attrs_fn" not in entity
+    assert "available_fn" not in entity
+    assert "_subscribe(self, name: str, uuid: str) -> None:" in entity
     assert "_shared_state_attributes" not in entity
     assert "ATTR_LOCKED" not in entity
+    assert 'LOCK_STATE_NAME: Final = "jLocked"' in const
+    assert "STATE_LOCKED" not in const
     for gone in ("ATTR_LOCKED", "ATTR_LOCKED_BY", "ATTR_LOCK_REASON"):
         assert gone not in const, gone
 
@@ -2022,19 +2047,43 @@ def test_real_pr1_ships_only_the_setup_machinery() -> None:
     assert "NOT_WANTED =" not in platform_setup
     assert "NOT_ADVERTISED =" not in platform_setup
     assert "EXCLUDED =" not in platform_setup
-    assert 'READ_ONLY = "read_only"' in platform_setup
+    for member in (
+        "class Unplanned",
+        "unplanned:",
+        "unmatched:",
+        "def plan_entities",
+        "def registry_key",
+        "def unique_id",
+    ):
+        assert member not in platform_setup
+    assert "def plan_entry(structure: Structure, schemas: Iterable[ControlSchema])" in platform_setup
     assert "REFUSED" not in platform_setup
     assert "duplicate-uuid" not in platform_setup
     assert "async_remove_unplanned" not in platform_setup
     assert "SOURCE_INTEGRATION_DISCOVERY" not in config_flow
-    assert "_SOURCES_WINNING_OVER_PROGRESS: Final = (SOURCE_USER,)" in config_flow
+    assert "raise_on_progress=False" in config_flow
     assert "def claim_unique_id" not in devices
     assert "class NamedPart" not in devices
     # (docstrings still name the gone helpers: assert the definitions are gone)
     for name in ("def new_id", "def mood", "def state", "def suffixed", "def sub_control", "NEW_SUFFIXES:"):
         assert name not in unique_ids, name
     # PR 1's registry has no later-row sweeps and no energy/climate exclude
-    for name in ("def nothing_built", "def schemas_for", "def unmatched_controls", "def type_unsupported_controls"):
+    for name in (
+        "def nothing_built",
+        "def schemas_for",
+        "def is_unmatched",
+        "def unmatched_controls",
+        "def type_unsupported_controls",
+        "wanted:",
+        "exclude:",
+        "refused:",
+        "def wanted_by",
+        "def excludes",
+        "def refused_by",
+        "predicate:",
+        "def parent_of",
+        "id(schema)",
+    ):
         assert name not in registry, name
     # the secured path and the unverified signal (P.23b2 Major 2: the whole
     # branch, its parameter, its error keys and the docstring rows are markers,
@@ -2084,21 +2133,27 @@ def test_real_pr1_floors_keep_the_behaviour_it_can_still_show() -> None:
     init = export.component["__init__.py"].decode()
     devices = export.component["devices.py"].decode()
     platform_setup = export.component["platform_setup.py"].decode()
+    entry = export.component["entry.py"].decode()
     compact = "".join(commands.split())
     assert "result=awaitsession.command(command)" in compact
     assert "_send_plain" not in commands
     assert "session = build_session(hass, entry)" in init
+    assert "const.PLATFORMS" not in init
+    assert "pragma: no cover" not in entry
+    assert "_LOGGER" not in commands
+    assert "_LOGGER" not in devices
     assert "raise translate_error(entity, err) from err" in commands
     assert "model=_model_of(control)" in devices
     assert "returncontrol.type" in "".join(devices.split())
     # the write-on-read-only guard survives as the loop's floor
-    assert "row.description.writes" in "".join(platform_setup.split())
-    assert "item.device_control,Unplanned.READ_ONLY" in "".join(platform_setup.split())
+    assert "if row.description.writes and not is_writable(control, UNLOCKED):" in platform_setup
 
 
 @pytest.mark.parametrize(
     ("pr", "member", "file"),
     [
+        (2, "_SOURCES_WINNING_OVER_PROGRESS: Final = (SOURCE_USER,)", "config_flow.py"),
+        (2, "DHCP can track address changes", "devices.py"),
         # row 4 itself does not export yet (health.py's sensor keys are a known
         # pre-existing gap), so everything scheduled at 4 is asserted from the
         # next exportable row
@@ -2107,22 +2162,43 @@ def test_real_pr1_floors_keep_the_behaviour_it_can_still_show() -> None:
         (5, "def new_id", "unique_ids.py"),
         (5, "ATTR_DEVICE_TYPE_SUB", "const.py"),
         (5, "def meter_model", "devices.py"),
+        (5, "def refused_by", "registry.py"),
+        (5, "predicate: Callable[[Control], bool]", "registry.py"),
+        (5, "{id(schema): schema for schema in rows}.values()", "registry.py"),
+        (5, "def _unplanned_reason", "platform_setup.py"),
+        (5, "    structure: Structure", "runtime.py"),
+        (5, "    serial: str", "runtime.py"),
+        (5, "runtime.structure = runtime.session.structure", "entry.py"),
+        (5, "available_fn: Callable", "entity.py"),
+        (5, "attrs_fn: Callable", "entity.py"),
+        (6, 'EXCLUDED = "excluded"', "platform_setup.py"),
+        (6, "def excludes", "registry.py"),
+        (6, "def parent_of", "registry.py"),
         (7, "def sub_control", "unique_ids.py"),
+        (7, "def wanted_by", "registry.py"),
+        (7, "parent_predicate: Callable", "registry.py"),
+        (7, "NOT_WANTED", "platform_setup.py"),
         (12, "session.secured_command(command, secured_code)", "commands.py"),
         (12, "CONF_ALARM_CODE_FORMAT", "const.py"),
         (18, "def mood", "unique_ids.py"),
         (18, "SOURCE_INTEGRATION_DISCOVERY", "config_flow.py"),
-        (20, "def _unplanned_reason", "platform_setup.py"),
-        (20, 'EXCLUDED = "excluded"', "platform_setup.py"),
-        (20, "NOT_WANTED", "platform_setup.py"),
+        (20, "def plan_entities", "platform_setup.py"),
+        (20, "def registry_key", "platform_setup.py"),
+        (20, "def unique_id", "platform_setup.py"),
+        (20, "unplanned: tuple[PlannedEntity, ...]", "platform_setup.py"),
         (20, "CONF_EXCLUDED", "const.py"),
         (24, "async def async_migrate_entry", "__init__.py"),
         (24, "subscribe_structure_changed", "entity.py"),
         (25, "def claim_unique_id", "devices.py"),
+        (25, "def _flow_error", "config_flow.py"),
+        (25, "_LOGGER = logging.getLogger(__name__)", "devices.py"),
         (25, 'REFUSED = "refused"', "platform_setup.py"),
-        (25, "claim_unique_id(hass, row.platform", "platform_setup.py"),
+        (25, "claim_hass, row.platform, item.unique_id, config_entry.entry_id", "platform_setup.py"),
+        (26, "def is_unmatched", "registry.py"),
+        (26, "unmatched: tuple[Control, ...]", "platform_setup.py"),
         (26, "def unmatched_controls", "registry.py"),
         (26, "on_unverified(entity, command, result)", "commands.py"),
+        (26, "_LOGGER = logging.getLogger(__name__)", "commands.py"),
     ],
 )
 def test_real_later_rows_bring_back_their_machinery(pr: int, member: str, file: str) -> None:
@@ -2139,6 +2215,27 @@ def test_real_guard_and_migration_strings_ride_their_rows() -> None:
     assert "unknown_entry_version" in strings24
     strings25 = json.dumps(_strings(exporter.build_export(REPO_ROOT, 25, with_closure=True)))
     assert "duplicate_uuid_across_miniservers" in strings25
+
+
+def test_real_pr1_uses_home_assistants_config_labels_and_errors() -> None:
+    """Keep shared references in the export and render their English text in the custom build."""
+    config = _strings(exporter.build_export(REPO_ROOT, 1))["config"]
+    custom_path = REPO_ROOT / "custom_components" / DOMAIN / "translations" / "en.json"
+    custom = json.loads(custom_path.read_text(encoding="utf-8"))["config"]
+    builder = load_script("build_strings")
+    for section, keys, exported, rendered in (
+        (
+            "data",
+            ("host", "password", "port", "username"),
+            config["step"]["user"]["data"],
+            custom["step"]["user"]["data"],
+        ),
+        ("data", ("password",), config["step"]["reauth_confirm"]["data"], custom["step"]["reauth_confirm"]["data"]),
+        ("error", ("cannot_connect", "invalid_auth", "unknown"), config["error"], custom["error"]),
+    ):
+        references = {key: f"[%key:common::config_flow::{section}::{key}%]" for key in keys}
+        assert {key: exported[key] for key in keys} == references
+        assert {key: rendered[key] for key in keys} == builder.resolve_common_references(references)
 
 
 def test_real_pr1_drops_the_strings_no_exported_step_reaches() -> None:

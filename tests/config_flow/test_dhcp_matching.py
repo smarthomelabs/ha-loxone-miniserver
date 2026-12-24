@@ -28,9 +28,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Final
 
-from custom_components.loxone_miniserver.const import CONF_HOST, DOMAIN
+from custom_components.loxone_miniserver.const import DOMAIN
 from homeassistant.config_entries import SOURCE_DHCP, ConfigEntryState
-from homeassistant.const import Platform
+from homeassistant.const import CONF_HOST, Platform
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, format_mac

@@ -22,25 +22,17 @@ if TYPE_CHECKING:
     from .platform_setup import EntryPlan
 
 
-def _no_plan() -> EntryPlan:
-    """Return an empty plan until the setup has planned the entry (the planner imports this module)."""
-    # Import cycle: platform_setup -> entity -> runtime; the import stays local.
-    from .platform_setup import EntryPlan  # noqa: PLC0415
-
-    return EntryPlan()
-
-
 @dataclass(slots=True, kw_only=True)
 class LoxoneRuntime:
-    """Hold the live session, structure, and entity plan for a loaded entry."""
+    """Hold the live session and entity plan for a loaded entry."""
 
     session: MiniserverClient
     structure: Structure
     hub_device_id: str
     serial: str
+    plan: EntryPlan
     connected: bool = False
     add_entities: dict[Platform, AddConfigEntryEntitiesCallback] = field(default_factory=dict)
-    plan: EntryPlan = field(default_factory=_no_plan)
     health: LoxoneHealthCoordinator | None = None  # feature: coordinator
     structure_watch: StructureWatch | None = None  # feature: dynamic
     message_center_sensors: dict[str, MessageCenterSensorView] = field(default_factory=dict)  # feature: coordinator

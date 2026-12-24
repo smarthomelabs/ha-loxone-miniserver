@@ -72,6 +72,7 @@ async def test_the_room_controllers_daytimer_grows_no_unsupported_sensor(
     assert BATH_SCHEDULE not in {uid.removesuffix("-unsupported") for uid in ids}
 
 
+@pytest.mark.usefixtures("loaded_platform_schemas")
 def test_the_daytimer_types_are_known_to_the_registry() -> None:
     """Every daytimer block, sub-control or standalone, is supported and builds nothing."""
     child = {"name": "Schedule", "type": "IRCV2Daytimer", "uuidAction": BATH_SCHEDULE, "states": {}, "details": {}}

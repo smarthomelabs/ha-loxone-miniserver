@@ -173,6 +173,7 @@ def test_a_sub_control_is_excluded_with_its_parents_room(loxapp3_with: Loxapp3Wi
     assert selective.control_excluded({}, circuit, controller) is False
 
 
+@pytest.mark.usefixtures("loaded_platform_schemas")
 def test_the_preview_counts_what_this_entrys_options_build(loxapp3_with: Loxapp3With) -> None:
     """Review 7: preview respects the entry's **other** options, not just the exclusion.
 

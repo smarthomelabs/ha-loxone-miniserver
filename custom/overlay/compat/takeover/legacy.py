@@ -22,13 +22,7 @@ from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
 from custom_components.loxone_miniserver.compat.takeover import CONF_LEGACY_COMPAT, TAKEOVER_DATA_KEY
-from custom_components.loxone_miniserver.const import (
-    CONF_HOST,
-    CONF_PASSWORD,
-    CONF_PORT,
-    CONF_USERNAME,
-    CONF_VERIFY_SSL,
-)
+from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_USERNAME, CONF_VERIFY_SSL
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 

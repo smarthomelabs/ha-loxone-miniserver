@@ -7,7 +7,7 @@
       "message": "The Miniserver runs firmware older than {minimum_firmware}, which this integration does not support. Update the Miniserver with Loxone Config, then reload the integration."
     },
     "invalid_auth": {
-      "message": "The Miniserver refused the user name or password. Enter the credentials again to reconnect."
+      "message": "The Miniserver refused the username or password. Enter the credentials again to reconnect."
     },
     "unknown_entry_version": {
       "message": "This Miniserver entry was saved by a newer version of the integration (entry version {version}). Update the integration, or remove and add the Miniserver again."

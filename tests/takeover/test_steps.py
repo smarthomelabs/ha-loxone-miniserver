@@ -38,11 +38,6 @@ from custom_components.loxone_miniserver.const import (
     CONF_ALARM_CODE_FORMAT,
     CONF_GENERATE_LIGHTCONTROLLER_SUBCONTROLS,
     CONF_GENERATE_SCENES,
-    CONF_HOST,
-    CONF_PASSWORD,
-    CONF_PORT,
-    CONF_USERNAME,
-    CONF_VERIFY_SSL,
     DOMAIN,
     TOKEN_DATA_KEYS,
 )
@@ -53,6 +48,7 @@ from homeassistant.config_entries import (
     ConfigEntryDisabler,
     ConfigEntryState,
 )
+from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_USERNAME, CONF_VERIFY_SSL
 from homeassistant.data_entry_flow import AbortFlow, FlowResultType
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
@@ -584,9 +580,9 @@ async def test_a_connection_error_lets_the_user_correct_host_and_port_on_the_for
     assert result["errors"] == {"base": "cannot_connect"}
     field_names = {field["name"] for field in form_fields(result)}
     assert {CONF_HOST, CONF_PORT} <= field_names
-    en = json.loads(EN_JSON.read_text(encoding="utf-8"))
-    assert "Could not connect" in en["config"]["error"]["cannot_connect"]
-    assert "refused the user name or password" in en["config"]["error"]["invalid_auth"]
+    errors = json.loads(EN_JSON.read_text(encoding="utf-8"))["config"]["error"]
+    assert errors["cannot_connect"] == "Failed to connect"
+    assert errors["invalid_auth"] == "Invalid authentication"
 
     result = await configure(
         hass,

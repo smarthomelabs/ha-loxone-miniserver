@@ -14,15 +14,13 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from aioloxone import ConnectionChanged, ConnectionState, StateValue
-from custom_components.loxone_miniserver.const import DOMAIN
-from homeassistant import loader
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
-from pytest_homeassistant.common import MockPlatform, mock_platform
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    import pytest
     from aioloxone.testing import MiniserverHarness
     from aioloxone.transport import MiniserverClient
     from custom_components.loxone_miniserver.runtime import LoxoneConfigEntry
@@ -40,8 +38,8 @@ class ProbeRecord:
     values: list[StateValue] = field(default_factory=list)
 
 
-async def install_probe_platform(hass: HomeAssistant, harness: MiniserverHarness, uuid: str) -> ProbeRecord:
-    """Register ``loxone_miniserver.sensor`` as a probe that subscribes to *uuid* on setup."""
+def install_probe_platform(monkeypatch: pytest.MonkeyPatch, harness: MiniserverHarness, uuid: str) -> ProbeRecord:
+    """Keep the sensor descriptions and substitute a setup that subscribes to *uuid*."""
     record = ProbeRecord()
 
     async def async_setup_entry(
@@ -57,8 +55,7 @@ async def install_probe_platform(hass: HomeAssistant, harness: MiniserverHarness
         runtime.add_entities[Platform.SENSOR] = async_add_entities
         entry.async_on_unload(runtime.session.subscribe(uuid, record.values.append))
 
-    await loader.async_get_integration(hass, DOMAIN)  # the real integration, so only the platform is added
-    mock_platform(hass, f"{DOMAIN}.sensor", MockPlatform(async_setup_entry=async_setup_entry))
+    monkeypatch.setattr("custom_components.loxone_miniserver.sensor.async_setup_entry", async_setup_entry)
     return record
 
 

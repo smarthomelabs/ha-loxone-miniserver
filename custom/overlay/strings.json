@@ -63,11 +63,11 @@
           "verify_ssl": "Verify the certificate"
         },
         "data_description": {
-          "host": "The host name or IP address of the Miniserver on your network. For an encrypted (HTTPS) connection, use the Miniserver's dynamic-DNS name: its certificate does not cover an IP address.",
+          "host": "The Miniserver's host or IP address on your network. For HTTPS, use its dynamic DNS name because the certificate does not cover an IP address.",
           "password": "The password of that Miniserver user.",
           "port": "The port of the Miniserver's web server, usually 80 for HTTP or 443 for HTTPS. The port does not decide encryption: choose that below.",
           "ssl": "Connect over HTTPS and an encrypted websocket. Only the Miniserver Gen 2 and Compact offer this; the Miniserver Gen 1 talks plain HTTP and encrypts the login itself.",
-          "username": "A Miniserver user created in Loxone Config for Home Assistant. User names are case-sensitive: a wrongly cased name is refused like a wrong password.",
+          "username": "The case-sensitive username of the Miniserver user created for Home Assistant in Loxone Config.",
           "verify_ssl": "Check the Miniserver's HTTPS certificate. Turn this off only if the Miniserver uses a certificate your Home Assistant does not trust."
         },
         "description": "Enter how Home Assistant reaches the Miniserver and the user it logs in as. The integration connects and logs in before it saves anything.",
@@ -88,7 +88,7 @@
           "host": "Only shown when the Miniserver could not be reached: the address the new entry should use.",
           "password": "The password of that Miniserver user. Leave empty to keep the password in use so far: what the old configuration stored, unless you replaced it in this flow. After you change the address, typing it is required - the stored password is never sent to an address you typed.",
           "port": "Only shown when the Miniserver could not be reached: the port the new entry should use.",
-          "username": "A Miniserver user created in Loxone Config for Home Assistant. User names are case-sensitive: a wrongly cased name is refused like a wrong password."
+          "username": "The case-sensitive username of the Miniserver user created for Home Assistant in Loxone Config."
         },
         "description": "Home Assistant could not use the settings the old configuration ({title}) stored for {host}: it could not reach that address or the Miniserver refused the sign-in - the error above says which. Confirm or correct the values below. The password field starts empty and never shows the stored password; leaving it empty keeps the password in use so far, but after you change the address the password must be typed again.",
         "title": "Check the credentials"
@@ -104,7 +104,7 @@
         "data_description": {
           "legacy_entry": "Each choice shows the stored title, the address and the distribution that wrote the configuration. One that another entry already took over says so on its label: choosing it ends this flow with nothing changed."
         },
-        "description": "Choose the existing Loxone configuration to take over. Home Assistant reads the address, user name and password stored by the old integration; it never copies the old session token.",
+        "description": "Choose the existing Loxone configuration to take over. Home Assistant uses its stored address, username and password to request a fresh Miniserver session token.",
         "title": "Take over an existing Loxone configuration"
       },
       "user": {

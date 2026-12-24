@@ -170,6 +170,7 @@ async def test_one_debug_line_per_type_and_no_repair_issue(
     assert [issue for (issue_domain, _), issue in ir.async_get(hass).issues.items() if issue_domain == DOMAIN] == []
 
 
+@pytest.mark.usefixtures("loaded_platform_schemas")
 async def test_the_debug_section_lists_types_with_counts_and_snippets(structure: Structure) -> None:
     """The section the WP-B.29 diagnostics export will embed: per type a count, the states, a snippet."""
     section = unsupported.async_update_unsupported_debug(structure)
@@ -269,6 +270,7 @@ def test_details_keys_that_are_not_schema_keys_never_reach_the_snippet() -> None
     assert shape["<key>"] in ("number", "bool", {"text": "str"})  # the three stand-ins collapsed to one
 
 
+@pytest.mark.usefixtures("loaded_platform_schemas")
 def test_the_type_level_rule_excludes_supported_types_the_plan_flags() -> None:
     """Non-vacuity guard for the type-level rule: a known type builds no "Unsupported" sensor.
 

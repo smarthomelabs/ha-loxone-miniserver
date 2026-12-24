@@ -12,8 +12,8 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.storage import Store
 
-from .. import const, extension, features
-from ..const import CONF_TOKEN, CONFIG_ENTRY_MINOR_VERSION, CONFIG_ENTRY_VERSION, DOMAIN
+from .. import extension, features
+from ..const import CONF_TOKEN, CONFIG_ENTRY_MINOR_VERSION, CONFIG_ENTRY_VERSION, DOMAIN, PLATFORMS
 from ..devices import AREA_STORE_VERSION, area_store_key, async_setup_control_devices, hub_device_info
 from ..entry import (
     FIRMWARE_BELOW_FLOOR,
@@ -30,6 +30,7 @@ from ..exceptions import (
     UnknownEntryVersionError,
 )
 from ..platform_setup import async_remove_unplanned, plan_entry
+from ..registry import async_get_schemas
 from ..runtime import LoxoneRuntime, drop_auth_failure_ledger
 from ..serial import same_serial
 
@@ -40,16 +41,6 @@ if TYPE_CHECKING:
     from homeassistant.helpers.typing import ConfigType
 
     from ..runtime import LoxoneConfigEntry
-
-__all__ = [
-    "CONFIG_SCHEMA",
-    "async_migrate_entry",
-    "async_remove_config_entry_device",
-    "async_remove_entry",
-    "async_setup",
-    "async_setup_entry",
-    "async_unload_entry",
-]
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -100,21 +91,27 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
             repair_hass=hass,  # feature: repair_hass
         )
         structure = session.structure
+        schemas = await async_get_schemas(hass)
         hub = dr.async_get(hass).async_get_or_create_from_info(
             config_entry_id=entry.entry_id, device_info=hub_device_info(probe, structure, entry)
         )
         runtime = LoxoneRuntime(
             session=session,
-            structure=structure,
+            structure=structure,  # feature: runtime_structure
             hub_device_id=hub.id,
-            serial=probe.serial,
-            plan=plan_entry(hass, entry, structure),
+            serial=probe.serial,  # feature: runtime_serial
+            plan=plan_entry(
+                structure,
+                schemas,
+                claim_hass=hass,  # feature: claim_unique_id
+                config_entry=entry,  # feature: plan_options
+            ),
         )
         events.runtime = runtime
         entry.runtime_data = runtime
         async_remove_unplanned(hass, entry, runtime.plan)  # feature: async_remove_unplanned
         await async_setup_control_devices(hass, entry, runtime.plan.device_controls())
-        await hass.config_entries.async_forward_entry_setups(entry, const.PLATFORMS)
+        await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
         forwarded = True
         # Starting updates can deliver the first mood list before the call returns.
         await extension.current().after_platforms(hass, entry)  # feature: extension
@@ -133,7 +130,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
             )
         if forwarded:
             # Release the forwarded platforms so the next setup attempt can forward them again.
-            await hass.config_entries.async_unload_platforms(entry, const.PLATFORMS)
+            await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
         if isinstance(err, LoxoneAuthError):
             key = auth_failure_key(err)
             if key == "user_blocked":
@@ -151,7 +148,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
 
 async def async_unload_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
     """Unload the entry's platforms."""
-    await hass.config_entries.async_unload_platforms_or_raise(entry, const.PLATFORMS)
+    await hass.config_entries.async_unload_platforms_or_raise(entry, PLATFORMS)
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:

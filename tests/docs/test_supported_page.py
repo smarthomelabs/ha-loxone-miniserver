@@ -16,10 +16,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
-from custom_components.loxone_miniserver.registry import ControlSchema, all_schemas
 
 if TYPE_CHECKING:
     from types import ModuleType
+
+    from custom_components.loxone_miniserver.registry import ControlSchema
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -65,7 +66,7 @@ def test_every_registry_type_lands_on_exactly_one_side_of_the_page() -> None:
     aliased = [line.split("`")[1] for line in _table_rows(page, aliases_section)] if aliases_section in page else []
 
     assert set(supported) | set(unsupported) | set(aliased) == set(CONTROL_TYPES) | {
-        type_str for row in all_schemas() for type_str in row.control_types
+        type_str for row in generator.load_schemas() for type_str in row.control_types
     }, "page rows and library/registry types disagree"
     assert not (set(supported) & set(unsupported)), "a type on both sides of the page"
     assert sorted(supported + unsupported) == sorted(CONTROL_TYPES)
@@ -82,7 +83,7 @@ def test_a_registry_row_moves_its_type_from_unsupported_to_supported() -> None:
     """
     from aioloxone.controls import CONTROL_TYPES
 
-    rows = all_schemas()
+    rows = generator.load_schemas()
     listed: dict[str, int] = {}
     for row in rows:
         for type_str in row.control_types:
@@ -148,7 +149,7 @@ def test_the_headline_counts_are_recounted_from_the_registry() -> None:
     from custom_components.loxone_miniserver.registry import nothing_built
 
     by_type: dict[str, list[ControlSchema]] = {}
-    for row in all_schemas():
+    for row in generator.load_schemas():
         for type_str in row.control_types:
             by_type.setdefault(type_str, []).append(row)
     known = [type_str for type_str in CONTROL_TYPES if type_str in by_type]

@@ -8,13 +8,15 @@ raw structure dict by hand for the code under test.
 from __future__ import annotations
 
 import json
+import logging
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
 import pytest
 from aioloxone.structure import Structure, parse_structure
-from custom_components.loxone_miniserver import const, registry
+from custom_components.loxone_miniserver import registry
 from custom_components.loxone_miniserver.platform_setup import device_controls, plan_entities
+from homeassistant import block_async_io
 from homeassistant.const import Platform
 from tests.registry import dummy
 from tests.registry.conftest import ATTIC, DIMMER, DOWNLIGHT, GARAGE, HALL, KITCHEN, KITCHEN_CIRCUIT, SPOT, VAULT
@@ -28,6 +30,7 @@ FRONT_DOOR_CONTACT = "00000000-0000-0000-0000000000004001"
 PUSH_BUTTON = "00000000-0000-0000-0000000000005001"
 
 if TYPE_CHECKING:
+    from homeassistant.core import HomeAssistant
     from tests.conftest import Loxapp3With
 
 
@@ -155,11 +158,24 @@ def test_all_schemas_collects_every_platform_module_once(monkeypatch: pytest.Mon
     assert registry.all_schemas() == (dummy.READING_ROW, dummy.LIGHT_ROW, dummy.SWITCH_ROW)
 
 
-def test_every_platform_module_is_collected() -> None:
-    """The registry's module list is ``const.PLATFORMS``, in order (no platform is skipped)."""
-    names = [module.__name__.rsplit(".", 1)[1] for module in registry._PLATFORM_MODULES]  # noqa: SLF001 - the module list itself is under test
+@pytest.mark.usefixtures("disable_block_async_io")
+async def test_runtime_registry_reads_schemas_without_blocking_imports(
+    hass: HomeAssistant,
+    structure: Structure,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Classify unsupported controls on the loop after setup has loaded the platform schemas."""
+    schemas = await registry.async_get_schemas(hass)
+    expected = registry.type_unsupported_controls(structure, schemas)
+    logger = "homeassistant.util.loop"
+    monkeypatch.setattr("homeassistant.block_async_io._IN_TESTS", False)
+    block_async_io.enable()
 
-    assert names == [platform.value for platform in const.PLATFORMS]
+    with caplog.at_level(logging.DEBUG, logger=logger):
+        assert registry.type_unsupported_controls(structure) == expected
+
+    assert not [record for record in caplog.records if record.name == logger and "import_module" in record.getMessage()]
 
 
 @pytest.mark.usefixtures("dummy_registry")

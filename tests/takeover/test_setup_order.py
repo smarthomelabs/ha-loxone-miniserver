@@ -39,19 +39,19 @@ from custom_components.loxone_miniserver.compat.takeover import (
 from custom_components.loxone_miniserver.compat.takeover import (
     scanner as takeover_scanner,
 )
-from custom_components.loxone_miniserver.const import (
+from custom_components.loxone_miniserver.const import CONFIG_ENTRY_MINOR_VERSION, CONFIG_ENTRY_VERSION, DOMAIN
+from custom_components.loxone_miniserver.issues import ISSUE_KEY_REPLACED
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
+from homeassistant.const import (
+    ATTR_RESTORED,
     CONF_HOST,
     CONF_PASSWORD,
     CONF_PORT,
     CONF_SSL,
     CONF_USERNAME,
-    CONFIG_ENTRY_MINOR_VERSION,
-    CONFIG_ENTRY_VERSION,
-    DOMAIN,
+    STATE_UNAVAILABLE,
+    Platform,
 )
-from custom_components.loxone_miniserver.issues import ISSUE_KEY_REPLACED
-from homeassistant.config_entries import ConfigEntry, ConfigEntryState
-from homeassistant.const import ATTR_RESTORED, STATE_UNAVAILABLE, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er

@@ -55,7 +55,7 @@ from .const import DOMAIN
 from .devices import async_apply_room_areas, async_setup_control_devices, device_control
 from .features import Feature
 from .platform_setup import plan_entry
-from .registry import type_unsupported_controls
+from .registry import async_get_schemas, type_unsupported_controls
 from .unsupported import UNSUPPORTED_SCHEMA, UnsupportedControlSensor
 from .window_contacts import monitored_contacts
 
@@ -180,7 +180,7 @@ async def _async_apply_change(hass: HomeAssistant, entry: LoxoneConfigEntry) -> 
         return
     changes = diff(old, new)
     watch.baseline = new
-    new_plan = plan_entry(hass, entry, new)
+    new_plan = plan_entry(new, await async_get_schemas(hass), claim_hass=hass, config_entry=entry)
     kept_rows_moved = _kept_rows(runtime.plan, new) != _kept_rows(new_plan, old)
     extras_moved = _extras_signature(old) != _extras_signature(new)
     if changes.added or changes.removed or changes.changed:

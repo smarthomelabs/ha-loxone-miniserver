@@ -53,18 +53,14 @@ from custom_components.loxone_miniserver.compat.takeover import (
     TAKEOVER_PHASE_DONE,
 )
 from custom_components.loxone_miniserver.const import (
-    CONF_HOST,
-    CONF_PASSWORD,
-    CONF_PORT,
-    CONF_SSL,
-    CONF_USERNAME,
     CONFIG_ENTRY_MINOR_VERSION,
     CONFIG_ENTRY_VERSION,
     DOMAIN,
     PLATFORMS,
 )
+from custom_components.loxone_miniserver.registry import async_get_schemas
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import Platform
+from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_SSL, CONF_USERNAME, Platform
 from pytest_homeassistant.common import MockConfigEntry
 from tests.snapshot_compat import CapabilityNeutralSnapshotExtension
 from yarl import URL
@@ -170,7 +166,7 @@ UNIMPORTABLE_PLATFORMS: frozenset[Platform] = frozenset()
 def forward_importable_platforms() -> Iterator[list[Platform]]:
     """Forward every platform but the unimportable ones in every test (``setup_integration`` may narrow it)."""
     platforms = [platform for platform in PLATFORMS if platform not in UNIMPORTABLE_PLATFORMS]
-    with patch("custom_components.loxone_miniserver.const.PLATFORMS", tuple(platforms)):
+    with patch("custom_components.loxone_miniserver._core.PLATFORMS", tuple(platforms)):
         yield platforms
 
 
@@ -181,6 +177,12 @@ def auto_enable_custom_integrations(enable_custom_integrations: None) -> None:
     ``enable_custom_integrations`` is the plugin's switch fixture; requesting it
     from an autouse fixture keeps every test file free of boilerplate.
     """
+
+
+@pytest.fixture
+async def loaded_platform_schemas(hass: HomeAssistant) -> None:
+    """Load platform descriptions for consumers that run without entry setup."""
+    await async_get_schemas(hass)
 
 
 # ------------------------------------------------------------------ the structure file
@@ -447,7 +449,7 @@ async def setup_integration(hass: HomeAssistant) -> AsyncIterator[SetupIntegrati
             hass: HomeAssistant, entry: MockConfigEntry, *, platforms: list[Platform] | None = None
         ) -> None:
             if platforms is not None:
-                patches.enter_context(patch("custom_components.loxone_miniserver.const.PLATFORMS", tuple(platforms)))
+                patches.enter_context(patch("custom_components.loxone_miniserver._core.PLATFORMS", tuple(platforms)))
             if hass.config_entries.async_get_entry(entry.entry_id) is None:
                 entry.add_to_hass(hass)
             entries.append(entry)

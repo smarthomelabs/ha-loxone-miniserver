@@ -31,13 +31,8 @@ from aioloxone.redaction import (
     redacted_payload,
 )
 from custom_components.loxone_miniserver import health
-from custom_components.loxone_miniserver.const import (
-    CONF_HOST,
-    CONF_TOKEN,
-    CONF_TOKEN_VALID_UNTIL,
-    CONFIG_ENTRY_VERSION,
-    DOMAIN,
-)
+from custom_components.loxone_miniserver.const import CONF_TOKEN, CONF_TOKEN_VALID_UNTIL, CONFIG_ENTRY_VERSION, DOMAIN
+from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er

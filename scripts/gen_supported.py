@@ -34,6 +34,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from importlib import import_module
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -41,6 +42,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from aioloxone.controls import CONTROL_TYPES  # noqa: E402 - path bootstrap above
+from custom_components.loxone_miniserver.const import DOMAIN, PLATFORMS  # noqa: E402
 from custom_components.loxone_miniserver.registry import ControlSchema, all_schemas, nothing_built  # noqa: E402
 
 if TYPE_CHECKING:
@@ -213,10 +215,17 @@ def render_page(schemas: Iterable[ControlSchema], version: str) -> str:
     return "\n".join(lines)
 
 
+def load_schemas() -> tuple[ControlSchema, ...]:
+    """Load platform descriptions for this command-line tool."""
+    for platform in PLATFORMS:
+        import_module(f"custom_components.{DOMAIN}.{platform}")
+    return all_schemas()
+
+
 def render() -> str:
     """The page for the current tree: registry, library table and manifest version."""
     version: str = str(json.loads(MANIFEST.read_text(encoding="utf-8"))["version"])
-    return render_page(all_schemas(), version)
+    return render_page(load_schemas(), version)
 
 
 def main() -> int:

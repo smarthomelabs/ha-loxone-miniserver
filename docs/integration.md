@@ -54,7 +54,7 @@ visualise" flag) is ignored entirely: no sensor, no device.
 
 ## Prerequisites
 
-1. In Loxone Config, create a user for Home Assistant (for example `homeassistant`) and give it access to the controls Home Assistant should see and operate. User names are case-sensitive.
+1. In Loxone Config, create a user for Home Assistant (for example `homeassistant`) and give it access to the controls Home Assistant should see and operate. Usernames are case-sensitive.
 2. Make sure Home Assistant reaches the Miniserver over the network on its web port (80 for HTTP, or 443 for HTTPS on a Miniserver Gen 2 or Compact).
 3. Optional: give the Miniserver a fixed address or a DHCP reservation. The integration follows a Miniserver whose IP address changes (see DHCP discovery below), but only while the entry stores an IP address.
 
@@ -64,11 +64,11 @@ Go to **Settings → Devices & services → Add integration** and search for "Lo
 
 | Field | Meaning |
 |---|---|
-| Host | Enter the Miniserver's hostname or IP address, using its dynamic DNS name for HTTPS. The certificate is issued for the name. |
+| Host | Enter the Miniserver's host or IP address. For HTTPS, use its dynamic DNS name. The certificate is issued for the name. |
 | Port | Web server port, 80 by default. The port never decides encryption: port 443 can be plain HTTP. |
 | Use HTTPS | Connect over HTTPS and an encrypted WebSocket on a Miniserver Gen 2 or Compact. |
 | Verify the certificate | Shown only with HTTPS on. Turn it off only for a certificate Home Assistant does not trust. |
-| Username | The Miniserver user from the prerequisites; case-sensitive. |
+| Username | The case-sensitive username of the Miniserver user from the prerequisites. |
 | Password | That user's password. |
 
 The Miniserver's serial number identifies the entry, so the same Miniserver cannot be added twice. The entry is named after the Miniserver's name in Loxone Config.
@@ -533,6 +533,9 @@ card with everything else.
 
 | Symptom | Description | Resolution |
 |---|---|---|
+| **Failed to connect** during setup | Home Assistant could not connect to the Miniserver. | Make sure the Miniserver is running and check the host, port and HTTPS setting. |
+| **Invalid authentication** during setup | The Miniserver refused the credentials. | Check the username and password. The username is case-sensitive. |
+| **Unexpected error** during setup | Home Assistant encountered an unexpected error. | Check the Home Assistant logs for details. |
 | A Miniserver says "firmware too old" on setup | Adding a Miniserver below 10.2 fails on the form; an already configured entry that meets such firmware raises the repair issue "*The Miniserver firmware is too old*" | Update the Miniserver with Loxone Config, then reload the entry; the issue clears itself on the next connection |
 | A Miniserver starts asking you to log in again and a password you are sure of keeps failing | The Miniserver **blocked the user** after repeated failed logins (websocket close 4003). Retrying now makes the block longer, not shorter | Stop retrying; let the block expire (or re-enable the user in Loxone Config), then reauthenticate with the correct password once — user names are case-sensitive |
 | Reauthentication answers that the user is disabled | The **user is disabled** in the Miniserver (websocket close 4006) | Enable the user in Loxone Config, then reauthenticate |

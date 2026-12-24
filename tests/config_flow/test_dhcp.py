@@ -13,8 +13,9 @@ from unittest.mock import patch
 import pytest
 from aioloxone.testing import Fault
 from custom_components.loxone_miniserver._core import config_flow
-from custom_components.loxone_miniserver.const import CONF_HOST, CONF_PORT, CONF_SSL, DOMAIN
+from custom_components.loxone_miniserver.const import DOMAIN
 from homeassistant.config_entries import SOURCE_DHCP, SOURCE_IGNORE
+from homeassistant.const import CONF_HOST, CONF_PORT, CONF_SSL
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 from pytest_homeassistant.common import MockConfigEntry

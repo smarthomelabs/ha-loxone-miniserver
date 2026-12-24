@@ -1,10 +1,12 @@
 """Map Loxone controls to Home Assistant entities."""
 
-import importlib
+import sys
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from .const import PLATFORMS
+from homeassistant.loader import async_get_integration
+
+from .const import DOMAIN, PLATFORMS
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping
@@ -12,6 +14,7 @@ if TYPE_CHECKING:
 
     from aioloxone.structure import Control, Structure
     from homeassistant.const import Platform
+    from homeassistant.core import HomeAssistant
 
     from .entity import LoxoneEntity, LoxoneEntityDescription
 
@@ -31,15 +34,17 @@ class ControlSchema:
     exclude: Callable[[Control, Control | None], bool] | None = None
     refused: Callable[[Control], bool] | None = None
 
-    def matches(self, control: Control, parent: Control | None = None) -> bool:
-        """Return whether the row applies to the control and its parent."""
+    def matches(self, control: Control, control_parent: Control | None = None) -> bool:
+        """Return whether the row applies to the control."""
         if control.type not in self.control_types:
             return False
         if control.parent is not None and not self.sub_controls:
             return False
-        if self.predicate is not None and not self.predicate(control):
+        if self.predicate is not None and not self.predicate(control):  # feature: predicate
             return False
-        return self.parent_predicate is None or self.parent_predicate(control, parent)
+        if self.parent_predicate is not None:  # feature: parent_predicate
+            return self.parent_predicate(control, control_parent)
+        return True
 
     def wanted_by(self, control: Control, parent: Control | None, options: Mapping[str, Any]) -> bool:
         """Return whether the entry options allow this entity."""
@@ -79,16 +84,23 @@ def nothing_built(_control: Control | None, _parent: Control | None) -> bool:
     return True
 
 
-def all_schemas() -> tuple[ControlSchema, ...]:
-    """Return the entity descriptions in platform order."""
-    seen: set[int] = set()
-    rows: list[ControlSchema] = []
-    for module in _PLATFORM_MODULES:
-        for schema in module.SCHEMAS:
-            if id(schema) not in seen:
-                seen.add(id(schema))
-                rows.append(schema)
+async def async_get_schemas(hass: HomeAssistant) -> tuple[ControlSchema, ...]:
+    """Load platform descriptions through Home Assistant before planning."""
+    integration = await async_get_integration(hass, DOMAIN)
+    modules = await integration.async_get_platforms(PLATFORMS)
+    return _collect_schemas(modules[platform] for platform in PLATFORMS)
+
+
+def _collect_schemas(modules: Iterable[ModuleType]) -> tuple[ControlSchema, ...]:
+    """Collect descriptions in platform order."""
+    rows: Iterable[ControlSchema] = (schema for module in modules for schema in module.SCHEMAS)
+    rows = {id(schema): schema for schema in rows}.values()  # feature: deduplicate_schemas
     return tuple(rows)
+
+
+def all_schemas() -> tuple[ControlSchema, ...]:
+    """Collect descriptions after Home Assistant has loaded the platforms."""
+    return _collect_schemas(sys.modules[f"{__package__}.{platform}"] for platform in PLATFORMS)
 
 
 def schemas_for(
@@ -136,11 +148,3 @@ def unmatched_controls(structure: Structure, schemas: Iterable[ControlSchema] | 
         for control in structure.all_controls.values()
         if is_unmatched(control, schemas_for(control, rows, parent=parent_of(control, structure)))
     ]
-
-
-# Import the platforms before entering the event loop. They import ControlSchema above.
-_PACKAGE = __name__.rpartition(".")[0]
-
-_PLATFORM_MODULES: tuple[ModuleType, ...] = tuple(
-    importlib.import_module(f"{_PACKAGE}.{platform}") for platform in PLATFORMS
-)

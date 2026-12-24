@@ -1,11 +1,9 @@
 """Typed runtime data, the hub device, the setup order, availability and the harness (WP-B.3).
 
 Every test runs the real ``hass`` fixture against the library's fake Miniserver
-(``loxone_harness``); no Home Assistant API is mocked. The "probe platform" is
-an integration platform registered for this test only (``mock_platform``, the
-pattern core uses for test platforms): it records what the session looked like
-when Home Assistant set the platform up, which is how the setup order of
-``foundation.md`` §3 becomes observable before WP-B.5 ships a real platform.
+(``loxone_harness``); no Home Assistant API is mocked. The probe replaces the
+sensor platform's setup hook and records what the session looked like when
+Home Assistant invoked it, exposing the setup order of ``foundation.md`` §3.
 """
 
 from __future__ import annotations
@@ -20,10 +18,10 @@ from aioloxone.testing import Fault, MiniserverHarness
 from aioloxone.transport import MiniserverClient
 from custom_components.loxone_miniserver import dynamic, health
 from custom_components.loxone_miniserver.compat.takeover import shims
-from custom_components.loxone_miniserver.const import CONF_HOST, CONF_PORT, CONF_SSL, DOMAIN, MANUFACTURER
+from custom_components.loxone_miniserver.const import DOMAIN, MANUFACTURER
 from custom_components.loxone_miniserver.devices import PLAIN_MODEL, hub_device_info, hub_model, miniserver_url
 from custom_components.loxone_miniserver.runtime import LoxoneRuntime, signal_connection
-from homeassistant.const import Platform
+from homeassistant.const import CONF_HOST, CONF_PORT, CONF_SSL, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC
@@ -211,6 +209,7 @@ async def test_no_value_reaches_a_platform_before_it_is_set_up(
     mock_config_entry: MockConfigEntry,
     setup_integration: SetupIntegration,
     loxone_harness: MiniserverHarness,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Platforms are forwarded before ``start_updates()``; the first values follow (``foundation.md`` §3).
 
@@ -220,7 +219,7 @@ async def test_no_value_reaches_a_platform_before_it_is_set_up(
     Non-vacuity: with ``start_updates()`` moved before
     ``async_forward_entry_setups`` this test fails (commit body).
     """
-    record = await install_probe_platform(hass, loxone_harness, TEMPERATURE_VALUE_UUID)
+    record = install_probe_platform(monkeypatch, loxone_harness, TEMPERATURE_VALUE_UUID)
 
     await setup_integration(hass, mock_config_entry, platforms=[Platform.SENSOR])
 

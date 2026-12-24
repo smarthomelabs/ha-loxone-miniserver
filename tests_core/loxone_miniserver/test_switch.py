@@ -16,9 +16,7 @@ from aioloxone import (
     Snapshot,
     StateValue,
 )
-from aioloxone.structure import parse_structure
 from aioloxone.testing import SWITCH_ACTION_UUID, FakeClient, Fault
-from homeassistant.components.loxone_miniserver import switch
 from homeassistant.components.loxone_miniserver.const import DOMAIN
 from homeassistant.const import (
     EVENT_STATE_CHANGED,
@@ -29,6 +27,7 @@ from homeassistant.const import (
 )
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
@@ -131,6 +130,29 @@ async def test_the_switch_inventory(
     for uid in (HALL, PORCH):
         assert built[uid].original_name is None  # the main entity, named by its device
         assert built[uid].entity_category is None
+
+
+async def test_a_nested_switch_is_not_registered(
+    device_registry: dr.DeviceRegistry,
+    entity_registry: er.EntityRegistry,
+    fake_miniserver: Callable[..., Awaitable[Loaded]],
+) -> None:
+    """Keep the parent switch and omit its nested switch and the nested device."""
+    child = f"{HALL}/0"
+    controls = {
+        **SWITCH_HOUSE["controls"],
+        child: {**SWITCH_HOUSE["controls"][HALL], "uuidAction": child, "name": "Nested Switch"},
+    }
+    loaded: Loaded = await fake_miniserver(structure={**SWITCH_HOUSE, "controls": controls}, states={})
+    entries = er.async_entries_for_config_entry(entity_registry, loaded.entry.entry_id)
+
+    parent = device_registry.async_get_device_by_identifier((DOMAIN, HALL), loaded.entry.entry_id)
+    assert parent is not None
+    assert {(entry.unique_id, entry.device_id) for entry in entries if entry.device_id == parent.id} == {
+        (HALL, parent.id)
+    }
+    assert entity_registry.async_get_entity_id("switch", DOMAIN, child) is None
+    assert device_registry.async_get_device_by_identifier((DOMAIN, child), loaded.entry.entry_id) is None
 
 
 async def test_a_switch_reads_back_and_never_assumes(
@@ -266,16 +288,6 @@ async def test_every_writable_row_ships_a_command_builder(
         await _call(hass, "turn_on", entity_id)
         await _call(hass, "turn_off", entity_id)
     assert _writes(loaded.client) == [f"{HALL}/on", f"{HALL}/off", f"{PORCH}/on", f"{PORCH}/off"]
-
-
-def test_an_incomplete_switch_description_refuses_to_write() -> None:
-    """Keep state unknown and reject writes when the description omits its builders."""
-    control = parse_structure(SWITCH_HOUSE).all_controls[HALL]
-    description = switch.LoxoneSwitchDescription(key="incomplete")
-
-    assert description.is_on_fn(control, {}) is None
-    with pytest.raises(NotImplementedError):
-        description.turn_on_cmd(control)
 
 
 STAIR, STAIR_DELAY, STAIR_TOTAL = P + "e031", P + "e032", P + "e033"

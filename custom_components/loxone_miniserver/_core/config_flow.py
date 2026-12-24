@@ -33,6 +33,7 @@ from homeassistant.config_entries import (
     ConfigSubentryFlow,
     OptionsFlow,
 )
+from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_SSL, CONF_USERNAME, CONF_VERIFY_SSL
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import AbortFlow
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -48,12 +49,6 @@ from homeassistant.helpers.selector import (
 
 from .. import features  # feature: features
 from ..const import (
-    CONF_HOST,
-    CONF_PASSWORD,
-    CONF_PORT,
-    CONF_SSL,
-    CONF_USERNAME,
-    CONF_VERIFY_SSL,
     CONFIG_ENTRY_MINOR_VERSION,
     CONFIG_ENTRY_VERSION,
     DEFAULT_PORT,
@@ -155,10 +150,6 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
     @override
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Ask for the Miniserver's address and credentials."""
-        return await self._async_connection_form("user", user_input)
-
-    async def _async_connection_form(self, step_id: str, user_input: dict[str, Any] | None) -> ConfigFlowResult:
-        """Validate the submitted connection details and create the entry."""
         errors: dict[str, str] = {}
         defaults: Mapping[str, Any]
         if user_input is not None:
@@ -171,7 +162,7 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
             defaults = {}
         schema = probatio.Schema({**_connection_schema(defaults), **_credentials_schema(defaults)})
         return self.async_show_form(
-            step_id=step_id, data_schema=schema, errors=errors, description_placeholders=_FIRMWARE_PLACEHOLDER.copy()
+            step_id="user", data_schema=schema, errors=errors, description_placeholders=_FIRMWARE_PLACEHOLDER.copy()
         )
 
     @override
@@ -288,14 +279,14 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
             self._abort_if_unique_id_mismatch()
             return
         known = self._entry_with_serial(serial)
-        await self.async_set_unique_id(
-            serial if known is None else known.unique_id,
-            raise_on_progress=self.source not in _SOURCES_WINNING_OVER_PROGRESS,
-        )
-        # The abort of a known Miniserver carries the address the probe found
-        # into its entry where the stored host is an address.
-        if known is not None and discovered_host:  # feature: async_step_dhcp
-            self._abort_if_unique_id_configured(updates=_host_updates(known, discovered_host))
+        unique_id = serial if known is None else known.unique_id
+        if self.source not in _SOURCES_WINNING_OVER_PROGRESS:  # feature: _SOURCES_WINNING_OVER_PROGRESS
+            await self.async_set_unique_id(unique_id)
+            # A discovery for a known Miniserver can update its stored address.
+            updates = _host_updates(known, discovered_host) if known is not None and discovered_host else None
+            self._abort_if_unique_id_configured(updates=updates)
+            return
+        await self.async_set_unique_id(unique_id, raise_on_progress=False)
         self._abort_if_unique_id_configured()
 
     async def _async_validate(
@@ -308,6 +299,7 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
             return None, {"base": "invalid_host"}
         use_tls = bool(data.get(CONF_SSL, DEFAULT_SSL))
         http = async_get_clientsession(self.hass, verify_ssl=bool(data.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL)))
+        errors: dict[str, str] = {}
         async with AsyncExitStack() as cleanup:
             try:
                 # With TLS enabled, use the URL scheme and the shared HTTP client's certificate settings.
@@ -330,8 +322,13 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
                 name = session.structure.ms_info.ms_name
             except AbortFlow:
                 raise
-            except Exception as err:  # noqa: BLE001 - mapped (and the unexpected logged) by _flow_error
-                return None, {"base": _flow_error(err)}
+            except LoxoneError as err:
+                errors["base"] = _library_error_key(err)
+                return None, errors
+            except Exception:
+                _LOGGER.exception("Unexpected error while validating the Miniserver connection")
+                errors["base"] = "unknown"
+                return None, errors
         await self._async_claim_serial(logged_in.serial)
         mapping = token.to_mapping() if token is not None else {}
         return ValidatedMiniserver(serial=logged_in.serial, name=name, token=mapping), {}
@@ -390,13 +387,13 @@ def _flow_error(err: Exception) -> str:
     if not isinstance(err, LoxoneError):
         _LOGGER.exception("Unexpected error while validating the Miniserver connection")
         return "unknown"
-    if isinstance(err, LoxoneConnectionError) and err.reason == PROBE_UNPARSABLE:
-        raise AbortFlow(NO_SERIAL) from err
     return _library_error_key(err)
 
 
 def _library_error_key(err: LoxoneError) -> str:
-    """Map library exceptions to flow errors, checking subclasses first."""
+    """Map library exceptions to flow errors or abort when the serial is missing."""
+    if isinstance(err, LoxoneConnectionError) and err.reason == PROBE_UNPARSABLE:
+        raise AbortFlow(NO_SERIAL) from err
     for kind, key in _AUTH_ERROR_KEYS:
         if isinstance(err, kind):
             return key
@@ -408,10 +405,9 @@ def _library_error_key(err: LoxoneError) -> str:
 def _host_updates(entry: LoxoneConfigEntry, ip: str) -> dict[str, Any] | None:
     """Return the host update a DHCP advertisement may write to *entry*, or ``None``.
 
-    The advertised IP replaces a stored host only when that host is itself an
-    IP. A host name — the dynamic-DNS name a TLS entry needs for its
-    certificate (aioloxone ``transport.md`` §2.4), or any name the owner chose —
-    is never overwritten with an address.
+    The advertised IP replaces a stored IP address. A named host, such as the
+    dynamic DNS name used for a TLS certificate (aioloxone ``transport.md`` §2.4),
+    keeps its configured name.
     """
     try:
         ip_address(str(entry.data.get(CONF_HOST)))

@@ -21,18 +21,14 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 from custom_components.loxone_miniserver.const import (
-    CONF_HOST,
-    CONF_PASSWORD,
-    CONF_PORT,
-    CONF_SSL,
     CONF_TOKEN,
     CONF_TOKEN_HASH_ALG,
     CONF_TOKEN_UNSECURE_PASSWORD,
     CONF_TOKEN_VALID_UNTIL,
-    CONF_USERNAME,
     DOMAIN,
 )
 from homeassistant.config_entries import SOURCE_USER
+from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_SSL, CONF_USERNAME
 from yarl import URL
 
 if TYPE_CHECKING:

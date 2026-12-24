@@ -14,7 +14,6 @@ against its own row's export, and the exporter takes files, not a shared
 helper module.
 """
 
-import importlib
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from typing import Any
@@ -23,17 +22,14 @@ from unittest.mock import patch
 import pytest
 from aioloxone.testing.device import FAKE_PASSWORD, FAKE_USER
 from homeassistant import config_entries
-from homeassistant.components.loxone_miniserver.const import (
-    CONF_HOST,
-    CONF_PASSWORD,
-    CONF_USERNAME,
-    DOMAIN,
-)
+from homeassistant.components.loxone_miniserver.config_flow import LoxoneConfigFlow
+from homeassistant.components.loxone_miniserver.const import DOMAIN
 from homeassistant.config_entries import (
     ConfigEntryState,
     ConfigFlowResult,
     OptionsFlow,
 )
+from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType, UnknownHandler
 from pytest_homeassistant.common import MockConfigEntry
@@ -58,8 +54,10 @@ class OptionsHookSeam:
     options_flow: Any = None
 
     def __call__(self) -> AbstractContextManager[Any]:
-        flow = importlib.import_module("homeassistant.components.loxone_miniserver.config_flow")
-        return patch.object(flow.features, "options_flow", return_value=self.options_flow)
+        return patch(
+            "homeassistant.components.loxone_miniserver.config_flow.features.options_flow",
+            return_value=self.options_flow,
+        )
 
 
 def entry_for_hass(hass: HomeAssistant, *, loaded: bool) -> MockConfigEntry:
@@ -87,11 +85,9 @@ def ensure_handler_registered() -> None:
     of the same flow; core registers the flow itself — either inherits the
     hooks under test unchanged.
     """
-    flow = importlib.import_module("homeassistant.components.loxone_miniserver.config_flow")
-    base = flow.LoxoneConfigFlow
     handler = config_entries.HANDLERS.get(DOMAIN)
     assert handler is not None
-    assert issubclass(handler, base)
+    assert issubclass(handler, LoxoneConfigFlow)
 
 
 class SyntheticOptionsFlow(OptionsFlow):

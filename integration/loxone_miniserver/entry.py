@@ -16,22 +16,13 @@ from aioloxone import (
     TokenChanged,
     TokenData,
 )
+from homeassistant.const import CONF_PASSWORD, CONF_SSL, CONF_USERNAME, CONF_VERIFY_SSL
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
 from . import features  # feature: features
-from .const import (
-    CONF_PASSWORD,
-    CONF_SSL,
-    CONF_TOKEN,
-    CONF_USERNAME,
-    CONF_VERIFY_SSL,
-    DEFAULT_SSL,
-    DEFAULT_VERIFY_SSL,
-    DOMAIN,
-    TOKEN_DATA_KEYS,
-)
+from .const import CONF_TOKEN, DEFAULT_SSL, DEFAULT_VERIFY_SSL, DOMAIN, TOKEN_DATA_KEYS
 from .devices import miniserver_url
 from .runtime import LoxoneConfigEntry, LoxoneRuntime, auth_failure_ledger, signal_connection
 
@@ -117,12 +108,13 @@ class SessionEvents:
         """Dispatch a session event on the event loop."""
         if isinstance(event, TokenChanged):
             self._token_changed(event)
-        elif isinstance(event, ConnectionChanged):
-            self._connection_changed(event)
         elif isinstance(event, AuthRequired):
             self._start_reauth()
-        elif isinstance(event, StructureChanged):
-            self._structure_changed(event)
+        elif (runtime := self.runtime) is not None:
+            if isinstance(event, ConnectionChanged):
+                self._connection_changed(runtime, event)
+            if isinstance(event, StructureChanged):  # feature: _structure_changed
+                self._structure_changed(runtime, event)
 
     def _token_changed(self, event: TokenChanged) -> None:
         """Persist the refreshed token without reloading the entry."""
@@ -130,11 +122,8 @@ class SessionEvents:
         kept = {key: value for key, value in entry.data.items() if key not in TOKEN_DATA_KEYS}
         self._hass.config_entries.async_update_entry(entry, data={**kept, **event.token.to_mapping()})
 
-    def _connection_changed(self, event: ConnectionChanged) -> None:
+    def _connection_changed(self, runtime: LoxoneRuntime, event: ConnectionChanged) -> None:
         """Update entity availability and log each connection change once."""
-        runtime = self.runtime
-        if runtime is None:  # pragma: no cover - the library emits nothing before start_updates()
-            return
         if event.state is ConnectionState.AUTH_REQUIRED:
             self._start_reauth()
         connected = event.state is ConnectionState.CONNECTED
@@ -144,7 +133,7 @@ class SessionEvents:
         if connected and self._loss_logged:
             self._loss_logged = False
             _LOGGER.info("The connection to the Miniserver (entry %s) is back", self._entry.entry_id)
-        elif not connected and event.state is not ConnectionState.CLOSED and not self._loss_logged:
+        elif not connected and event.state is not ConnectionState.CLOSED:
             self._loss_logged = True
             _LOGGER.info(
                 "Lost the connection to the Miniserver (entry %s); its entities are unavailable until it returns",
@@ -159,11 +148,8 @@ class SessionEvents:
         self._reauth_started = True
         self._entry.async_start_reauth(self._hass)
 
-    def _structure_changed(self, event: StructureChanged) -> None:
-        """Apply the new structure and notify its observers."""
-        runtime = self.runtime
-        if runtime is None:  # pragma: no cover - the library emits nothing before start_updates()
-            return
+    def _structure_changed(self, runtime: LoxoneRuntime, event: StructureChanged) -> None:
+        """Apply the structure reported by the Miniserver."""
         runtime.structure = runtime.session.structure
         for step in features.structure_changed_steps():  # feature: features
             self._entry.async_create_task(
