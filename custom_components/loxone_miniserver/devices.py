@@ -94,7 +94,8 @@ def hub_device_info(probe: ApiKeyInfo, structure: Structure, entry: LoxoneConfig
     info = structure.ms_info
     return DeviceInfo(
         identifiers={(DOMAIN, probe.serial)},
-        # The Miniserver's serial is its MAC address, so DHCP can track address changes.  # feature: dhcp_mac_comment
+        # DHCP uses this connection to track address changes.  # feature: dhcp_mac_comment
+        # The Miniserver's serial is its MAC address.
         connections={(CONNECTION_NETWORK_MAC, probe.serial)},
         manufacturer=MANUFACTURER,
         model=hub_model(info.generation),

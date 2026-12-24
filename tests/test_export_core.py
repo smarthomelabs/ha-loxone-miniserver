@@ -1865,7 +1865,10 @@ def test_real_pr1_devices_suggests_the_room_area() -> None:
     compact = "".join(devices.split())
     # the suggestion is a function whose floor is Home Assistant's own convention
     assert "suggested_area=_suggested_area(control)," in devices
-    assert "DHCP can track address changes" not in devices
+    assert (
+        "# The Miniserver's serial is its MAC address.\n        connections={(CONNECTION_NETWORK_MAC, probe.serial)},"
+    ) in devices
+    assert "track address changes" not in devices
     assert "return(control.room.nameifcontrol.roomisnotNoneandcontrol.room.nameelseUNDEFINED)" in compact
     # the pass, its parameter, its store and its option are all later rows;
     # P.23b2 Major 2: setup ends with the device loop and returns None
@@ -2153,7 +2156,7 @@ def test_real_pr1_floors_keep_the_behaviour_it_can_still_show() -> None:
     ("pr", "member", "file"),
     [
         (2, "_SOURCES_WINNING_OVER_PROGRESS: Final = (SOURCE_USER,)", "config_flow.py"),
-        (2, "DHCP can track address changes", "devices.py"),
+        (2, "# DHCP uses this connection to track address changes.", "devices.py"),
         # row 4 itself does not export yet (health.py's sensor keys are a known
         # pre-existing gap), so everything scheduled at 4 is asserted from the
         # next exportable row
