@@ -22,7 +22,6 @@ from aioloxone import (
 )
 from aioloxone.structure import MINIMUM_SUPPORTED_FIRMWARE
 from aioloxone.transport import DialTarget, HttpApi
-from homeassistant import data_entry_flow
 from homeassistant.config_entries import (
     SOURCE_INTEGRATION_DISCOVERY,
     SOURCE_REAUTH,
@@ -35,7 +34,7 @@ from homeassistant.config_entries import (
 )
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_SSL, CONF_USERNAME, CONF_VERIFY_SSL
 from homeassistant.core import callback
-from homeassistant.data_entry_flow import AbortFlow
+from homeassistant.data_entry_flow import AbortFlow, Required, UnknownHandler
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
     BooleanSelector,
@@ -130,7 +129,7 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
         """Return the options flow a feature brings (``options_flow.py`` joins through ``features.py``)."""
         factory = features.options_flow()
         if factory is None:
-            raise data_entry_flow.UnknownHandler
+            raise UnknownHandler
         return factory()
 
     @classmethod
@@ -226,7 +225,7 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
                 return self.async_update_reload_and_abort(entry, data={**data, **validated.token})
         return self.async_show_form(
             step_id="reauth_confirm",
-            data_schema=probatio.Schema({probatio.Required(CONF_PASSWORD): _PASSWORD}),
+            data_schema=probatio.Schema({Required(CONF_PASSWORD): _PASSWORD}),
             errors=errors,
             description_placeholders=_FIRMWARE_PLACEHOLDER | {CONF_USERNAME: str(entry.data.get(CONF_USERNAME, ""))},
         )
@@ -299,7 +298,6 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
             return None, {"base": "invalid_host"}
         use_tls = bool(data.get(CONF_SSL, DEFAULT_SSL))
         http = async_get_clientsession(self.hass, verify_ssl=bool(data.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL)))
-        errors: dict[str, str] = {}
         async with AsyncExitStack() as cleanup:
             try:
                 # With TLS enabled, use the URL scheme and the shared HTTP client's certificate settings.
@@ -323,12 +321,12 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
             except AbortFlow:
                 raise
             except LoxoneError as err:
-                errors["base"] = _library_error_key(err)
-                return None, errors
+                if isinstance(err, LoxoneConnectionError) and err.reason == PROBE_UNPARSABLE:
+                    raise AbortFlow(NO_SERIAL) from err
+                return None, {"base": _library_error_key(err)}
             except Exception:
                 _LOGGER.exception("Unexpected error while validating the Miniserver connection")
-                errors["base"] = "unknown"
-                return None, errors
+                return None, {"base": "unknown"}
         await self._async_claim_serial(logged_in.serial)
         mapping = token.to_mapping() if token is not None else {}
         return ValidatedMiniserver(serial=logged_in.serial, name=name, token=mapping), {}
@@ -341,10 +339,10 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
 def _connection_schema(defaults: Mapping[str, Any]) -> dict[Any, Any]:
     """Show certificate verification only when TLS is enabled."""
     return {
-        probatio.Required(CONF_HOST, default=defaults.get(CONF_HOST, probatio.UNDEFINED)): _TEXT,
-        probatio.Required(CONF_PORT, default=defaults.get(CONF_PORT, DEFAULT_PORT)): _PORT,
-        probatio.Required(CONF_SSL, default=defaults.get(CONF_SSL, DEFAULT_SSL)): BooleanSelector(),
-        data_entry_flow.Required(
+        Required(CONF_HOST, default=defaults.get(CONF_HOST, probatio.UNDEFINED)): _TEXT,
+        Required(CONF_PORT, default=defaults.get(CONF_PORT, DEFAULT_PORT)): _PORT,
+        Required(CONF_SSL, default=defaults.get(CONF_SSL, DEFAULT_SSL)): BooleanSelector(),
+        Required(
             CONF_VERIFY_SSL,
             default=defaults.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL),
             visible={"field": CONF_SSL, "value": True},
@@ -355,8 +353,8 @@ def _connection_schema(defaults: Mapping[str, Any]) -> dict[Any, Any]:
 def _credentials_schema(defaults: Mapping[str, Any]) -> dict[Any, Any]:
     """Ask for the case-sensitive username and the password."""
     return {
-        probatio.Required(CONF_USERNAME, default=defaults.get(CONF_USERNAME, probatio.UNDEFINED)): _USERNAME,
-        probatio.Required(CONF_PASSWORD): _PASSWORD,
+        Required(CONF_USERNAME, default=defaults.get(CONF_USERNAME, probatio.UNDEFINED)): _USERNAME,
+        Required(CONF_PASSWORD): _PASSWORD,
     }
 
 
@@ -391,9 +389,7 @@ def _flow_error(err: Exception) -> str:
 
 
 def _library_error_key(err: LoxoneError) -> str:
-    """Map library exceptions to flow errors or abort when the serial is missing."""
-    if isinstance(err, LoxoneConnectionError) and err.reason == PROBE_UNPARSABLE:
-        raise AbortFlow(NO_SERIAL) from err
+    """Map library exceptions to form errors."""
     for kind, key in _AUTH_ERROR_KEYS:
         if isinstance(err, kind):
             return key

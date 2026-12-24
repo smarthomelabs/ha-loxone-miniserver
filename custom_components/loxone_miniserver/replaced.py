@@ -49,14 +49,13 @@ import probatio
 from aioloxone import MiniserverClient, probe
 from homeassistant.components.repairs import RepairsFlow
 from homeassistant.const import CONF_PASSWORD, CONF_SSL, CONF_USERNAME, CONF_VERIFY_SSL
-from homeassistant.data_entry_flow import AbortFlow
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, format_mac
 from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType
 
-from .config_flow import _FIRMWARE_PLACEHOLDER, NO_SERIAL, _flow_error, _without_token
+from .config_flow import _FIRMWARE_PLACEHOLDER, _flow_error, _without_token
 from .const import DEFAULT_SSL, DEFAULT_VERIFY_SSL, DOMAIN
 from .devices import miniserver_url
 from .issues import ISSUE_DATA_ENTRY_ID, ISSUE_KEY_REPLACED
@@ -156,8 +155,8 @@ class MiniserverReplacedFixFlow(RepairsFlow):
 
         One validation, one broad catch mapped by :func:`._flow_error` (the
         config flow's m6 rule); a refusal shows the form again with the error
-        and has changed nothing. The ``no_serial`` abort of the probe reads as
-        ``cannot_connect`` here: this form has no serial abort of its own.
+        and has changed nothing. A probe that cannot provide a serial shows
+        ``cannot_connect`` so the user can retry the same repair.
         """
         entry = self._entry()
         if entry is None:
@@ -191,10 +190,6 @@ class MiniserverReplacedFixFlow(RepairsFlow):
             )
             await session.connect()
             token = session.token
-        except AbortFlow as err:
-            if err.reason != NO_SERIAL:
-                raise
-            error = "cannot_connect"
         except Exception as err:  # noqa: BLE001 - mapped (and the unexpected logged) by _flow_error
             error = _flow_error(err)
         finally:

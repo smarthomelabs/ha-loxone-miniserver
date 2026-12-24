@@ -12,7 +12,6 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
 from homeassistant.helpers.storage import Store
-from homeassistant.helpers.typing import UNDEFINED, UndefinedType
 from homeassistant.util.hass_dict import HassKey
 from yarl import URL
 
@@ -69,13 +68,6 @@ def _model_of(control: Control) -> str:
     return control.type
 
 
-def _suggested_area(control: Control) -> UndefinedType | str:
-    """Return the initial area suggestion for the control device."""
-    return UNDEFINED  # feature: async_apply_room_areas
-    # Home Assistant applies the suggestion only when it creates the device.
-    return control.room.name if control.room is not None and control.room.name else UNDEFINED
-
-
 def miniserver_url(data: Mapping[str, Any]) -> URL:
     """Build the Miniserver base URL from the connection settings."""
     scheme = "https" if data.get(CONF_SSL, DEFAULT_SSL) else "http"
@@ -94,7 +86,8 @@ def hub_device_info(probe: ApiKeyInfo, structure: Structure, entry: LoxoneConfig
     info = structure.ms_info
     return DeviceInfo(
         identifiers={(DOMAIN, probe.serial)},
-        # The Miniserver's serial is its MAC address, so DHCP can track address changes.  # feature: dhcp_mac_comment
+        # DHCP uses this connection to track address changes.  # feature: dhcp_mac_comment
+        # The Miniserver's serial is its MAC address.
         connections={(CONNECTION_NETWORK_MAC, probe.serial)},
         manufacturer=MANUFACTURER,
         model=hub_model(info.generation),
@@ -123,15 +116,18 @@ def device_control(control: Control, structure: Structure) -> Control:
 
 
 def control_device_info(control: Control, runtime: LoxoneRuntime) -> DeviceInfo:
-    """Describe the main device for a control."""
-    return DeviceInfo(
+    """Describe the main device for a control, including its initial area suggestion."""
+    info = DeviceInfo(
         identifiers={(DOMAIN, control.uuid_action)},
         name=control.name,
         manufacturer=MANUFACTURER,
         model=_model_of(control),
         via_device_id=runtime.hub_device_id,
-        suggested_area=_suggested_area(control),
     )
+    if (room := control.room) is not None and room.name:
+        return info  # feature: async_apply_room_areas
+        info.suggested_area = room.name
+    return info
 
 
 def contact_device_info(contact: NamedPart, runtime: LoxoneRuntime, *, monitor: Control) -> DeviceInfo:

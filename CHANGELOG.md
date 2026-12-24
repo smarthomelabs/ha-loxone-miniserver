@@ -10,6 +10,10 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Fixed
 
+- The **Miniserver replaced** repair shows **Failed to connect** and stays open
+  when the Miniserver reports no serial, instead of ending with an
+  untranslated error.
+
 - The English setup form now uses Home Assistant's **Failed to connect**,
   **Invalid authentication**, and **Unexpected error** messages. The
   troubleshooting hints are in the integration guide.
@@ -18,6 +22,10 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 - Align the staged Home Assistant Core exports with the platform and planner
   features, translations, and quality claims that each pull request ships.
+
+- Explain the Miniserver's MAC connection in the first Core export, use the
+  device registry's default for unset area suggestions, and simplify the Core
+  connection form and setup logic.
 
 ### Added
 

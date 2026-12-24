@@ -36,15 +36,13 @@ class ControlSchema:
 
     def matches(self, control: Control, control_parent: Control | None = None) -> bool:
         """Return whether the row applies to the control."""
-        if control.type not in self.control_types:
-            return False
-        if control.parent is not None and not self.sub_controls:
-            return False
-        if self.predicate is not None and not self.predicate(control):  # feature: predicate
-            return False
-        if self.parent_predicate is not None:  # feature: parent_predicate
-            return self.parent_predicate(control, control_parent)
-        return True
+        parent_predicate = self.parent_predicate  # feature: parent_predicate
+        return (
+            control.type in self.control_types
+            and (control.parent is None or self.sub_controls)
+            and (self.predicate is None or self.predicate(control))  # feature: predicate
+            and (parent_predicate is None or parent_predicate(control, control_parent))  # feature: parent_predicate
+        )
 
     def wanted_by(self, control: Control, parent: Control | None, options: Mapping[str, Any]) -> bool:
         """Return whether the entry options allow this entity."""
@@ -93,9 +91,9 @@ async def async_get_schemas(hass: HomeAssistant) -> tuple[ControlSchema, ...]:
 
 def _collect_schemas(modules: Iterable[ModuleType]) -> tuple[ControlSchema, ...]:
     """Collect descriptions in platform order."""
-    rows: Iterable[ControlSchema] = (schema for module in modules for schema in module.SCHEMAS)
-    rows = {id(schema): schema for schema in rows}.values()  # feature: deduplicate_schemas
-    return tuple(rows)
+    unique = {id(schema): schema for module in modules for schema in module.SCHEMAS}  # feature: deduplicate_schemas
+    return tuple(unique.values())  # feature: deduplicate_schemas
+    return tuple(schema for module in modules for schema in module.SCHEMAS)
 
 
 def all_schemas() -> tuple[ControlSchema, ...]:
