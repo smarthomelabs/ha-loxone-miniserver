@@ -1,6 +1,6 @@
 # WP P.23e — Core PR 1 review
 
-Work package `wt/opencode/P.23e-codex-prompt.md`, based on `d0456fd`.
+Work package P.23e, based on `d0456fd`.
 
 ## Step 1 — Plan only the switches that PR 1 can build
 
@@ -389,7 +389,7 @@ WP P.23e STATUS: DONE | head 76e4526 (integrator commits) | PR 1 passed all 69 C
 ## Step 7 — Read the loaded registry on the event loop
 
 The final verification report was committed as `2e8f8a2`. This follow-up
-addresses the findings assigned by `wt/opencode/P.23e-fix-prompt.md`.
+addresses the remaining WP P.23e review findings.
 
 Runtime schema consumers read the platform modules Home Assistant already
 loaded, in platform order, from `sys.modules`. The supported-controls command

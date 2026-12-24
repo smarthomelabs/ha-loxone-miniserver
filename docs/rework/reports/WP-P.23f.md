@@ -122,3 +122,14 @@ Map a probe with no serial to the existing `cannot_connect` error so the user
 can retry without reopening the repair. Exercise the retry through Home
 Assistant's repair flow manager and keep the setup flow's serial abort at its
 caller.
+
+## Step 4 — Cite work packages by ID
+
+The integrator committed step 3b as `d091de0`. The hooks, all 2,526 tests, and
+the refreshed coverage gate passed. The two brief references in the WP P.23e
+report now cite the work-package ID. This report follows the same convention.
+
+STEP 4 READY: docs: cite PR 1 review briefs by work package ID
+
+Use the work-package ID in the review reports so readers can identify the
+briefs without relying on local file names.
