@@ -10,6 +10,10 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Fixed
 
+- The **Miniserver replaced** repair shows **Failed to connect** and stays open
+  when the Miniserver reports no serial, instead of ending with an
+  untranslated error.
+
 - The English setup form now uses Home Assistant's **Failed to connect**,
   **Invalid authentication**, and **Unexpected error** messages. The
   troubleshooting hints are in the integration guide.

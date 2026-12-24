@@ -62,8 +62,8 @@ passing, and a refreshed coverage report that passed the gate.
 
 - The validation helper returns form error dictionaries directly. The config
   flow makes the `no_serial` abort decision, and the error mapper returns only
-  error keys. Step 3 routed the replacement repair through a separate
-  `no_serial` abort. Step 3b restores the repair's retry behavior.
+  error keys. Step 3 made the replacement repair's existing `no_serial` abort explicit.
+  Step 3b fixes that abort instead (see below).
 - Schema collection yields the descriptions directly in PR 1. Later rows
   still deduplicate shared descriptions by identity. Control matching returns
   the predicate expression and session dispatch tests the event type and
@@ -103,12 +103,16 @@ The integrator committed step 3 as `9d9d5fe` with green hooks and 2,525 passing
 tests. The refreshed coverage report gave `replaced.py` 94.44%. Its four
 missing lines and three missing branches were in the special abort handling.
 
-An incomplete probe now uses the repair's existing error mapping and shows
-`cannot_connect` on the same confirmation form. The config flow still aborts
+This fixes a bug that predates the round. Before step 3, the shared error
+mapper raised `AbortFlow(no_serial)` from inside the repair's
+`except Exception` handler, so the repair ended with a `no_serial` abort that
+has no text in its translations. Step 3 only made that abort explicit. An
+incomplete probe now uses the repair's error mapping and shows
+`cannot_connect` on the same confirmation form, so the user can retry. The config flow still aborts
 with `no_serial`. The regression test submits through Home Assistant's repair
 flow manager and checks the flow ID, error, stored entry, and open issue.
 
-Non-vacuous: tests/repairs/test_replaced.py::test_a_probe_without_serial_leaves_the_repair_open fails with restore-repair-missing-serial-abort.patch applied (1 failed, 5 warnings in 0.42s), passes without it (1 passed, 5 warnings in 0.28s). The custom component was rebuilt for each run.
+Non-vacuous: tests/repairs/test_replaced.py::test_a_probe_without_serial_leaves_the_repair_open fails with repair-missing-serial-abort.patch applied (1 failed, 5 warnings in 0.42s), passes without it (1 passed, 5 warnings in 0.28s). The custom component was rebuilt for each run.
 
 Fresh targeted coverage exercised the error mapper call and the branch that
 returns the retry form. The core-port and selected repair tests reported 87
