@@ -1216,6 +1216,9 @@ def get_info(room: str | None) -> Info:
         "    if value == 0:  # feature: !sensor\n        value = 1\n",
         # an if with an else branch
         "    if value:  # feature: !sensor\n        info.a = 1\n    else:\n        info.a = 2\n",
+        # a call in the condition or in the assigned value
+        "    if connect(value):  # feature: !sensor\n        value.a = 1\n",
+        "    if value:  # feature: !sensor\n        value.a = make()\n",
     ],
 )
 def test_live_statement_before_plain_return_is_rejected(tmp_path: Path, fallback: str) -> None:

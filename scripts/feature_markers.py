@@ -26,13 +26,16 @@ def _is_suggestion(statement: ast.stmt, following: ast.stmt) -> bool:
     """Check for an ``if`` without ``else`` that only sets attributes of the name ``following`` returns.
 
     Cutting such a statement changes nothing but those attributes, so a marker on it cannot drop
-    control flow or a call; any other statement before a plain return is live code and is refused.
+    control flow, a call or an await, or state on ``self``; any other statement before a plain
+    return is live code and is refused.
     """
     if not isinstance(statement, ast.If) or statement.orelse:
         return False
     if not isinstance(following, ast.Return) or not isinstance(following.value, ast.Name):
         return False
     name = following.value.id
+    if name == "self" or any(isinstance(node, (ast.Call, ast.Await)) for node in ast.walk(statement)):
+        return False
     return all(
         isinstance(item, ast.Assign)
         and all(
