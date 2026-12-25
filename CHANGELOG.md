@@ -10,8 +10,7 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Fixed
 
-- Use Home Assistant's suggested values to refill connection forms. Password
-  fields open empty when shown again.
+- Use Home Assistant's suggested values to refill connection forms.
 
 - The **Miniserver replaced** repair shows **Failed to connect** and stays open
   when the Miniserver reports no serial, instead of ending with an
@@ -30,8 +29,8 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 - Remove unreachable fallbacks from Core exports and the custom build.
 
-- Remove Home Assistant's deprecated `UNDEFINED` alias from takeover and
-  rollback.
+- Home Assistant no longer logs the warning
+  `The deprecated alias UNDEFINED was used from loxone_miniserver …` at startup.
 
 - Explain the Miniserver's MAC connection in the first Core export, use the
   device registry's default for unset area suggestions, and simplify the Core
