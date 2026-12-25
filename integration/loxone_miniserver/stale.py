@@ -138,7 +138,11 @@ def async_remove_stale(hass: HomeAssistant, entry: LoxoneConfigEntry, structure:
     judged_entities = _judged_entities(entities, entry.entry_id)
     judged_devices = _judged_devices(devices, entry.entry_id)
     stale_entities = [registered for registered in judged_entities if leading_uuid(registered.unique_id) not in present]
-    stale_devices = [device for device, keys in judged_devices if all(key not in present for key in keys)]
+    stale_devices = [
+        device
+        for device, keys in judged_devices
+        if all(key not in present for key in keys) and _ours_alone(devices, device, entry.entry_id)
+    ]
     judged = len(judged_entities) + len(judged_devices)
     if judged == 0:
         return True
@@ -154,9 +158,9 @@ def async_remove_stale(hass: HomeAssistant, entry: LoxoneConfigEntry, structure:
     for registered in stale_entities:
         entities.async_remove(registered.entity_id)
     for device in stale_devices:
-        # Every judged device was listed through this entry, and on 2026.11 a
-        # device belongs to exactly one config entry (review 7): no second
-        # "other entry" check is possible or needed here.
+        # Every judged device was listed through this entry and belongs to it
+        # alone (:func:`_ours_alone`): no split of a shared device, no parent of
+        # another entry's device.
         devices.async_remove_device(device.id)
     return True
 
@@ -172,7 +176,8 @@ def async_remove_empty_devices(hass: HomeAssistant, entry: LoxoneConfigEntry, pl
     identifiers of this setup's plan: such a device stays even while its only
     entity waits for a first value (a ventilation's indoor temperature, the weather
     entity on the hub). The hub is never judged, and neither is a device another
-    device of this entry names as its parent. The caller runs it only when
+    device names as its parent, of any config entry, or this entry's split of a
+    device other config entries share (review P.25 major 4). The caller runs it only when
     :func:`async_remove_stale` trusted the structure: a held cleanup or a tripped
     share guard means nothing at all goes at this setup.
     """
@@ -204,42 +209,73 @@ def _judged_devices(devices: dr.DeviceRegistry, entry_id: str) -> list[tuple[dr.
 def async_remove_config_entry_device(hass: HomeAssistant, entry: LoxoneConfigEntry, device: AnyDeviceEntry) -> bool:
     """Answer Home Assistant's manual device removal (``foundation.md`` §1.3).
 
-    True when no ``loxone_miniserver`` identifier of the device names
-    something in the current structure — a control that is still there is not
-    the user's to delete while the Miniserver still reports it — and also when
-    the device is empty (:func:`_is_empty`): an earlier build may have left a
-    device for a control whose entities now ride another device (WP-P.25), and
-    such a device is not the integration's to keep. The hub device
-    is always refused: it is the integration's identity, not a control. While
-    the entry is not loaded there is no structure to judge against and no
-    runtime to ask for the hub, so the answer is refusal, not an exception
-    (review 5: the config flow calls this without checking the entry state).
+    The checks run in this order, and the first that answers decides (review P.25 major 5):
+
+    * refused while the entry is not loaded: there is no structure to judge against and no
+      runtime to ask for the hub, so the answer is refusal, not an exception (review 5: the
+      config flow calls this without checking the entry state);
+    * refused while the entry's cleanup is held (:func:`cleanup_held`): a takeover review
+      keeps every record until the owner has looked;
+    * refused for the hub, for a device that carries any entity (a disabled one or another
+      integration's included: removing a device takes them along, review R1) and for a device
+      another device names as its parent, of any config entry;
+    * allowed when no ``loxone_miniserver`` identifier of the device names something in the
+      current structure;
+    * otherwise allowed only for a device that belongs to this entry alone: an earlier build
+      may have left a device for a control whose entities now ride another device (WP-P.25),
+      and such a device is not the integration's to keep, but this entry's split of a device
+      other config entries share stays.
     """
-    if entry.state is not ConfigEntryState.LOADED:
+    if entry.state is not ConfigEntryState.LOADED or cleanup_held(hass, entry):
         return False
-    runtime = entry.runtime_data
-    if device.id == runtime.hub_device_id:
+    devices = dr.async_get(hass)
+    if not _carries_nothing(hass, entry, device):
         return False
-    present = structure_uuids(runtime.structure)
+    present = structure_uuids(entry.runtime_data.structure)
     if not any((key := leading_uuid(value)) is not None and key in present for value in _loxone_values(device)):
         return True
-    return _is_empty(hass, entry, device)
+    return not _shared(devices, device)
 
 
 def _is_empty(hass: HomeAssistant, entry: LoxoneConfigEntry, device: AnyDeviceEntry) -> bool:
-    """Whether ``device`` carries no entity at all, is not ``entry``'s hub and is no other device's parent.
+    """Whether the empty-device sweep may remove ``device``: it carries nothing and is ours alone."""
+    return _carries_nothing(hass, entry, device) and not _shared(dr.async_get(hass), device)
+
+
+def _carries_nothing(hass: HomeAssistant, entry: LoxoneConfigEntry, device: AnyDeviceEntry) -> bool:
+    """Whether ``device`` is not ``entry``'s hub, carries no entity at all and is no device's parent.
 
     Any entity counts, disabled ones and another integration's included: removing a device
-    takes every entity on it along (review R1).
+    takes every entity on it along (review R1). Any child counts too, of every config entry:
+    removing a parent clears the ``via_device_id`` of every device that names it (review P.25
+    major 4).
     """
     if device.id == entry.runtime_data.hub_device_id:
         return False
     if er.async_entries_for_device(er.async_get(hass), device.id, include_disabled_entities=True):
         return False
-    return not any(
-        child.via_device_id == device.id
-        for child in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
-    )
+    return not any(other.via_device_id == device.id for other in dr.async_get(hass).devices)
+
+
+def _shared(devices: dr.DeviceRegistry, device: AnyDeviceEntry) -> bool:
+    """Whether ``device`` is this entry's split of a device that other config entries share.
+
+    Home Assistant 2026.11 split every device that belonged to several config entries into one
+    device per entry, each keeping the shared device's id as ``composite_device_id``. That id
+    still resolves to all the splits, so this entry's split is part of a device the user sees
+    as one; the cleanup never deletes it (review P.25 major 4).
+    """
+    composite = getattr(device, "composite_device_id", None)
+    if composite is None:
+        return False
+    return any(split.id != device.id for split in devices.async_get_devices_for_composite_device_id(composite))
+
+
+def _ours_alone(devices: dr.DeviceRegistry, device: dr.DeviceEntry, entry_id: str) -> bool:
+    """Whether the uuid sweep may remove ``device``: no shared split, no parent of another entry's device."""
+    if _shared(devices, device):
+        return False
+    return not any(other.via_device_id == device.id and other.config_entry_id != entry_id for other in devices.devices)
 
 
 def _loxone_values(device: AnyDeviceEntry) -> list[str]:

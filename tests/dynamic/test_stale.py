@@ -11,7 +11,7 @@ make exactly 5/10 (removed).
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from custom_components.loxone_miniserver import async_remove_config_entry_device
@@ -22,17 +22,18 @@ from custom_components.loxone_miniserver.stale import (
     structure_uuids,
 )
 from freezegun.api import FrozenDateTimeFactory
+from homeassistant import bootstrap
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
+from pytest_homeassistant.common import MockConfigEntry
 from tests.dynamic.conftest import DIMMER, HALL, add_orphan, device_for, require_device, settle
 from tests.registry import dummy
 
 if TYPE_CHECKING:
-    from pytest_homeassistant.common import MockConfigEntry
     from tests.conftest import Loxapp3With, SetupIntegration
     from tests.dynamic.conftest import Deployer
 
@@ -41,6 +42,8 @@ GONE_A = P + "000000000000f001"
 GONE_B = P + "000000000000f002"
 GONE_C = P + "000000000000f003"
 GONE_D = P + "000000000000f004"
+#: The id of a device two config entries shared before Home Assistant split it (synthetic).
+SHARED_DEVICE = "0123456789abcdef0123456789abcdef"
 
 pytestmark = pytest.mark.usefixtures("dummy_registry")
 
@@ -270,6 +273,152 @@ async def test_the_removal_gate_allows_an_empty_device_of_a_present_control(
         config_entry_id=entry_id, identifiers={(DOMAIN, f"{HALL}/child")}, via_device_id=parent.id
     )
     assert await async_remove_config_entry_device(hass, loaded, parent) is False
+
+
+def _composite_storage(ours: str, theirs: str) -> dict[str, Any]:
+    """A device registry document from before Home Assistant 2026.8: one device of two config entries.
+
+    Core's own migration splits it at load into one device per entry that share the old id as
+    ``composite_device_id`` (2026.11 ``device_registry.py``, storage version 3). The values are
+    synthetic; the shape is the stored one.
+    """
+    stamp = "2026-01-01T00:00:00+00:00"
+    device = {
+        "area_id": None,
+        "config_entries": [ours, theirs],
+        "config_entries_subentries": {ours: [None], theirs: [None]},
+        "configuration_url": None,
+        "connections": [],
+        "created_at": stamp,
+        "disabled_by": None,
+        "entry_type": None,
+        "hw_version": None,
+        "id": SHARED_DEVICE,
+        "identifiers": [[DOMAIN, f"{HALL}/sensors"], ["other_integration", "shared"]],
+        "labels": [],
+        "manufacturer": None,
+        "model": None,
+        "model_id": None,
+        "modified_at": stamp,
+        "name_by_user": None,
+        "name": "Shared",
+        "primary_config_entry": theirs,
+        "serial_number": None,
+        "sw_version": None,
+        "via_device_id": None,
+    }
+    return {
+        "core.device_registry": {
+            "version": 1,
+            "minor_version": 12,
+            "key": "core.device_registry",
+            "data": {"devices": [device], "deleted_devices": []},
+        }
+    }
+
+
+@pytest.mark.parametrize("load_registries", [False])
+async def test_the_setup_sweep_keeps_this_entrys_split_of_a_shared_device(
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+) -> None:
+    """Review P.25 major 4: a device that this entry shared with another config entry was split
+    by Home Assistant's registry migration, and this entry's split carries no entity. It is part
+    of a device the user sees as one (its old id still resolves to both splits), so the
+    empty-device sweep keeps it."""
+    other = MockConfigEntry(domain="other_integration")
+    hass_storage.update(_composite_storage(mock_config_entry.entry_id, other.entry_id))
+    assert await bootstrap.async_load_base_functionality(hass)
+    other.add_to_hass(hass)
+    devices = dr.async_get(hass)
+    splits = {
+        split.config_entry_id: split.id for split in devices.async_get_devices_for_composite_device_id(SHARED_DEVICE)
+    }
+    assert set(splits) == {mock_config_entry.entry_id, other.entry_id}, "core split the shared device"
+
+    await _load(hass, mock_config_entry, setup_integration)
+
+    assert devices.async_get(splits[mock_config_entry.entry_id]) is not None, "the Loxone split stays"
+    assert devices.async_get(splits[other.entry_id]) is not None
+
+
+async def test_the_setup_sweep_keeps_an_empty_device_another_entrys_device_names_as_parent(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+) -> None:
+    """Review P.25 major 4: removing a device clears the ``via_device_id`` of every device that
+    names it, of any config entry. An empty device of this entry that another entry's device
+    names as its parent therefore stays, and that link with it."""
+    mock_config_entry.add_to_hass(hass)
+    other = MockConfigEntry(domain="other_integration")
+    other.add_to_hass(hass)
+    devices = dr.async_get(hass)
+    parent = devices.async_get_or_create(
+        config_entry_id=mock_config_entry.entry_id, identifiers={(DOMAIN, f"{HALL}/parent")}
+    )
+    child = devices.async_get_or_create(
+        config_entry_id=other.entry_id, identifiers={("other_integration", "child")}, via_device_id=parent.id
+    )
+
+    await _load(hass, mock_config_entry, setup_integration)
+
+    assert devices.async_get(parent.id) is not None, "a parent of another entry's device stays"
+    kept = devices.async_get(child.id)
+    assert isinstance(kept, dr.DeviceEntry)
+    assert kept.via_device_id == parent.id, "and the other entry's link to it is not cleared"
+
+
+async def test_the_removal_gate_refuses_while_the_cleanup_is_held(
+    hass: HomeAssistant,
+    loaded: MockConfigEntry,
+) -> None:
+    """Review P.25 major 5: while a takeover review holds the entry's cleanup, setup keeps an
+    empty device, and the manual removal refuses it too instead of approving what the hold keeps."""
+    empty = dr.async_get(hass).async_get_or_create(
+        config_entry_id=loaded.entry_id, identifiers={(DOMAIN, f"{HALL}/sensors")}
+    )
+    gone = dr.async_get(hass).async_get_or_create(config_entry_id=loaded.entry_id, identifiers={(DOMAIN, GONE_A)})
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        f"takeover_review_{loaded.entry_id}",
+        is_fixable=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key="takeover_review",
+        config_entry_id=loaded.entry_id,
+    )
+
+    assert await async_remove_config_entry_device(hass, loaded, empty) is False
+    assert await async_remove_config_entry_device(hass, loaded, gone) is False, "the hold comes first"
+
+
+async def test_the_removal_gate_checks_entities_and_children_before_the_structure(
+    hass: HomeAssistant,
+    loaded: MockConfigEntry,
+    entity_registry: er.EntityRegistry,
+) -> None:
+    """Review P.25 major 5: a device whose uuid the structure no longer has was approved before
+    its entities and child devices were looked at. Removing it would take another integration's
+    entity along, or clear another device's link; both now refuse, and a bare leftover is still
+    the user's to delete."""
+    devices = dr.async_get(hass)
+    with_entity = devices.async_get_or_create(config_entry_id=loaded.entry_id, identifiers={(DOMAIN, GONE_A)})
+    entity_registry.async_get_or_create("sensor", "template", "rides-the-leftover", device_id=with_entity.id)
+    assert await async_remove_config_entry_device(hass, loaded, with_entity) is False
+
+    other = MockConfigEntry(domain="other_integration")
+    other.add_to_hass(hass)
+    parent = devices.async_get_or_create(config_entry_id=loaded.entry_id, identifiers={(DOMAIN, GONE_B)})
+    devices.async_get_or_create(
+        config_entry_id=other.entry_id, identifiers={("other_integration", "child")}, via_device_id=parent.id
+    )
+    assert await async_remove_config_entry_device(hass, loaded, parent) is False
+
+    bare = devices.async_get_or_create(config_entry_id=loaded.entry_id, identifiers={(DOMAIN, GONE_C)})
+    assert await async_remove_config_entry_device(hass, loaded, bare) is True
 
 
 async def test_the_removal_gate_refuses_without_complaining_on_an_unloaded_entry(

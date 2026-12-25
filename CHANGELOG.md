@@ -20,7 +20,10 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 - A device that has no entities can now be deleted from its device page even
   while its block is still in the Loxone program, instead of Home Assistant
   answering that the integration rejected it; such devices are also removed
-  automatically at startup.
+  automatically at startup. Neither path removes a device that still carries an
+  entity, that another device (of any integration) is listed under, or that
+  Home Assistant split from a device shared with another integration, and
+  neither removes anything while a takeover review is open.
 
 - Device cleanup no longer uses a Home Assistant device-registry option that is
   deprecated for 2027.8, so Home Assistant 2026.12 logs no warning for it.
