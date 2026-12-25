@@ -243,16 +243,24 @@ def _carries_nothing(hass: HomeAssistant, entry: LoxoneConfigEntry, device: AnyD
     Any entity counts, disabled ones and another integration's included: removing a device
     takes every entity on it along (review R1). Any child counts too, of every config entry:
     removing a parent clears the ``via_device_id`` of every device that names it (review P.25
-    major 4).
+    major 4) and removes its child devices (review P.25c recheck blocker).
     """
     return device.id != entry.runtime_data.hub_device_id and _bare(hass, device.id)
 
 
 def _bare(hass: HomeAssistant, device_id: str) -> bool:
-    """Whether no registry entry rides the device (disabled and foreign ones count) and no device names it as parent."""
+    """Whether no registry entry rides the device (disabled and foreign ones count) and no device hangs off it.
+
+    A device hangs off another in two ways: ``via_device_id`` (any config entry) and a child
+    device's ``parent_device_id``. Removing the parent clears the first and removes the child,
+    with every registry entry on it, along with the second (review P.25c recheck blocker).
+    """
     if er.async_entries_for_device(er.async_get(hass), device_id, include_disabled_entities=True):
         return False
-    return not any(other.via_device_id == device_id for other in dr.async_get(hass).devices)
+    devices = dr.async_get(hass)
+    if dr.async_entries_for_parent_device(devices, device_id):
+        return False
+    return not any(other.via_device_id == device_id for other in devices.devices)
 
 
 def _shared(devices: dr.DeviceRegistry, device: AnyDeviceEntry) -> bool:

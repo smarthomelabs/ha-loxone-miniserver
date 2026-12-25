@@ -431,6 +431,33 @@ async def test_the_uuid_sweep_keeps_a_stale_device_that_still_carries_something(
     assert devices.async_get(bare.id) is None, "a bare stale device goes"
 
 
+async def test_neither_path_removes_a_stale_parent_of_a_child_device(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    entity_registry: er.EntityRegistry,
+) -> None:
+    """Review P.25c recheck blocker (pre-existing): Home Assistant links a child device to its
+    parent through ``parent_device_id``, not ``via_device_id``, and removing the parent removes
+    the child and every registry entry on it. A stale parent of a child device therefore stays,
+    through the uuid sweep and through manual removal, and the child and its entity with it."""
+    mock_config_entry.add_to_hass(hass)
+    devices = dr.async_get(hass)
+    entry_id = mock_config_entry.entry_id
+    parent = devices.async_get_or_create(config_entry_id=entry_id, identifiers={(DOMAIN, GONE_A)})
+    child = devices.async_get_or_create_child(
+        config_entry_id=entry_id, identifiers={(DOMAIN, f"{HALL}/part")}, parent_device_id=parent.id
+    )
+    rider = entity_registry.async_get_or_create("sensor", "template", "rides-the-part", device_id=child.id)
+
+    await _load(hass, mock_config_entry, setup_integration)
+
+    assert devices.async_get(parent.id) is not None, "the uuid sweep keeps a parent of a child device"
+    assert dr.async_entries_for_parent_device(devices, parent.id) == [devices.async_get(child.id)]
+    assert entity_registry.async_get(rider.entity_id) is not None, "and the child's entity with it"
+    assert await async_remove_config_entry_device(hass, mock_config_entry, parent) is False
+
+
 async def test_the_removal_gate_refuses_while_the_cleanup_is_held(
     hass: HomeAssistant,
     loaded: MockConfigEntry,

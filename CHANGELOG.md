@@ -21,7 +21,8 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   while its block is still in the Loxone program, instead of Home Assistant
   answering that the integration rejected it; such devices are also removed
   automatically at startup. Neither path removes a device that still carries an
-  entity, that another device (of any integration) is listed under, or that
+  entity, that another device (of any integration) is listed under, that has
+  a child device, or that
   Home Assistant split from a device shared with another integration, and
   neither removes anything while a takeover review is open. The automatic
   cleanup of a device whose block left the Loxone program follows the same
