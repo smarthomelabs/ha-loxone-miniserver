@@ -15,6 +15,7 @@ from aioloxone import (
     StructureChanged,
     TokenChanged,
     TokenData,
+    WeatherEvent,  # feature: weather_table
 )
 from homeassistant.const import CONF_PASSWORD, CONF_SSL, CONF_USERNAME, CONF_VERIFY_SSL
 from homeassistant.core import callback
@@ -114,6 +115,8 @@ class SessionEvents:
             self._connection_changed(runtime, event)
         if isinstance(event, StructureChanged) and (runtime := self.runtime) is not None:  # feature: _structure_changed
             self._structure_changed(runtime, event)
+        if isinstance(event, WeatherEvent) and (runtime := self.runtime) is not None:  # feature: weather_table
+            runtime.weather_table = event  # feature: weather_table
 
     def _token_changed(self, event: TokenChanged) -> None:
         """Persist the refreshed token without reloading the entry."""

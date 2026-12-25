@@ -456,6 +456,28 @@ async def test_a_held_cleanup_keeps_the_earlier_record(  # noqa: PLR0913 - a sec
     assert _registered_id(hass) == "weather.hub_weer", "a held cleanup removes nothing"
 
 
+async def test_a_table_before_the_weather_platform_is_set_up_is_not_lost(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """Review P.25 major 3: a table that a running session delivers before the weather platform
+    is forwarded is kept by the entry, and the platform set up later takes it as its first table:
+    the entity appears with that reading instead of waiting for the next table."""
+    await _set_up(hass, mock_config_entry, setup_integration, platforms=[Platform.SENSOR])
+    loxone_harness.push_weather(_table(ACTUAL_UUID, _entry(STAMP, weather_type=2, temperature=21.3)))
+    loxone_harness.push(SENTINEL_STATE, 3.5)  # same socket: the table has landed before it
+    await wait_until(lambda: _sentinel(hass) == "3.5")
+    assert _registered_id(hass) is None, "no weather platform yet"
+
+    await hass.config_entries.async_forward_entry_setups(mock_config_entry, [Platform.WEATHER])
+    await hass.async_block_till_done()
+
+    assert _condition(hass) == ATTR_CONDITION_SUNNY, "the retained table created the entity"
+    assert _state(hass).attributes["temperature"] == 21.3
+
+
 async def test_a_table_that_arrives_after_the_platform_is_gone_adds_no_entity(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,

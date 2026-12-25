@@ -31,6 +31,8 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   Home Assistant lists it as no longer provided, and you can delete it on a
   Miniserver that never sends weather data. A weather entity is removed
   automatically once the Loxone program no longer has a weather service.
+  A weather table that arrives before the weather platform is ready is no
+  longer dropped: the entity appears with it instead of waiting for the next.
 
 - The **Miniserver replaced** repair shows **Failed to connect** and stays open
   when the Miniserver reports no serial, instead of ending with an

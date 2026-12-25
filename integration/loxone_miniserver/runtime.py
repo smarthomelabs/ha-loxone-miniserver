@@ -11,7 +11,7 @@ from homeassistant.util.signal_type import SignalType
 from .const import DOMAIN
 
 if TYPE_CHECKING:
-    from aioloxone import MiniserverClient, Structure
+    from aioloxone import MiniserverClient, Structure, WeatherEvent
     from homeassistant.const import Platform
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
@@ -37,6 +37,8 @@ class LoxoneRuntime:
     structure_watch: StructureWatch | None = None  # feature: dynamic
     message_center_sensors: dict[str, MessageCenterSensorView] = field(default_factory=dict)  # feature: coordinator
     covers: dict[str, LoxoneCover] = field(default_factory=dict)  # feature: cover
+    #: The latest weather table of this session, for a weather platform set up after it arrived.
+    weather_table: WeatherEvent | None = None
 
 
 type LoxoneConfigEntry = ConfigEntry[LoxoneRuntime]

@@ -599,8 +599,11 @@ def async_watch_first_table(
     it as no longer provided, and the user can delete it. Once the entity exists it stays for the
     session: after a reconnect it is *unknown* until the next table (§2).
 
-    The watch ends with the entry's unload; after the entity exists the callback is a no-op,
-    because the entity owns its own subscription from ``async_added_to_hass`` on (§2). A table
+    A table that arrived on this session before the platform was set up is not lost: the entry
+    keeps the latest one (``LoxoneRuntime.weather_table``, set in ``entry.py``) and the watch
+    takes it as its first (review P.25 major 3). The watch ends with the entry's unload; after
+    the entity exists the callback is a no-op, because the entity owns its own subscription from
+    ``async_added_to_hass`` on (§2). A table
     that lands once the weather platform that armed the watch is gone is dropped, not added to a
     dead platform (:func:`_weather_platform_live`).
     """
@@ -632,6 +635,8 @@ def async_watch_first_table(
         async_add_entities([LoxoneWeather(entry, unique_id, weather, initial=snapshot)])
 
     entry.async_on_unload(runtime.session.subscribe_events(_on_event))
+    if (retained := runtime.weather_table) is not None:
+        _on_event(retained)
 
 
 async def async_setup_entry(
