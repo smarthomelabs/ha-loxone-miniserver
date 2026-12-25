@@ -525,11 +525,12 @@ async def test_a_minus_ninety_nine_after_reload_keeps_the_indoor_entity_id(  # n
     record = entities.async_get(old_id)
     assert record is not None
     (entry,) = hass.config_entries.async_entries(DOMAIN)
+    harness.push(QUIET_INDOOR, -99.0)  # the block's latest value, so the next session starts on -99
+    await wait_until(lambda: _value(hass, Platform.SENSOR, QUIET_INDOOR) == STATE_UNKNOWN)
 
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
-    harness.push(QUIET_INDOOR, -99.0)
-    harness.push(FULL_HUMIDITY, 47.0)  # sentinel on the same socket: -99 has landed behind it
+    harness.push(FULL_HUMIDITY, 47.0)  # the new session is live: its first table has landed
     await wait_until(lambda: _value(hass, Platform.SENSOR, FULL_HUMIDITY) == "47.0")
     assert _entity_id(hass, Platform.SENSOR, QUIET_INDOOR) == old_id, "one -99 releases nothing"
     rival = entities.async_get_or_create(
