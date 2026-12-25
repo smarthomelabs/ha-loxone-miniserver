@@ -37,6 +37,7 @@ from custom_components.loxone_miniserver.platform_setup import Unplanned
 from homeassistant.const import STATE_UNKNOWN, Platform
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
+from tests.conftest import initial_states
 from tests.helpers import wait_until
 
 if TYPE_CHECKING:
@@ -202,9 +203,15 @@ async def _set_up(  # noqa: PLR0913 - a fake and the entry that points at it
     loxone_entry_factory: EntryFactory,
     setup_integration: SetupIntegration,
     document: dict[str, Any],
+    *,
+    states: Mapping[str, float] | None = None,
 ) -> MiniserverHarness:
-    """Run a fake serving ``document`` and load the entry on the two platforms that own these rows."""
-    harness = await loxone_harness_factory(loxone_fake_config_factory(document))
+    """Run a fake serving ``document`` and load the entry on the two platforms that own these rows.
+
+    ``states`` overrides single values of the fake's first state table.
+    """
+    config = loxone_fake_config_factory(document, states={**initial_states(document), **(states or {})})
+    harness = await loxone_harness_factory(config)
     await setup_integration(hass, loxone_entry_factory(harness), platforms=_PLATFORMS)
     return harness
 
@@ -395,8 +402,6 @@ async def test_minus_ninety_nine_on_the_indoor_temperature_is_no_reading(  # noq
         setup_integration,
         _document(loxapp3_with, without=(FLAGGED,)),
     )
-    assert _entity_id(hass, Platform.SENSOR, QUIET_INDOOR) is not None
-
     harness.push(QUIET_INDOOR, 21.5)
     await wait_until(lambda: _value(hass, Platform.SENSOR, QUIET_INDOOR) == "21.5")
 
@@ -422,6 +427,70 @@ async def test_minus_ninety_nine_on_the_indoor_temperature_is_no_reading(  # noq
     harness.push(FULL_HUMIDITY, 46.5)
     await wait_until(lambda: _value(hass, Platform.SENSOR, FULL_HUMIDITY) == "46.5")
     assert _value(hass, Platform.SENSOR, QUIET_OUTDOOR) == "-99.0", "-99 on the outdoor sensor is a reading"
+
+
+async def test_a_block_that_streams_only_minus_ninety_nine_gets_no_indoor_sensor(  # noqa: PLR0913 - a fake and its entry
+    hass: HomeAssistant,
+    loxone_harness_factory: HarnessFactory,
+    loxone_fake_config_factory: FakeConfigFactory,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+    loxapp3_with: Loxapp3With,
+) -> None:
+    """The owner's block of 2026-12-25 (WP-P.25): it has no indoor sensor, so ``-99`` is all it
+    ever streams, and a card for it would be *unknown* for good. No entity exists until the
+    first real reading, which adds it with that reading; the outdoor sensor of the same block is
+    there from the start."""
+    harness = await _set_up(
+        hass,
+        loxone_harness_factory,
+        loxone_fake_config_factory,
+        loxone_entry_factory,
+        setup_integration,
+        _document(loxapp3_with, without=(FLAGGED,)),
+        states={QUIET_INDOOR: -99.0},
+    )
+    assert _entity_id(hass, Platform.SENSOR, QUIET_INDOOR) is None, "no value yet: no indoor sensor"
+    assert _entity_id(hass, Platform.SENSOR, QUIET_OUTDOOR) is not None
+
+    harness.push(QUIET_INDOOR, -99.0)
+    harness.push(FULL_HUMIDITY, 45.0)  # sentinel on the same socket: -99 has landed behind it
+    await wait_until(lambda: _value(hass, Platform.SENSOR, FULL_HUMIDITY) == "45.0")
+    assert _entity_id(hass, Platform.SENSOR, QUIET_INDOOR) is None, "-99 is no sensor: still no entity"
+
+    harness.push(QUIET_INDOOR, 21.5)
+    await wait_until(lambda: _value(hass, Platform.SENSOR, QUIET_INDOOR) == "21.5")
+
+
+async def test_an_indoor_record_of_a_block_without_a_sensor_is_removed_at_setup(  # noqa: PLR0913 - a fake and its entry
+    hass: HomeAssistant,
+    loxone_harness_factory: HarnessFactory,
+    loxone_fake_config_factory: FakeConfigFactory,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+    loxapp3_with: Loxapp3With,
+) -> None:
+    """An earlier build registered the indoor sensor of a block that streams only ``-99``
+    (WP-P.25). Setup removes that record rather than leaving an orphan, and a first real reading
+    creates the entity again under the entity id the record had."""
+    document = _document(loxapp3_with, without=(FLAGGED,))
+    states = {**initial_states(document), QUIET_INDOOR: -99.0}  # the first state table already says -99
+    harness = await loxone_harness_factory(loxone_fake_config_factory(document, states=states))
+    entry = loxone_entry_factory(harness)
+    _pre_register(hass, entry, Platform.SENSOR, QUIET_INDOOR)
+    old_id = _entity_id(hass, Platform.SENSOR, QUIET_INDOOR)
+    assert old_id is not None
+    await setup_integration(hass, entry, platforms=_PLATFORMS)
+
+    harness.push(QUIET_INDOOR, -99.0)
+    harness.push(FULL_HUMIDITY, 45.0)
+    await wait_until(lambda: _value(hass, Platform.SENSOR, FULL_HUMIDITY) == "45.0")
+    assert _entity_id(hass, Platform.SENSOR, QUIET_INDOOR) is None, "the record is gone, no orphan"
+    assert hass.states.get(old_id) is None
+
+    harness.push(QUIET_INDOOR, 20.0)
+    await wait_until(lambda: _value(hass, Platform.SENSOR, QUIET_INDOOR) == "20.0")
+    assert _entity_id(hass, Platform.SENSOR, QUIET_INDOOR) == old_id, "the same entity id comes back"
 
 
 # ------------------------------------------------- an existing install's stale records

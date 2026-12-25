@@ -10,6 +10,10 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Fixed
 
+- A ventilation without an indoor sensor no longer gets an indoor temperature
+  sensor that stays *unknown*: the sensor appears once the block reports a real
+  reading, and one an earlier version created for such a block is removed.
+
 - A weather entity no longer stays *unknown* for good on a Miniserver that
   sends no weather data. After a restart or reload it appears with the first
   weather table, under the same entity id; until then there is none, and an

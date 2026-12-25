@@ -33,7 +33,7 @@ import dataclasses
 import functools
 import json
 import logging
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, Final, NamedTuple, cast
@@ -64,14 +64,17 @@ from homeassistant.components.sensor import (
     SensorEntityDescription,
     SensorStateClass,
 )
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import MAX_LENGTH_STATE_STATE, EntityCategory, Platform
 from homeassistant.core import callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.helpers.entity_platform import async_get_platforms
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
-from . import energy, health, media_diagnostics, platform_setup, unique_ids, units, unsupported, value_links
+from . import energy, extension, health, media_diagnostics, platform_setup, unique_ids, units, unsupported, value_links
 from .const import DOMAIN
 from .devices import contact_device_info
 from .entity import SHARED_ATTRIBUTES, LoxoneEntity, LoxoneEntityDescription
@@ -568,6 +571,98 @@ def _indoor_temperature(_control: Control, values: Mapping[str, RawValue]) -> fl
     return None if number is not None and number == _NO_INDOOR_SENSOR else number
 
 
+def _measures_indoor(raw: RawValue | None) -> bool:
+    """Whether one ``temperatureIndoor`` value is a reading: a number other than the no-sensor ``-99``."""
+    number = analog_value(raw)
+    return number is not None and number != _NO_INDOOR_SENSOR
+
+
+class LoxoneIndoorTemperatureSensor(LoxoneSensor):
+    """A ventilation's indoor temperature, added once the block reports a real reading (WP-P.25).
+
+    A block without an indoor sensor streams only ``-99`` (:func:`_indoor_temperature`), so the
+    card it would get stays *unknown* for good (owner, 2026-12-25). Platforms are set up before
+    the session starts its updates, so no value is known when the row is built; the sensor
+    platform therefore holds this entity back (:func:`_hold_back_indoor`) until the first value
+    that is not the sentinel. After that it behaves like every other reading: a later ``-99``
+    publishes nothing.
+    """
+
+
+def _platform_live(hass: HomeAssistant, entry: LoxoneConfigEntry) -> bool:
+    """Whether this entry's sensor platform can still receive entities (see ``weather._weather_platform_live``)."""
+    if entry.state not in (ConfigEntryState.LOADED, ConfigEntryState.SETUP_IN_PROGRESS):
+        return False
+    return any(
+        platform.domain == Platform.SENSOR and platform.config_entry is entry
+        for platform in async_get_platforms(hass, DOMAIN)
+    )
+
+
+def _remove_earlier_record(hass: HomeAssistant, entry: LoxoneConfigEntry, unique_id: str) -> None:
+    """Remove the indoor record an earlier setup left; the first reading restores it with the same entity id."""
+    if extension.current().cleanup_held(hass, entry):  # feature: extension
+        return
+    entities = er.async_get(hass)
+    if (entity_id := entities.async_get_entity_id(Platform.SENSOR, DOMAIN, unique_id)) is not None:
+        entities.async_remove(entity_id)
+
+
+def _watch_indoor(
+    hass: HomeAssistant,
+    entry: LoxoneConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+    entity: LoxoneIndoorTemperatureSensor,
+) -> None:
+    """Add ``entity`` on the first real indoor reading of its block, never before.
+
+    A registry record from an earlier setup is removed first (unless the cleanup is held,
+    :func:`.stale.cleanup_held`): an earlier build created it for a block that has no indoor
+    sensor, and leaving it would keep an orphan. The first reading creates the entity again under
+    the same unique id, and Home Assistant restores the removed record's entity id and the user's
+    settings with it.
+    """
+    _remove_earlier_record(hass, entry, entity.unique_id or "")
+    state_uuid = entity.control.states["temperatureIndoor"]  # the row's predicate requires the state
+    session = entry.runtime_data.session
+    added = False
+
+    @callback
+    def _offer(raw: RawValue | None) -> None:
+        nonlocal added
+        if added or not _measures_indoor(raw) or not _platform_live(hass, entry):
+            return
+        added = True
+        async_add_entities([entity])
+
+    entry.async_on_unload(session.subscribe(state_uuid, lambda value: _offer(value.value)))
+    snapshot = session.snapshot()
+    if snapshot is not None and (seeded := snapshot.states.get(state_uuid)) is not None:
+        _offer(seeded.value)
+
+
+def _hold_back_indoor(
+    hass: HomeAssistant, entry: LoxoneConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
+) -> AddConfigEntryEntitiesCallback:
+    """Wrap the platform's add callback so indoor temperatures wait for their first reading."""
+
+    def add(
+        new_entities: Iterable[Entity],
+        update_before_add: bool = False,  # noqa: FBT001, FBT002 - Home Assistant's add-entities callback shape
+        *,
+        config_subentry_id: str | None = None,
+    ) -> None:
+        ready: list[Entity] = []
+        for entity in new_entities:
+            if isinstance(entity, LoxoneIndoorTemperatureSensor):
+                _watch_indoor(hass, entry, async_add_entities, entity)
+            else:
+                ready.append(entity)
+        async_add_entities(ready, update_before_add, config_subentry_id=config_subentry_id)
+
+    return add
+
+
 def _detail_format(control: Control, structure: Structure) -> units.SensorFormat:
     """§1: the control's ``details.format``, classified with its name and category."""
     return units.classify_format(_format_detail(control), structure.ms_info, _wording(control))
@@ -686,6 +781,7 @@ def _reading(  # noqa: PLR0913 - one spec table row per call
     diagnostic: bool = False,
     enabled: bool = True,
     capability: _Capability | None = None,
+    entity_cls: type[LoxoneEntity] = LoxoneSensor,
     **fields: Any,
 ) -> ControlSchema:
     """One sub-reading on its own state uuid, on the parent control's device, unless refused.
@@ -710,6 +806,7 @@ def _reading(  # noqa: PLR0913 - one spec table row per call
         ),
         predicate=_has(state),
         refused=refused,
+        entity_cls=entity_cls,
     )
 
 
@@ -854,6 +951,7 @@ _VENTILATION_ROWS: tuple[ControlSchema, ...] = (
         "indoor_temperature",
         format_fn=_temperature,
         value_fn=_indoor_temperature,
+        entity_cls=LoxoneIndoorTemperatureSensor,
     ),
     _reading(_VENTILATION, "temperatureOutdoor", "outdoor_temperature", format_fn=_temperature),
     _reading(
@@ -1326,6 +1424,8 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: LoxoneConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
     """Build the registry's sensors, then the contact, notification, message-centre and hub sensors."""
-    await platform_setup.async_setup_platform(hass, entry, async_add_entities, Platform.SENSOR)
+    await platform_setup.async_setup_platform(
+        hass, entry, _hold_back_indoor(hass, entry, async_add_entities), Platform.SENSOR
+    )
     async_create_contact_devices(hass, entry, monitored_contacts(entry.runtime_data.structure))
     async_add_entities(extra_entities(entry))

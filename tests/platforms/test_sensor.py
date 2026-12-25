@@ -147,6 +147,12 @@ async def _set_up(hass: HomeAssistant, entry: MockConfigEntry, setup_integration
     await setup_integration(hass, entry, platforms=[Platform.SENSOR])
 
 
+def _maybe_state(hass: HomeAssistant, uid: str) -> State | None:
+    """The sensor ``uid``'s state, or ``None`` while no such entity exists."""
+    entity_id = er.async_get(hass).async_get_entity_id("sensor", DOMAIN, uid)
+    return None if entity_id is None else hass.states.get(entity_id)
+
+
 def _entity_id(hass: HomeAssistant, uid: str) -> str:
     entity_id = er.async_get(hass).async_get_entity_id("sensor", DOMAIN, uid)
     assert entity_id is not None, uid
@@ -217,7 +223,9 @@ async def test_every_sensor_is_unknown_until_its_first_value(
         for entry in er.async_entries_for_config_entry(er.async_get(hass), mock_config_entry.entry_id)
         if (entry.unique_id.startswith(P + "d")) and (state := hass.states.get(entry.entity_id)) is not None
     ]
-    assert len(overlay) >= 30
+    # the ventilation's indoor temperature waits for its first real reading (WP-P.25), so it is not here
+    assert er.async_get(hass).async_get_entity_id("sensor", DOMAIN, AIR_INDOOR) is None
+    assert len(overlay) >= 29
     assert {state.entity_id: state.state for state in overlay if state.state != STATE_UNKNOWN} == {}
 
 
@@ -611,7 +619,9 @@ async def test_ventilation_readings(
     await _set_up(hass, mock_config_entry, setup_integration)
     air = _device(hass, mock_config_entry, AIR)
 
-    indoor = await _push(hass, loxone_harness, AIR_INDOOR, AIR_INDOOR, 21.0)
+    loxone_harness.push(AIR_INDOOR, 21.0)  # the first real reading adds the indoor sensor (WP-P.25)
+    await wait_until(lambda: (state := _maybe_state(hass, AIR_INDOOR)) is not None and state.state == "21.0")
+    indoor = _state(hass, AIR_INDOOR)
     humidity = await _push(hass, loxone_harness, AIR_HUMIDITY, AIR_HUMIDITY, 45.0)
     quality = await _push(hass, loxone_harness, AIR_QUALITY, AIR_QUALITY, 800.0)
 
@@ -1026,6 +1036,8 @@ async def test_snapshot(
     await _push(hass, loxone_harness, LIVING_TEMP, LIVING_TEMP_VALUE, 21.5)
     await _push(hass, loxone_harness, KITCHEN_WINDOW + "-state", WINDOW_STATES, "1,2,4")
     await _push(hass, loxone_harness, OVERRIDE_REASON, OVERRIDE_REASON, 3.0)
+    loxone_harness.push(AIR_INDOOR, 21.0)  # the indoor sensor exists from its first real reading (WP-P.25)
+    await wait_until(lambda: (state := _maybe_state(hass, AIR_INDOOR)) is not None and state.state == "21.0")
 
     await snapshot_platform(hass, er.async_get(hass), snapshot, mock_config_entry.entry_id)
 
