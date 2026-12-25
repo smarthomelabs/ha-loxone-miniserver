@@ -275,7 +275,7 @@ async def test_the_removal_gate_allows_an_empty_device_of_a_present_control(
     assert await async_remove_config_entry_device(hass, loaded, parent) is False
 
 
-def _composite_storage(ours: str, theirs: str) -> dict[str, Any]:
+def _composite_storage(ours: str, theirs: str, ours_id: str = f"{HALL}/sensors") -> dict[str, Any]:
     """A device registry document from before Home Assistant 2026.8: one device of two config entries.
 
     Core's own migration splits it at load into one device per entry that share the old id as
@@ -294,7 +294,7 @@ def _composite_storage(ours: str, theirs: str) -> dict[str, Any]:
         "entry_type": None,
         "hw_version": None,
         "id": SHARED_DEVICE,
-        "identifiers": [[DOMAIN, f"{HALL}/sensors"], ["other_integration", "shared"]],
+        "identifiers": [[DOMAIN, ours_id], ["other_integration", "shared"]],
         "labels": [],
         "manufacturer": None,
         "model": None,
@@ -342,6 +342,33 @@ async def test_the_setup_sweep_keeps_this_entrys_split_of_a_shared_device(
 
     assert devices.async_get(splits[mock_config_entry.entry_id]) is not None, "the Loxone split stays"
     assert devices.async_get(splits[other.entry_id]) is not None
+
+
+@pytest.mark.parametrize("load_registries", [False])
+async def test_the_removal_gate_refuses_a_shared_split_of_a_control_gone_from_the_structure(
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+) -> None:
+    """Review P.25 recheck major: this entry's split of a shared device is refused for manual
+    removal even when its uuid is gone from the structure; the shared check comes before any
+    approval."""
+    other = MockConfigEntry(domain="other_integration")
+    hass_storage.update(_composite_storage(mock_config_entry.entry_id, other.entry_id, GONE_A))
+    assert await bootstrap.async_load_base_functionality(hass)
+    other.add_to_hass(hass)
+    devices = dr.async_get(hass)
+    splits = {
+        split.config_entry_id: split for split in devices.async_get_devices_for_composite_device_id(SHARED_DEVICE)
+    }
+    assert set(splits) == {mock_config_entry.entry_id, other.entry_id}, "core split the shared device"
+
+    await _load(hass, mock_config_entry, setup_integration)
+    ours = devices.async_get(splits[mock_config_entry.entry_id].id)
+    assert ours is not None, "the sweep keeps a shared split"
+
+    assert await async_remove_config_entry_device(hass, mock_config_entry, ours) is False
 
 
 async def test_the_setup_sweep_keeps_an_empty_device_another_entrys_device_names_as_parent(

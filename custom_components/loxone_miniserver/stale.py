@@ -219,22 +219,15 @@ def async_remove_config_entry_device(hass: HomeAssistant, entry: LoxoneConfigEnt
     * refused for the hub, for a device that carries any entity (a disabled one or another
       integration's included: removing a device takes them along, review R1) and for a device
       another device names as its parent, of any config entry;
-    * allowed when no ``loxone_miniserver`` identifier of the device names something in the
-      current structure;
-    * otherwise allowed only for a device that belongs to this entry alone: an earlier build
-      may have left a device for a control whose entities now ride another device (WP-P.25),
-      and such a device is not the integration's to keep, but this entry's split of a device
-      other config entries share stays.
+    * refused for this entry's split of a device other config entries share, whether or not
+      its uuid is still in the structure (review P.25 recheck major);
+    * otherwise allowed. Whether the structure still names the device does not matter: an
+      earlier build may have left a device for a control whose entities now ride another
+      device (WP-P.25), and such a device is not the integration's to keep.
     """
     if entry.state is not ConfigEntryState.LOADED or cleanup_held(hass, entry):
         return False
-    devices = dr.async_get(hass)
-    if not _carries_nothing(hass, entry, device):
-        return False
-    present = structure_uuids(entry.runtime_data.structure)
-    if not any((key := leading_uuid(value)) is not None and key in present for value in _loxone_values(device)):
-        return True
-    return not _shared(devices, device)
+    return _is_empty(hass, entry, device)
 
 
 def _is_empty(hass: HomeAssistant, entry: LoxoneConfigEntry, device: AnyDeviceEntry) -> bool:
