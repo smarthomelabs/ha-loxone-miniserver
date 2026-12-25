@@ -1188,11 +1188,11 @@ def test_fallback_before_plain_return(tmp_path: Path) -> None:
     """Keep a fallback before the feature ships and always retain the plain return."""
     switch = """
 
-def get_value() -> int:
-    value = 0
-    if value == 0:  # feature: !sensor
-        value = 1
-    return value
+def get_info(room: str | None) -> Info:
+    info = Info()
+    if room:  # feature: !sensor
+        info.area = room
+    return info
 """
     root = make_repo(tmp_path, files={"switch.py": SWITCH + switch}, export_map=default_map())
     builder = load_script("build_custom")
@@ -1200,9 +1200,33 @@ def get_value() -> int:
     later = exporter.build_export(root, 2).component["switch.py"]
     custom = builder.build_tree(root)["switch.py"]
 
-    assert b"    if value == 0:\n        value = 1\n    return value\n" in early
-    assert b"    value = 0\n    return value\n" in later
-    assert b"    value = 0\n    return value\n" in custom
+    assert b"    if room:\n        info.area = room\n    return info\n" in early
+    assert b"    info = Info()\n    return info\n" in later
+    assert b"    info = Info()\n    return info\n" in custom
+
+
+@pytest.mark.parametrize(
+    "fallback",
+    [
+        # live control flow before the final return (the hub_model shape)
+        "    if value == 0:  # feature: !sensor\n        return 1\n",
+        # a plain statement before the final return
+        "    log(value)  # feature: !sensor\n",
+        # an if that assigns a local name, not an attribute of the returned name
+        "    if value == 0:  # feature: !sensor\n        value = 1\n",
+        # an if with an else branch
+        "    if value:  # feature: !sensor\n        info.a = 1\n    else:\n        info.a = 2\n",
+    ],
+)
+def test_live_statement_before_plain_return_is_rejected(tmp_path: Path, fallback: str) -> None:
+    """Refuse a marker that would cut live code just before a function's final return."""
+    switch = "\n\ndef get_value(value: int, info: Info) -> int:\n" + fallback + "    return value\n"
+    root = make_repo(tmp_path, files={"switch.py": SWITCH + switch}, export_map=default_map())
+    builder = load_script("build_custom")
+    with pytest.raises(exporter.ExportError, match="feature: !sensor"):
+        exporter.build_export(root, 2)
+    with pytest.raises(builder.LayoutError, match="feature: !sensor"):
+        builder.build_tree(root)
 
 
 def test_export_strips_retained_feature_markers(tmp_path: Path) -> None:

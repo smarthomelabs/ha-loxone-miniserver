@@ -22,6 +22,27 @@ def _is_return(statement: ast.stmt, lines: list[str], *, owner: str | None = Non
     return marker is not None and not marker["inverse"] and marker["owner"] == owner
 
 
+def _is_suggestion(statement: ast.stmt, following: ast.stmt) -> bool:
+    """Check for an ``if`` without ``else`` that only sets attributes of the name ``following`` returns.
+
+    Cutting such a statement changes nothing but those attributes, so a marker on it cannot drop
+    control flow or a call; any other statement before a plain return is live code and is refused.
+    """
+    if not isinstance(statement, ast.If) or statement.orelse:
+        return False
+    if not isinstance(following, ast.Return) or not isinstance(following.value, ast.Name):
+        return False
+    name = following.value.id
+    return all(
+        isinstance(item, ast.Assign)
+        and all(
+            isinstance(target, ast.Attribute) and isinstance(target.value, ast.Name) and target.value.id == name
+            for target in item.targets
+        )
+        for item in statement.body
+    )
+
+
 def fallback_statements(tree: ast.Module, lines: list[str]) -> list[ast.stmt]:
     """Find inverse-marked statements adjacent to an eligible return in the same suite."""
     pending = {
@@ -40,7 +61,7 @@ def fallback_statements(tree: ast.Module, lines: list[str]) -> list[ast.stmt]:
             for previous, following in pairwise(suite):
                 if not isinstance(previous, ast.stmt) or not isinstance(following, ast.stmt):
                     continue
-                if previous.lineno in pending and _is_return(following, lines):
+                if previous.lineno in pending and _is_return(following, lines) and _is_suggestion(previous, following):
                     statements.append(previous)
                     del pending[previous.lineno]
                 if (owner := pending.get(following.lineno)) is not None and _is_return(previous, lines, owner=owner):
@@ -52,7 +73,7 @@ def fallback_statements(tree: ast.Module, lines: list[str]) -> list[ast.stmt]:
         owner = pending[number]
         raise ValueError(
             f"{number}: `# feature: !{owner}` must follow a return marked `# feature: {owner}`"
-            " or precede a plain return in the same block"
+            " or be an attribute-only `if` directly before a plain return of that name in the same block"
         )
     return statements
 

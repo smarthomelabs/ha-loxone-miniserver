@@ -927,7 +927,8 @@ def cut_module(  # noqa: C901, PLR0912, PLR0915 - one branch per cut rule
     as does a statement whose line carries ``# feature: <owner>`` while ``owner``
     is not in the export. A statement marked ``# feature: !<owner>`` leaves when
     its owner is exported. It must immediately follow a return marked for
-    that owner or immediately precede a plain return in the same block. A
+    that owner, or be an ``if`` without ``else`` that only sets attributes of
+    the name the plain return right after it returns, in the same block. A
     parameter the map schedules for a later row leaves the signature of its
     function. Remove imports those cuts leave unused and strip the feature
     markers from the lines that remain.
