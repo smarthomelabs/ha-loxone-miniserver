@@ -493,6 +493,37 @@ async def test_an_indoor_record_of_a_block_without_a_sensor_is_removed_at_setup(
     assert _entity_id(hass, Platform.SENSOR, QUIET_INDOOR) == old_id, "the same entity id comes back"
 
 
+async def test_a_sensor_platform_set_up_mid_session_seeds_the_indoor_sensor(  # noqa: PLR0913 - a fake and its entry
+    hass: HomeAssistant,
+    loxone_harness_factory: HarnessFactory,
+    loxone_fake_config_factory: FakeConfigFactory,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+    loxapp3_with: Loxapp3With,
+) -> None:
+    """A platform set up again on a running session (the dynamic pass unloads and re-forwards
+    platforms) never sees the first reading arrive again: the session's snapshot already holds
+    it, so the indoor sensor is added from the snapshot instead of waiting for the next value."""
+    harness = await _set_up(
+        hass,
+        loxone_harness_factory,
+        loxone_fake_config_factory,
+        loxone_entry_factory,
+        setup_integration,
+        _document(loxapp3_with, without=(FLAGGED,)),
+        states={QUIET_INDOOR: -99.0},
+    )
+    harness.push(QUIET_INDOOR, 21.5)
+    await wait_until(lambda: _value(hass, Platform.SENSOR, QUIET_INDOOR) == "21.5")
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+
+    assert await hass.config_entries.async_unload_platforms(entry, [Platform.SENSOR])
+    await hass.config_entries.async_forward_entry_setups(entry, [Platform.SENSOR])
+    await hass.async_block_till_done()
+
+    assert _value(hass, Platform.SENSOR, QUIET_INDOOR) == "21.5", "seeded from the snapshot, no new value needed"
+
+
 # ------------------------------------------------- an existing install's stale records
 
 

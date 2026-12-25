@@ -62,6 +62,7 @@ from homeassistant.const import (
 from homeassistant.core import Event, State, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.entity_platform import async_get_platforms
 from pytest_homeassistant.common import snapshot_platform
 from tests.conftest import FAKE_SERIAL
@@ -385,6 +386,32 @@ async def test_a_record_from_an_earlier_build_without_tables_is_removed_at_setup
     loxone_harness.push_weather(_table(ACTUAL_UUID, _entry(STAMP, weather_type=2, temperature=21.3)))
     await wait_until(lambda: _condition(hass) == ATTR_CONDITION_SUNNY)
     assert _entity_id(hass) == "weather.hub_weer", "a first table later still returns the same entity id"
+
+
+async def test_a_held_cleanup_keeps_the_earlier_record(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+) -> None:
+    """While a takeover review holds every cleanup of the entry (``stale.cleanup_held``), the
+    weather record of an earlier setup stays where it is: the owner may be comparing it."""
+    mock_config_entry.add_to_hass(hass)
+    er.async_get(hass).async_get_or_create(
+        WEATHER_DOMAIN, DOMAIN, WEATHER_UID, config_entry=mock_config_entry, suggested_object_id="hub_weer"
+    )
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        f"takeover_review_{mock_config_entry.entry_id}",
+        is_fixable=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key="takeover_review",
+        config_entry_id=mock_config_entry.entry_id,
+    )
+
+    await _set_up(hass, mock_config_entry, setup_integration)
+
+    assert _registered_id(hass) == "weather.hub_weer", "a held cleanup removes nothing"
 
 
 async def test_a_table_that_arrives_after_the_platform_is_gone_adds_no_entity(
