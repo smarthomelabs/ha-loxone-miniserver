@@ -616,4 +616,202 @@ of rows 5–23 carries no plan-changed signal lines.
   patches were written with `git diff` to literal scratch paths instead.
 - Left out: scanning `ChildDeviceEntry` children (none exist, I-D1).
 
-WP P.25 int-builder STATUS: DONE | head 0c16b22 | report docs/rework/reports/WP-P.25.md | All six P.25 review findings are fixed with non-vacuous tests, every gate passed, and PR 1 is byte-identical.
+## Fix round P.25c
+
+Recheck `P.0/reports/P.25-recheck.md` (FIX FIRST), five items, base `46e9c24`.
+Where a fix could remove code it did: `_forget_record` in `sensor.py`, the
+structure check in manual removal and `_ours_alone` in `stale.py` are gone.
+
+### Commits
+
+```
+7e16798 sensor: keep a recorded indoor sensor through -99 readings
+d006686 tests: start the reloaded session on -99 in the indoor reload case
+fb70554 sensor: end a pending indoor watch's plan listener with its row
+c877e1c entry: retain only this connection's tables on the weather streams
+f6f0f54 stale: refuse a shared split before any manual approval
+6bec2a7 stale: keep a stale device that a child or a kept entry still uses
+```
+
+`d006686` belongs to item 1. The first version of the reload test passed on the
+old code (the new session's first table carried 21.5 and seeded the sensor
+before the -99 arrived). The non-vacuity run caught that, and the test now has
+the block report -99 before the reload.
+
+### Item 1 (blocker): a recorded indoor sensor is never released
+
+The brief's rule, applied as written. `_hold_back_indoor` only holds back an
+indoor sensor that has **no** registry entry. A recorded one (it has had a real
+reading, or an earlier build or the takeover registered it) is added at once
+like any other reading, and a `-99` publishes *unknown* through
+`_indoor_temperature`. The watch never removes anything, so `_forget_record` and
+the `extension` import of `sensor.py` are gone.
+
+Visible change: an indoor record that an earlier build made for a block without
+a sensor now stays as an *unknown* card. In P.25b it was removed on the first
+`-99`. The user can disable it. The P.25b test that pinned the removal was
+rewritten to pin the new rule
+(`test_an_indoor_record_of_a_block_without_a_sensor_stays_unknown`). CHANGELOG
+and `docs/integration.md` were updated.
+
+Tests (`tests/platforms/test_ventilation_flags.py`):
+- `test_a_minus_ninety_nine_after_reload_keeps_the_indoor_entity_id`: a real
+  reading, then -99, reload, the new session starts on -99, a rival asks for the
+  object id and gets another one, and the next real reading lands on the same
+  entity id and registry id.
+- `test_an_indoor_record_of_a_block_without_a_sensor_stays_unknown`.
+
+```
+Non-vacuous: tests/platforms/test_ventilation_flags.py::test_a_minus_ninety_nine_after_reload_keeps_the_indoor_entity_id fails with item1.patch applied (1 failed, 5 warnings in 0.62s), passes without it (1 passed, 5 warnings in 0.73s).
+Non-vacuous: tests/platforms/test_ventilation_flags.py::test_an_indoor_record_of_a_block_without_a_sensor_stays_unknown fails with item1.patch applied (1 failed, 5 warnings in 0.59s), passes without it (1 passed, 5 warnings in 0.52s).
+```
+
+### Item 2 (major): a pending watch ends with its plan listener
+
+`_IndoorWatch.stop()` now ends the state subscription **and** the plan-changed
+listener. The listener's remover is kept on the watch (`unplan`, set in
+`_watch_indoor` on the `# feature: dynamic` line) and is no longer only an
+unload callback. `follow_plan` drops just the state subscription when the state
+moved (`_drop_state`), and ends the whole watch when the row or its platform is
+gone or the entity was added. `stop` stays registered on unload and is
+idempotent.
+
+Test: `test_a_pending_indoor_block_removed_and_added_again_is_watched_once`.
+The block is removed, then deployed again, while its indoor row is pending.
+The first reading adds the sensor once, and no ERROR is logged. On the old code
+the failure is the recheck's: "Platform loxone_miniserver does not generate
+unique IDs. ID …e202 already exists".
+
+```
+Non-vacuous: tests/platforms/test_ventilation_flags.py::test_a_pending_indoor_block_removed_and_added_again_is_watched_once fails with item2.patch applied (1 failed, 5 warnings in 0.52s), passes without it (1 passed, 5 warnings in 0.43s).
+```
+
+### Item 3 (major): the retained weather table matches and belongs to the connection
+
+`SessionEvents._retain_weather_table` (`entry.py`, `# feature: weather_table`)
+keeps a table only when `WeatherServer.from_info(structure.weather_server)
+.stream_of(event.uuid)` names one of the two streams. This is the library's
+existing API, so no library change was needed. `_connection_changed` sets
+`runtime.weather_table = None` when the connection goes. The `runtime.py`
+comment and the `weather.py` docstring now say so.
+
+Tests (`tests/platforms/test_weather.py`), the recheck's two reproductions:
+- `test_an_unrelated_table_does_not_replace_the_retained_one`
+- `test_a_table_of_a_lost_connection_is_not_retained` (drop TCP, reconnect,
+  forward the weather platform: no entity; the next table creates it)
+
+```
+Non-vacuous: tests/platforms/test_weather.py::test_an_unrelated_table_does_not_replace_the_retained_one fails with item3.patch applied (1 failed, 5 warnings in 0.66s), passes without it (1 passed, 5 warnings in 0.59s).
+Non-vacuous: tests/platforms/test_weather.py::test_a_table_of_a_lost_connection_is_not_retained fails with item3.patch applied (1 failed, 5 warnings in 1.54s), passes without it (1 passed, 5 warnings in 1.51s).
+```
+
+### Item 4 (major): manual removal checks `_shared` first
+
+`async_remove_config_entry_device` is now "loaded, not held, `_is_empty`":
+not the hub, no entity, no child, not a shared split. Once `_shared` is checked
+up front, the structure lookup decides nothing any more (both of its branches
+allowed an empty, unshared device), so it is removed.
+
+Test: `test_the_removal_gate_refuses_a_shared_split_of_a_control_gone_from_the_structure`
+uses a real registry migration (`_composite_storage`, now with the split's
+identifier as a parameter) on a uuid absent from the structure.
+
+```
+Non-vacuous: tests/dynamic/test_stale.py::test_the_removal_gate_refuses_a_shared_split_of_a_control_gone_from_the_structure fails with item4.patch applied (1 failed, 5 warnings in 0.55s), passes without it (1 passed, 5 warnings in 0.60s).
+```
+
+### Item 5 (major, pre-existing): the uuid sweep removes only bare devices
+
+The stale entities go first. A stale device then goes only once it is `_bare`:
+no registry entry of any kind on it, and no device of any entry naming it as
+parent. The sweep loops so that a stale child goes before its stale parent.
+`_bare` replaces the other-entry half of `_ours_alone`, and `_carries_nothing`
+is now "not the hub and bare". The shared-split exclusion stays, and so does
+the share guard, which still counts stale candidates. CHANGELOG has one
+sentence for this.
+
+Test: `test_the_uuid_sweep_keeps_a_stale_device_that_still_carries_something`.
+It sets up a stale parent with a surviving same-entry child (the link is kept),
+a stale device carrying a foreign entity (device and entity are kept), and a
+bare stale device (removed).
+
+```
+Non-vacuous: tests/dynamic/test_stale.py::test_the_uuid_sweep_keeps_a_stale_device_that_still_carries_something fails with item5.patch applied (1 failed, 5 warnings in 0.40s), passes without it (1 passed, 5 warnings in 0.46s).
+```
+
+Each defect patch is `git diff <fix> <parent> -- custom_components/`, the
+reverse of the fix, applied to the generated tree that the tests import.
+Every parent has the same code as `46e9c24` for the module under test.
+
+### Export, per row against `46e9c24`
+
+`build_export(row, with_closure=True)`, component files, base extracted with
+`git archive`:
+
+```
+row 1..3:   []
+row 4:      error ExportError        # fails on the base too, as in rounds 1 and 2
+row 5..17:  ['sensor.py']
+row 18..21: ['sensor.py', 'stale.py']
+row 22..29: ['entry.py', 'runtime.py', 'sensor.py', 'stale.py', 'weather.py']
+```
+
+PR 1 (rows 1 to 3) is byte-identical. `entry.py` changes first in row 22, where
+`weather_table` is scheduled, as in P.25b.
+
+### Gates (on `6bec2a7`)
+
+```
+$ uv run --frozen pytest -q -p no:cacheprovider
+472 snapshots passed.
+2550 passed, 5 skipped, 7 warnings in 653.09s (0:10:53)
+$ uv run --frozen python scripts/check_coverage.py
+Coverage gate passed for 71 modules.
+$ uv run --frozen mypy
+Success: no issues found in 243 source files
+$ uv run --frozen ruff check
+All checks passed!
+$ uv run --frozen ruff format --check                                   exit 0
+$ uv run --frozen python scripts/build_custom.py --check                exit 0
+$ uv run --frozen python scripts/build_strings.py --check --require-complete   exit 0
+$ uv run --frozen python scripts/gen_entity_names.py --check            exit 0
+$ uv run --frozen python scripts/gen_supported.py --check               exit 0
+$ uv run --frozen python scripts/gen_compat.py --check                  exit 0
+$ AIOLOXONE_EXPECTED_REF=4bd565f077c7fc48fae9dcc00a1ea4519f6fa5f2 scripts/check-aioloxone-ref.sh   exit 0
+$ uv run --frozen pytest -q -p no:cacheprovider tests/test_export_core.py
+203 passed, 5 warnings in 131.47s (0:02:11)
+$ uv run --frozen prek run --all-files
+trim trailing whitespace Passed
+ruff check Passed
+ruff format Passed
+Detect hardcoded secrets Passed
+mypy --strict Passed
+protected files (owner-only list, licence, policy, released CHANGELOG) Passed
+aioloxone uv source stays ../aioloxone (no committed retargets, J-4) Passed
+guard parity (scripts/guard/* against PARITY.sha256) Passed
+agent files in sync with AGENTS.md Passed
+agent files meta test Passed
+custom build generated from integration/ + custom/overlay/ Passed
+pytest (fast subset, no network) Passed
+$ git -C ../aioloxone rev-parse --short HEAD
+4bd565f
+```
+
+Every commit ran its hooks. No hook was bypassed, and no protected-edit
+override was set. The plain `check-aioloxone-ref.sh` (against library `main`)
+was not run again: it fails by design while the sibling sits on `4bd565f`, as
+P.25b recorded.
+
+### Strings, patches, questions, left out
+
+- No new English strings, no protected path, no proposed patch, no questions.
+- Guard denials, all respected: a shell redirection through a variable (the
+  defect patch was then written to a literal scratch path instead), a Write of
+  a draft test to the scratchpad (the test went straight into the repository),
+  and a first commit of this report whose text quoted the hook-bypass flags by
+  name (reworded).
+- Left out: no change in the library. A taken-over or earlier-build indoor
+  record of a block without a sensor stays an *unknown* card (the cost of
+  item 1's rule, see above).
+
+WP P.25 int-builder STATUS: DONE | head 6bec2a7 | report docs/rework/reports/WP-P.25.md | All five P.25 recheck items are fixed with non-vacuous tests, every gate passed, and PR 1 is byte-identical.
