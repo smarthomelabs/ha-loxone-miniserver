@@ -57,9 +57,9 @@ class ControlSchema:
         return self.refused is not None and self.refused(control)
 
 
-def is_unmatched(control: Control, applying: Iterable[ControlSchema]) -> bool:
+def is_unmatched(control: Control, *, matched: bool) -> bool:
     """Return whether a visible control matches no row."""
-    return control.visualised and not any(True for _ in applying)
+    return control.visualised and not matched
 
 
 def parent_of(control: Control, structure: Structure) -> Control | None:
@@ -144,5 +144,5 @@ def unmatched_controls(structure: Structure, schemas: Iterable[ControlSchema] | 
     return [
         control
         for control in structure.all_controls.values()
-        if is_unmatched(control, schemas_for(control, rows, parent=parent_of(control, structure)))
+        if is_unmatched(control, matched=bool(schemas_for(control, rows, parent=parent_of(control, structure))))
     ]

@@ -112,7 +112,9 @@ class SessionEvents:
             self._start_reauth()
         elif isinstance(event, ConnectionChanged) and (runtime := self.runtime) is not None:
             self._connection_changed(runtime, event)
-        if isinstance(event, StructureChanged) and (runtime := self.runtime) is not None:  # feature: _structure_changed
+        elif (  # feature: _structure_changed
+            isinstance(event, StructureChanged) and (runtime := self.runtime) is not None
+        ):
             self._structure_changed(runtime, event)
 
     def _token_changed(self, event: TokenChanged) -> None:

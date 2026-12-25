@@ -83,10 +83,6 @@ class EntryPlan:
         switched_off = {item.registry_key for item in self.unplanned if item.reason is Unplanned.NOT_WANTED}
         return switched_off - {item.registry_key for item in self.entities}
 
-    def device_controls(self) -> list[Control]:
-        """Return the device-owning controls of the planned entities, each once, in plan order."""
-        return device_controls(self.entities)
-
 
 def plan_entities(
     structure: Structure,
@@ -120,17 +116,14 @@ def plan_entry(
     unmatched: list[Control] = []
     for control in structure.all_controls.values():
         parent = parent_of(control, structure)  # feature: parent_of
-        applying = [
-            row
-            for row in rows
-            if row.matches(
+        matched = False  # feature: unmatched_controls
+        for row in rows:
+            if not row.matches(
                 control,
                 control_parent=parent,  # feature: parent_predicate
-            )
-        ]
-        if is_unmatched(control, applying):  # feature: unmatched_controls
-            unmatched.append(control)
-        for row in applying:
+            ):
+                continue
+            matched = True  # feature: unmatched_controls
             if (  # feature: _unplanned_reason
                 _reason := _unplanned_reason(
                     control,
@@ -148,15 +141,18 @@ def plan_entry(
                     PlannedEntity(control, row, device_control(control, structure), Unplanned.READ_ONLY)
                 )
                 continue
-            item = PlannedEntity(control, row, device_control(control, structure))
             if (  # feature: claim_unique_id
                 claim_hass is not None
                 and config_entry is not None
-                and not claim_unique_id(claim_hass, row.platform, item.unique_id, config_entry.entry_id)
+                and not claim_unique_id(
+                    claim_hass, row.platform, row.description.unique_id_fn(control), config_entry.entry_id
+                )
             ):
-                unplanned.append(PlannedEntity(control, row, item.device_control, Unplanned.REFUSED))
+                unplanned.append(PlannedEntity(control, row, device_control(control, structure), Unplanned.REFUSED))
                 continue
-            planned.append(item)
+            planned.append(PlannedEntity(control, row, device_control(control, structure)))
+        if is_unmatched(control, matched=matched):  # feature: unmatched_controls
+            unmatched.append(control)
     return EntryPlan(
         tuple(planned),
         unplanned=tuple(unplanned),  # feature: unplanned
@@ -235,7 +231,7 @@ def async_remove_unplanned(hass: HomeAssistant, entry: LoxoneConfigEntry, plan: 
     for registered in er.async_entries_for_config_entry(entities, entry.entry_id):
         if registered.platform == DOMAIN and (registered.domain, registered.unique_id) in drop:
             entities.async_remove(registered.entity_id)
-    kept = {control.uuid_action for control in plan.device_controls()}
+    kept = {control.uuid_action for control in device_controls(plan.entities)}
     emptied = {item.device_control.uuid_action for item in removable} - kept
     devices = dr.async_get(hass)
     for device in dr.async_entries_for_config_entry(devices, entry.entry_id):

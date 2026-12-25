@@ -26,6 +26,8 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 - Align the staged Home Assistant Core exports with the platform and planner
   features, translations, and quality claims that each pull request ships.
 
+- Simplify the Core setup planner and session event dispatch.
+
 - Explain the Miniserver's MAC connection in the first Core export, use the
   device registry's default for unset area suggestions, and simplify the Core
   connection form and setup logic.

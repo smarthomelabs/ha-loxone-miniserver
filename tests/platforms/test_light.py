@@ -252,7 +252,7 @@ async def test_devices_entities_and_unmatched_follow_one_plan(
     assert FRONT_DOOR not in light_owners  # the intercom device belongs to its Answer button, not to a light
     assert FRONT_DOOR in devices
     assert all(er.async_entries_for_device(entities, devices[owner].id) for owner in light_owners)
-    assert {control.uuid_action for control in runtime.plan.device_controls()} == set(devices)
+    assert {control.uuid_action for control in device_controls(runtime.plan.entities)} == set(devices)
     assert FRONT_DOOR_LIGHT in unmatched
     assert not unmatched & (CIRCUITS | {MASTER, MASTER_COLOUR, STUDY_MASTER})
     reasons = {item.control.uuid: item.reason for item in runtime.plan.unplanned}

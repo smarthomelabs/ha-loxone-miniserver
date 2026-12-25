@@ -54,7 +54,7 @@ from . import selective, stale
 from .const import DOMAIN
 from .devices import async_apply_room_areas, async_setup_control_devices, device_control
 from .features import Feature
-from .platform_setup import plan_entry
+from .platform_setup import device_controls, plan_entry
 from .registry import async_get_schemas, type_unsupported_controls
 from .unsupported import UNSUPPORTED_SCHEMA, UnsupportedControlSensor
 from .window_contacts import monitored_contacts
@@ -193,7 +193,7 @@ async def _async_apply_change(hass: HomeAssistant, entry: LoxoneConfigEntry) -> 
         )
     await _async_update_changed_names(hass, entry, new, changes.changed)
     runtime.plan = new_plan
-    await async_apply_room_areas(hass, entry, new_plan.device_controls())
+    await async_apply_room_areas(hass, entry, device_controls(new_plan.entities))
     # Removal — of diff members and of leftovers alike — goes through the one
     # gated judgement of :func:`.stale.async_remove_stale` (WP-B.25 review 1):
     # a structure caught mid-upload must not empty the registry on the live

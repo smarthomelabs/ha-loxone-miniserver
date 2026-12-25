@@ -882,6 +882,14 @@ def _empty_suite(node: ast.stmt, parents: dict[int, ast.AST], removed: set[int])
         return None
     if isinstance(parent, ast.If) and _is_type_checking(parent.test):
         return None
+    # An elif is a nested If at the same indentation. Cutting it removes the whole tail of the chain.
+    if (
+        isinstance(parent, ast.If)
+        and isinstance(node, ast.If)
+        and parent.orelse == [node]
+        and parent.col_offset == node.col_offset
+    ):
+        return None
     for field_name in ("body", "orelse", "finalbody"):
         suite = getattr(parent, field_name, None)
         if (

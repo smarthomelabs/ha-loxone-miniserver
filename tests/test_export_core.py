@@ -2178,6 +2178,22 @@ def test_real_pr1_floors_keep_the_behaviour_it_can_still_show() -> None:
     assert "if row.description.writes and not is_writable(control, UNLOCKED):" in platform_setup
 
 
+def test_real_pr1_plans_matching_schemas_directly() -> None:
+    """Plan matching rows directly and use the module's device-owner function."""
+    export = exporter.build_export(REPO_ROOT, 1)
+    planner = ast.unparse(ast.parse(export.component["platform_setup.py"]))
+    assert "applying" not in planner
+    assert "planned.append(PlannedEntity(" in planner
+    assert "def device_controls(self)" not in planner
+
+
+def test_real_structure_changes_join_the_later_event_dispatch() -> None:
+    """Keep the structure change handler in the dispatch chain once its row ships."""
+    export = exporter.build_export(REPO_ROOT, 5, with_closure=True)
+    entry = ast.unparse(ast.parse(export.component["entry.py"]))
+    assert "elif isinstance(event, StructureChanged)" in entry
+
+
 @pytest.mark.parametrize(
     ("pr", "member", "file"),
     [
@@ -2222,7 +2238,7 @@ def test_real_pr1_floors_keep_the_behaviour_it_can_still_show() -> None:
         (25, "def _flow_error", "config_flow.py"),
         (25, "_LOGGER = logging.getLogger(__name__)", "devices.py"),
         (25, 'REFUSED = "refused"', "platform_setup.py"),
-        (25, "claim_hass, row.platform, item.unique_id, config_entry.entry_id", "platform_setup.py"),
+        (25, "row.description.unique_id_fn(control),", "platform_setup.py"),
         (26, "def is_unmatched", "registry.py"),
         (26, "unmatched: tuple[Control, ...]", "platform_setup.py"),
         (26, "def unmatched_controls", "registry.py"),
