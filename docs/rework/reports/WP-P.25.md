@@ -814,4 +814,138 @@ P.25b recorded.
   record of a block without a sensor stays an *unknown* card (the cost of
   item 1's rule, see above).
 
-WP P.25 int-builder STATUS: DONE | head 6bec2a7 | report docs/rework/reports/WP-P.25.md | All five P.25 recheck items are fixed with non-vacuous tests, every gate passed, and PR 1 is byte-identical.
+## Fix round P.25d
+
+Brief `P.25d-prompt.md` (opencode folder), recheck `P.25c-recheck.md` (P.0
+reports, FIX FIRST). Base `24236a1`; two fix commits added, nothing rewritten.
+The library sibling stays at `4bd565f`.
+
+| Commit | Item |
+|---|---|
+| `d92f881` stale: keep a stale parent of a child device | 1, blocker (pre-existing) |
+| `73b9aa3` stale: leave a parent another entry uses out of the share guard | 2, major (regression of `6bec2a7`) |
+
+### Item 1: child devices through `parent_device_id`
+
+Change: `_bare` also asks Home Assistant's own helper
+`dr.async_entries_for_parent_device(devices, device_id)` (present in the
+installed 2026.11.0 `helpers/device_registry.py`). `async_remove_device`
+removes every child device of a parent, and the entity registry then drops
+the entries on them. `_bare` is the one check behind the uuid sweep
+(`async_remove_stale`), the empty-device sweep and the manual-removal gate, so
+none of the three removes a parent with a child device any more. Child devices
+are never judged themselves (`dr.async_entries_for_config_entry` lists parents
+only), so this adds no new removal. `CHANGELOG.md` (`## Unreleased`, the
+device-cleanup bullet) and `docs/integration.md` name the child-device case.
+
+Test `tests/dynamic/test_stale.py::test_neither_path_removes_a_stale_parent_of_a_child_device`,
+on real registries: a stale parent (`GONE_A`), a child device made with
+`async_get_or_create_child(parent_device_id=parent.id)` and a `template`
+entity on the child. After setup the parent, the child (still listed by
+`async_entries_for_parent_device`) and the child's entity are kept, and
+`async_remove_config_entry_device` refuses the parent.
+
+### Item 2: the share guard counts only removable devices
+
+Change: the stale-device candidates exclude `_pinned` devices again: this
+entry's split of a shared device (as before) and a parent of another config
+entry's device, the exclusion `46e9c24` had in `_ours_alone`. The sweep never
+removes another entry's device, so such a parent can never become bare;
+counted, it only pushed unrelated leftovers past the guard. The regression was
+never released, so no changelog line.
+
+Test `tests/dynamic/test_stale.py::test_a_stale_parent_another_entry_keeps_does_not_count_toward_the_share_guard`,
+the recheck's fixture shape: the 5 baseline judged objects, a stale parent
+(`GONE_C`) of an `other_integration` device, two full orphans (`GONE_A`,
+`GONE_B`) and a lone stale device (`GONE_D`): 11 judged. Counting the parent
+made 6 of 11 (guard trips, nothing goes, one warning); now 5 of 11: no
+warning, both orphans and the lone device go, the parent stays.
+
+Not changed (outside the two items): a stale parent of a *child device* still
+counts as a guard candidate, though item 1 now keeps it. This integration makes
+no child devices today (owner decision I-D1), so it cannot tip the guard on a
+real install; adding it to `_pinned` is one clause if wanted.
+
+### Non-vacuity
+
+Against `24236a1` (both `stale.py` files checked out from `24236a1`, tests
+from HEAD, then restored):
+
+```
+FAILED tests/dynamic/test_stale.py::test_neither_path_removes_a_stale_parent_of_a_child_device
+FAILED tests/dynamic/test_stale.py::test_a_stale_parent_another_entry_keeps_does_not_count_toward_the_share_guard
+2 failed, 5 warnings in 0.70s
+# at HEAD:
+2 passed, 5 warnings in 0.86s
+```
+
+Per commit, the defect patch is the reverse of that commit's diff on
+`integration/loxone_miniserver/stale.py` and `custom_components/loxone_miniserver/stale.py`:
+
+```
+Non-vacuous: tests/dynamic/test_stale.py::test_neither_path_removes_a_stale_parent_of_a_child_device fails with defect1.patch applied (1 failed, 5 warnings in 0.45s), passes without it (1 passed, 5 warnings in 0.45s).
+Non-vacuous: tests/dynamic/test_stale.py::test_a_stale_parent_another_entry_keeps_does_not_count_toward_the_share_guard fails with defect2.patch applied (1 failed, 5 warnings in 0.47s), passes without it (1 passed, 5 warnings in 0.39s).
+```
+
+Before item 1's fix the test failed on the sweep (`the uuid sweep keeps a
+parent of a child device`). Before item 2's fix it failed on the warning
+`The structure answers no uuid for 6 of 11 registry objects ...`.
+
+### Export, per row against `24236a1`
+
+`build_export(root, row, with_closure=True)`, component and test bytes, base
+from `git archive 24236a1`:
+
+```
+row 1..3:   [] []
+row 4:      ExportError          # fails on the base too, as in earlier rounds
+row 5..17:  [] []
+row 18..29: ['stale.py'] []
+```
+
+PR 1 (rows 1 to 3) is byte-identical.
+
+### Gates (on `73b9aa3`)
+
+```
+$ uv run --frozen pytest -q -p no:cacheprovider
+472 snapshots passed.
+2552 passed, 5 skipped, 7 warnings in 654.55s (0:10:54)
+$ uv run --frozen python scripts/check_coverage.py
+Coverage gate passed for 71 modules.
+$ uv run --frozen mypy
+Success: no issues found in 243 source files
+$ uv run --frozen ruff check && uv run --frozen ruff format --check
+All checks passed!
+313 files already formatted
+$ uv run --frozen python scripts/build_custom.py --check
+custom_components/loxone_miniserver is current with integration/loxone_miniserver + custom/overlay
+$ uv run --frozen python scripts/build_strings.py --check --require-complete
+generated translations and icons are up to date
+$ uv run --frozen python scripts/gen_supported.py --check
+docs/supported-controls.md is up to date
+$ uv run --frozen python scripts/gen_entity_names.py --check
+entity_names.json is up to date
+$ uv run --frozen python scripts/gen_compat.py --check
+docs/compatibility.md is current
+$ AIOLOXONE_EXPECTED_REF=4bd565f077c7fc48fae9dcc00a1ea4519f6fa5f2 scripts/check-aioloxone-ref.sh   exit 0
+OK: aioloxone resolves to the P.25 sibling at 4bd565f == aioloxone@4bd565f
+$ uv run --frozen pytest -q -p no:cacheprovider tests/test_docs.py tests/test_export_core.py
+228 passed, 1 skipped, 5 warnings in 153.83s (0:02:33)   # item 1 tree; both also ran in the full suite at HEAD
+$ uv run --frozen prek run --all-files    exit 0 (19 hooks passed, none failed)
+```
+
+The plain `check-aioloxone-ref.sh` (against library `main`, now `a3346d9`)
+fails by design while the sibling sits on `4bd565f`, as P.25b and P.25c
+recorded. Both commits ran their hooks; no hook was bypassed and no
+protected-edit override was set. The guard refused three shell commands
+before they ran: two because a shell-variable path could not be ruled out
+from a protected directory (repeated with literal scratchpad paths, which
+touch no protected file), one because it could not parse a heredoc (this
+section was then written with the editor tool).
+
+### Strings, patches, questions
+
+No new strings, no proposed patches, no questions.
+
+WP P.25 int-builder STATUS: DONE | head 73b9aa3 | report docs/rework/reports/WP-P.25.md | Both P.25c recheck items are fixed with tests that fail on 24236a1, every gate passed, and PR 1 is byte-identical.
