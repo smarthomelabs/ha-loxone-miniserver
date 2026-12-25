@@ -1157,6 +1157,26 @@ class Pulse:
     ), _expect_error(root)
 
 
+@pytest.fixture
+def misplaced_fallback(tmp_path: Path) -> Path:
+    """Place an inverse marker on a live assignment."""
+    switch = "\n\nEXTRA = 1  # feature: !switch\n"
+    return make_repo(tmp_path, files={"switch.py": SWITCH + switch})
+
+
+def test_export_rejects_misplaced_fallback(misplaced_fallback: Path) -> None:
+    """Raise an export error before cutting a live statement."""
+    with pytest.raises(exporter.ExportError, match=r"switch\.py:\d+: .*must follow a return"):
+        exporter.build_export(misplaced_fallback, 1)
+
+
+def test_custom_build_rejects_misplaced_fallback(misplaced_fallback: Path) -> None:
+    """Raise a layout error before cutting a live statement."""
+    builder = load_script("build_custom")
+    with pytest.raises(builder.LayoutError, match=r"switch\.py:\d+: .*must follow a return"):
+        builder.build_tree(misplaced_fallback)
+
+
 def test_export_strips_retained_feature_markers(tmp_path: Path) -> None:
     """Keep marked text with its feature while removing the scheduling syntax."""
     switch = '''"""Switch.

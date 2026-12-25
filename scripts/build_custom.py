@@ -51,7 +51,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
 from scripts.build_strings import resolve_common_references  # noqa: E402
-from scripts.feature_markers import FEATURE_MARKER, source_span  # noqa: E402
+from scripts.feature_markers import fallback_statements, source_span  # noqa: E402
 
 DOMAIN = "loxone_miniserver"
 CORE_DIR = Path("integration") / DOMAIN
@@ -150,16 +150,12 @@ def _core_source(path: Path) -> bytes:
     if path.suffix != ".py":
         return source
     lines = source.decode().splitlines(keepends=True)
-    fallbacks = {
-        number for number, line in enumerate(lines, 1) if (marker := FEATURE_MARKER.search(line)) and marker["inverse"]
-    }
-    if not fallbacks:
+    try:
+        statements = fallback_statements(ast.parse(source), lines)
+    except ValueError as err:
+        raise LayoutError(f"{path.name}:{err}") from err
+    if not statements:
         return source
-    statements = [
-        node for node in ast.walk(ast.parse(source)) if isinstance(node, ast.stmt) and node.lineno in fallbacks
-    ]
-    if missing := fallbacks - {node.lineno for node in statements}:
-        raise LayoutError(f"{path.name}:{min(missing)}: a fallback marker must start a Python statement")
     removed = {number for first, last in map(source_span, statements) for number in range(first, last + 1)}
     text = "".join(line for number, line in enumerate(lines, 1) if number not in removed)
     return text.encode()

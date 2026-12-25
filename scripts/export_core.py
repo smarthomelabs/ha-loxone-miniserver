@@ -73,7 +73,7 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
-from scripts.feature_markers import FEATURE_MARKER  # noqa: E402
+from scripts.feature_markers import FEATURE_MARKER, fallback_statements  # noqa: E402
 from scripts.feature_markers import source_span as _span  # noqa: E402
 
 DEFAULT_MAP = Path("docs") / "core" / "export-map.yaml"
@@ -926,13 +926,18 @@ def cut_module(  # noqa: C901, PLR0912, PLR0915 - one branch per cut rule
     whole (decorators, section divider and the comment block above it included),
     as does a statement whose line carries ``# feature: <owner>`` while ``owner``
     is not in the export. A statement marked ``# feature: !<owner>`` leaves when
-    its owner is exported. A parameter the map schedules for a later row leaves
+    its owner is exported and must follow a return marked for that owner in
+    the same block. A parameter the map schedules for a later row leaves
     the signature of its function. The imports those cuts leave unused go with
     them, so the rest of the module is what a reviewer of that pull request would
     expect. Strip feature markers from the lines that remain.
     """
     tree = ast.parse(source)
     lines = source.splitlines(keepends=True)
+    try:
+        fallback_statements(tree, lines)
+    except ValueError as err:
+        raise ExportError([f"{name}.py:{err}"]) from err
     parents = {id(child): node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
     members = export_map.members_from.get(f"{name}.py", {})
     removed: set[int] = set()
