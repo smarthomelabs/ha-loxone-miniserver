@@ -121,10 +121,8 @@ def control_device_info(control: Control, runtime: LoxoneRuntime) -> DeviceInfo:
         name=control.name,
         manufacturer=MANUFACTURER,
         model=_model_of(control),
-        via_device_id=runtime.hub_device_id,
     )
-    if (room := control.room) is not None and room.name:
-        return info  # feature: async_apply_room_areas
+    info.via_device_id = runtime.hub_device_id
     return info
 
 

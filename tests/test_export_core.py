@@ -1160,8 +1160,15 @@ class Pulse:
 @pytest.fixture
 def misplaced_fallback(tmp_path: Path) -> Path:
     """Place an inverse marker on a live assignment."""
-    switch = "\n\nEXTRA = 1  # feature: !switch\n"
-    return make_repo(tmp_path, files={"switch.py": SWITCH + switch})
+    switch = """
+
+def get_value() -> int:
+    value = 0
+    value = 1  # feature: !switch
+    result = value + 1
+    return result
+"""
+    return make_repo(tmp_path, files={"switch.py": SWITCH + switch}, export_map=default_map())
 
 
 def test_export_rejects_misplaced_fallback(misplaced_fallback: Path) -> None:
@@ -1175,6 +1182,27 @@ def test_custom_build_rejects_misplaced_fallback(misplaced_fallback: Path) -> No
     builder = load_script("build_custom")
     with pytest.raises(builder.LayoutError, match=r"switch\.py:\d+: .*must follow a return"):
         builder.build_tree(misplaced_fallback)
+
+
+def test_fallback_before_plain_return(tmp_path: Path) -> None:
+    """Keep a fallback before the feature ships and always retain the plain return."""
+    switch = """
+
+def get_value() -> int:
+    value = 0
+    if value == 0:  # feature: !sensor
+        value = 1
+    return value
+"""
+    root = make_repo(tmp_path, files={"switch.py": SWITCH + switch}, export_map=default_map())
+    builder = load_script("build_custom")
+    early = exporter.build_export(root, 1).component["switch.py"]
+    later = exporter.build_export(root, 2).component["switch.py"]
+    custom = builder.build_tree(root)["switch.py"]
+
+    assert b"    if value == 0:\n        value = 1\n    return value\n" in early
+    assert b"    value = 0\n    return value\n" in later
+    assert b"    value = 0\n    return value\n" in custom
 
 
 def test_export_strips_retained_feature_markers(tmp_path: Path) -> None:
@@ -1930,35 +1958,40 @@ def test_custom_build_avoids_deprecated_undefined_imports() -> None:
     _assert_no_deprecated_undefined(builder.build_tree(REPO_ROOT))
 
 
-def _statements_after_returns(files: dict[str, bytes]) -> list[tuple[str, int]]:
-    """Find statements immediately following an unconditional return in the same suite."""
+def _redundant_return_paths(files: dict[str, bytes]) -> list[tuple[str, int]]:
+    """Find statements after returns and conditionals that return the same name as the next return."""
     found: list[tuple[str, int]] = []
     for name, source in files.items():
         if not name.endswith(".py"):
             continue
         for node in ast.walk(ast.parse(source)):
             for _, suite in ast.iter_fields(node):
-                if isinstance(suite, list):
-                    found.extend(
-                        (name, following.lineno)
-                        for statement, following in pairwise(suite)
-                        if isinstance(statement, ast.Return) and isinstance(following, ast.stmt)
-                    )
+                if not isinstance(suite, list):
+                    continue
+                for statement, following in pairwise(suite):
+                    match statement, following:
+                        case ast.Return(), ast.stmt():
+                            found.append((name, following.lineno))
+                        case (
+                            ast.If(body=[ast.Return(value=ast.Name(id=early))], orelse=[]),
+                            ast.Return(value=ast.Name(id=late)),
+                        ) if early == late:
+                            found.append((name, statement.lineno))
     return found
 
 
 # Row 4 already fails to export because its health sensor translations are missing.
 @pytest.mark.parametrize("pr", [1, 2, 3, *range(5, 30)])
-def test_real_core_exports_have_no_statements_after_returns(pr: int) -> None:
+def test_real_core_exports_have_no_redundant_return_paths(pr: int) -> None:
     """Discard early-row fallbacks once their feature is present."""
     export = exporter.build_export(REPO_ROOT, pr, with_closure=True)
-    assert not _statements_after_returns(export.component)
+    assert not _redundant_return_paths(export.component)
 
 
-def test_custom_build_has_no_statements_after_returns() -> None:
+def test_custom_build_has_no_redundant_return_paths() -> None:
     """The custom build carries the features and omits the Core-only fallbacks."""
     builder = load_script("build_custom")
-    assert not _statements_after_returns(builder.build_tree(REPO_ROOT))
+    assert not _redundant_return_paths(builder.build_tree(REPO_ROOT))
 
 
 @pytest.mark.parametrize("pr", [1, 29])
@@ -2011,7 +2044,7 @@ def test_real_areas_row_ships_the_pass_again() -> None:
     init = export.component["__init__.py"].decode()
     const = export.component["const.py"].decode()
     compact = "".join(devices.split())
-    assert "if(room:=control.room)isnotNoneandroom.name:returninfo" in compact
+    assert "suggested_area" not in devices
     assert "awaitasync_apply_room_areas(hass,entry,controls,create_areas=create_areas)" in compact
     assert "_async_apply_area_pass" in devices
     assert "create_areas: bool | None = None" in devices
