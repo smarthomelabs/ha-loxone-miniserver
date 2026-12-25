@@ -157,6 +157,17 @@ async def _set_up(
     await setup_integration(hass, entry, platforms=platforms or [Platform.WEATHER])
 
 
+def _errors(caplog: pytest.LogCaptureFixture) -> list[str]:
+    """The error lines of a test, without the camera image library's one-time import notice.
+
+    Home Assistant's camera helper logs a missing libturbojpeg once per process, at the first
+    camera import; a test run on its own sees that line, a whole-suite run does not.
+    """
+    return [
+        record.getMessage() for record in caplog.records if record.name != "homeassistant.components.camera.img_util"
+    ]
+
+
 def _registered_id(hass: HomeAssistant) -> str | None:
     """The registry's entity id for the weather entity (``None``: it was never created)."""
     return er.async_get(hass).async_get_entity_id(WEATHER_DOMAIN, DOMAIN, WEATHER_UID)
@@ -346,7 +357,7 @@ async def test_the_entity_returns_with_the_first_table_after_a_reload(
     weather_platforms = [p for p in async_get_platforms(hass, DOMAIN) if p.domain == WEATHER_DOMAIN]
     assert len(weather_platforms) == 1
     assert len(weather_platforms[0].entities) == 1, "one creation path"
-    assert [record.getMessage() for record in caplog.records] == [], "no duplicate-add error logged"
+    assert _errors(caplog) == [], "no duplicate-add error logged"
 
 
 async def test_a_record_from_an_earlier_build_without_tables_is_removed_at_setup(
@@ -431,7 +442,7 @@ async def test_a_second_table_after_creation_adds_the_entity_only_once(
     assert len(weather_platforms) == 1
     assert len(weather_platforms[0].entities) == 1, "the watch added the entity once, not per table"
     assert hass.states.async_entity_ids(WEATHER_DOMAIN) == [entity_id]
-    assert [record.getMessage() for record in caplog.records] == [], "no duplicate-add error logged"
+    assert _errors(caplog) == [], "no duplicate-add error logged"
 
 
 # The ``not serial`` arm of :func:`async_watch_first_table` is deliberately untested: an
