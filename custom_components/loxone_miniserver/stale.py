@@ -114,7 +114,7 @@ def cleanup_held(hass: HomeAssistant, entry: LoxoneConfigEntry) -> bool:
     return extension.current().cleanup_held(hass, entry)
 
 
-def async_remove_stale(hass: HomeAssistant, entry: LoxoneConfigEntry, structure: Structure) -> None:
+def async_remove_stale(hass: HomeAssistant, entry: LoxoneConfigEntry, structure: Structure) -> bool:
     """Remove this entry's registry objects whose leading Loxone uuid is nowhere in ``structure``.
 
     Run at setup (from :func:`.dynamic.async_watch_structure`) and after a
@@ -125,9 +125,13 @@ def async_remove_stale(hass: HomeAssistant, entry: LoxoneConfigEntry, structure:
     and ids without a uuid prefix are not judged and never touched; a child
     device (none exists today, owner decision I-D1) goes with its parent
     through Home Assistant, never as an independently judged object.
+
+    Returns whether the structure was trusted: ``False`` while the cleanup is
+    held or when the share guard refused it, so a later sweep at the same setup
+    (:func:`async_remove_empty_devices`) removes nothing either.
     """
     if cleanup_held(hass, entry):
-        return
+        return False
     present = structure_uuids(structure)
     entities = er.async_get(hass)
     devices = dr.async_get(hass)
@@ -137,7 +141,7 @@ def async_remove_stale(hass: HomeAssistant, entry: LoxoneConfigEntry, structure:
     stale_devices = [device for device, keys in judged_devices if all(key not in present for key in keys)]
     judged = len(judged_entities) + len(judged_devices)
     if judged == 0:
-        return
+        return True
     if (len(stale_entities) + len(stale_devices)) / judged > STALE_REMOVAL_MAX_SHARE:
         _LOGGER.warning(
             "The structure answers no uuid for %d of %d registry objects of entry %s;"
@@ -146,7 +150,7 @@ def async_remove_stale(hass: HomeAssistant, entry: LoxoneConfigEntry, structure:
             judged,
             entry.entry_id,
         )
-        return
+        return False
     for registered in stale_entities:
         entities.async_remove(registered.entity_id)
     for device in stale_devices:
@@ -154,6 +158,28 @@ def async_remove_stale(hass: HomeAssistant, entry: LoxoneConfigEntry, structure:
         # device belongs to exactly one config entry (review 7): no second
         # "other entry" check is possible or needed here.
         devices.async_remove_device(device.id)
+    return True
+
+
+def async_remove_empty_devices(hass: HomeAssistant, entry: LoxoneConfigEntry, planned: frozenset[str]) -> None:
+    """Remove this entry's devices that carry nothing: no entity of any integration, no child device, no planned row.
+
+    Run once at setup, after the platforms have added their entities (from
+    :func:`.dynamic.async_watch_structure`). An earlier build could leave a device
+    whose entities now ride another device — the owner's message-centre and
+    tracker devices of 2026-12-25 (WP-P.25) — and the uuid sweep above keeps it
+    because its control is still in the structure. ``planned`` holds the device
+    identifiers of this setup's plan: such a device stays even while its only
+    entity waits for a first value (a ventilation's indoor temperature, the weather
+    entity on the hub). The hub is never judged, and neither is a device another
+    device of this entry names as its parent. The caller runs it only when
+    :func:`async_remove_stale` trusted the structure: a held cleanup or a tripped
+    share guard means nothing at all goes at this setup.
+    """
+    devices = dr.async_get(hass)
+    for device in dr.async_entries_for_config_entry(devices, entry.entry_id):
+        if not any(value in planned for value in _loxone_values(device)) and _is_empty(hass, entry, device):
+            devices.async_remove_device(device.id)
 
 
 def _judged_entities(entities: er.EntityRegistry, entry_id: str) -> list[er.RegistryEntry]:
@@ -175,12 +201,15 @@ def _judged_devices(devices: dr.DeviceRegistry, entry_id: str) -> list[tuple[dr.
     return judged
 
 
-def async_remove_config_entry_device(_hass: HomeAssistant, entry: LoxoneConfigEntry, device: AnyDeviceEntry) -> bool:
+def async_remove_config_entry_device(hass: HomeAssistant, entry: LoxoneConfigEntry, device: AnyDeviceEntry) -> bool:
     """Answer Home Assistant's manual device removal (``foundation.md`` §1.3).
 
-    True only when no ``loxone_miniserver`` identifier of the device names
+    True when no ``loxone_miniserver`` identifier of the device names
     something in the current structure — a control that is still there is not
-    the user's to delete while the Miniserver still reports it. The hub device
+    the user's to delete while the Miniserver still reports it — and also when
+    the device is empty (:func:`_is_empty`): an earlier build may have left a
+    device for a control whose entities now ride another device (WP-P.25), and
+    such a device is not the integration's to keep. The hub device
     is always refused: it is the integration's identity, not a control. While
     the entry is not loaded there is no structure to judge against and no
     runtime to ask for the hub, so the answer is refusal, not an exception
@@ -192,7 +221,25 @@ def async_remove_config_entry_device(_hass: HomeAssistant, entry: LoxoneConfigEn
     if device.id == runtime.hub_device_id:
         return False
     present = structure_uuids(runtime.structure)
-    return not any((key := leading_uuid(value)) is not None and key in present for value in _loxone_values(device))
+    if not any((key := leading_uuid(value)) is not None and key in present for value in _loxone_values(device)):
+        return True
+    return _is_empty(hass, entry, device)
+
+
+def _is_empty(hass: HomeAssistant, entry: LoxoneConfigEntry, device: AnyDeviceEntry) -> bool:
+    """Whether ``device`` carries no entity at all, is not ``entry``'s hub and is no other device's parent.
+
+    Any entity counts, disabled ones and another integration's included: removing a device
+    takes every entity on it along (review R1).
+    """
+    if device.id == entry.runtime_data.hub_device_id:
+        return False
+    if er.async_entries_for_device(er.async_get(hass), device.id, include_disabled_entities=True):
+        return False
+    return not any(
+        child.via_device_id == device.id
+        for child in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    )
 
 
 def _loxone_values(device: AnyDeviceEntry) -> list[str]:

@@ -213,6 +213,65 @@ async def test_the_removal_gate_refuses_present_controls_and_the_hub_allows_left
     assert await async_remove_config_entry_device(hass, loaded, leftover) is True
 
 
+async def test_the_setup_sweep_removes_an_empty_device_of_a_present_control(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    entity_registry: er.EntityRegistry,
+) -> None:
+    """WP-P.25, the owner's leftovers of 2026-12-25: an earlier build made a device for a control
+    that is still in the structure (a tracker's ``<uuid>/sensors``), and today no entity rides it.
+    The uuid sweep keeps it because the control is present; the empty-device sweep removes it at
+    setup. The control's own device, which carries its entities, stays."""
+    mock_config_entry.add_to_hass(hass)
+    devices = dr.async_get(hass)
+    empty = devices.async_get_or_create(
+        config_entry_id=mock_config_entry.entry_id, identifiers={(DOMAIN, f"{HALL}/sensors")}
+    )
+
+    await _load(hass, mock_config_entry, setup_integration)
+
+    assert devices.async_get(empty.id) is None, "a device with no entity is not kept"
+    assert device_for(hass, mock_config_entry, HALL) is not None
+    assert entity_registry.async_get_entity_id(Platform.SWITCH, DOMAIN, HALL) is not None
+
+
+async def test_the_removal_gate_allows_an_empty_device_of_a_present_control(
+    hass: HomeAssistant,
+    loaded: MockConfigEntry,
+    entity_registry: er.EntityRegistry,
+) -> None:
+    """WP-P.25: Home Assistant answered "rejected by integration" for a device with no entities
+    whose control is still in the structure. Such a device is the user's to delete; a device with
+    any entity (a disabled one, another integration's) or with a child device of this entry is
+    still refused."""
+    devices = dr.async_get(hass)
+    entry_id = loaded.entry_id
+    empty = devices.async_get_or_create(config_entry_id=entry_id, identifiers={(DOMAIN, f"{HALL}/sensors")})
+    assert await async_remove_config_entry_device(hass, loaded, empty) is True
+
+    with_disabled = devices.async_get_or_create(config_entry_id=entry_id, identifiers={(DOMAIN, f"{HALL}/disabled")})
+    entity_registry.async_get_or_create(
+        Platform.SWITCH,
+        DOMAIN,
+        f"{HALL}/disabled",
+        config_entry=loaded,
+        device_id=with_disabled.id,
+        disabled_by=er.RegistryEntryDisabler.USER,
+    )
+    assert await async_remove_config_entry_device(hass, loaded, with_disabled) is False
+
+    foreign = devices.async_get_or_create(config_entry_id=entry_id, identifiers={(DOMAIN, f"{HALL}/foreign")})
+    entity_registry.async_get_or_create("sensor", "template", "rides-the-leftover", device_id=foreign.id)
+    assert await async_remove_config_entry_device(hass, loaded, foreign) is False, "another integration's entity counts"
+
+    parent = devices.async_get_or_create(config_entry_id=entry_id, identifiers={(DOMAIN, f"{HALL}/parent")})
+    devices.async_get_or_create(
+        config_entry_id=entry_id, identifiers={(DOMAIN, f"{HALL}/child")}, via_device_id=parent.id
+    )
+    assert await async_remove_config_entry_device(hass, loaded, parent) is False
+
+
 async def test_the_removal_gate_refuses_without_complaining_on_an_unloaded_entry(
     hass: HomeAssistant,
     loaded: MockConfigEntry,

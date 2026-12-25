@@ -118,7 +118,10 @@ async def async_watch_structure(hass: HomeAssistant, entry: LoxoneConfigEntry) -
     runtime = entry.runtime_data
     runtime.structure_watch = StructureWatch(baseline=runtime.structure)
     entry.async_on_unload(_drop_watch(entry))
-    stale.async_remove_stale(hass, entry, runtime.structure)
+    if stale.async_remove_stale(hass, entry, runtime.structure):
+        stale.async_remove_empty_devices(
+            hass, entry, frozenset(control.uuid_action for control in runtime.plan.device_controls())
+        )
 
 
 async def async_handle_structure_changed(

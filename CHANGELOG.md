@@ -14,6 +14,11 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   sensor that stays *unknown*: the sensor appears once the block reports a real
   reading, and one an earlier version created for such a block is removed.
 
+- A device that has no entities can now be deleted from its device page even
+  while its block is still in the Loxone program, instead of Home Assistant
+  answering that the integration rejected it; such devices are also removed
+  automatically at startup.
+
 - A weather entity no longer stays *unknown* for good on a Miniserver that
   sends no weather data. After a restart or reload it appears with the first
   weather table, under the same entity id; until then there is none, and an
