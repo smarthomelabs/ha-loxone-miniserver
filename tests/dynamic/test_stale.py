@@ -398,6 +398,39 @@ async def test_the_setup_sweep_keeps_an_empty_device_another_entrys_device_names
     assert kept.via_device_id == parent.id, "and the other entry's link to it is not cleared"
 
 
+async def test_the_uuid_sweep_keeps_a_stale_device_that_still_carries_something(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    entity_registry: er.EntityRegistry,
+) -> None:
+    """Review P.25 recheck major (pre-existing): removing a device clears the link of every
+    child and deletes every registry entry on it. A device whose uuid is gone from the structure
+    therefore stays while a surviving child of this entry names it as parent, or while a registry
+    entry the sweep keeps rides it; a bare stale device still goes."""
+    mock_config_entry.add_to_hass(hass)
+    devices = dr.async_get(hass)
+    entry_id = mock_config_entry.entry_id
+    parent = devices.async_get_or_create(config_entry_id=entry_id, identifiers={(DOMAIN, GONE_A)})
+    child = devices.async_get_or_create(
+        config_entry_id=entry_id, identifiers={(DOMAIN, f"{HALL}/child")}, via_device_id=parent.id
+    )
+    entity_registry.async_get_or_create("sensor", "template", "rides-the-child", device_id=child.id)
+    carrier = devices.async_get_or_create(config_entry_id=entry_id, identifiers={(DOMAIN, GONE_B)})
+    rider = entity_registry.async_get_or_create("sensor", "template", "rides-the-carrier", device_id=carrier.id)
+    bare = devices.async_get_or_create(config_entry_id=entry_id, identifiers={(DOMAIN, GONE_C)})
+
+    await _load(hass, mock_config_entry, setup_integration)
+
+    assert devices.async_get(parent.id) is not None, "a parent of a surviving child stays"
+    kept = devices.async_get(child.id)
+    assert isinstance(kept, dr.DeviceEntry)
+    assert kept.via_device_id == parent.id, "and the child's link is not cleared"
+    assert devices.async_get(carrier.id) is not None, "a device a kept entry rides stays"
+    assert entity_registry.async_get(rider.entity_id) is not None, "and that entry with it"
+    assert devices.async_get(bare.id) is None, "a bare stale device goes"
+
+
 async def test_the_removal_gate_refuses_while_the_cleanup_is_held(
     hass: HomeAssistant,
     loaded: MockConfigEntry,

@@ -122,9 +122,11 @@ def async_remove_stale(hass: HomeAssistant, entry: LoxoneConfigEntry, structure:
     token; a device when one of its ``loxone_miniserver`` identifier values
     does. Case is ignored and a token found anywhere in the file counts as
     present (``foundation.md`` §1.3). A device with only foreign identifiers
-    and ids without a uuid prefix are not judged and never touched; a child
-    device (none exists today, owner decision I-D1) goes with its parent
-    through Home Assistant, never as an independently judged object.
+    and ids without a uuid prefix are not judged and never touched. A stale
+    device goes only once it is bare after the stale entities went
+    (:func:`_bare`): removing a device clears every child's link and deletes
+    every registry entry on it, so a surviving child or a kept entry keeps it
+    (review P.25 recheck major); this entry's split of a shared device stays too.
 
     Returns whether the structure was trusted: ``False`` while the cleanup is
     held or when the share guard refused it, so a later sweep at the same setup
@@ -141,7 +143,7 @@ def async_remove_stale(hass: HomeAssistant, entry: LoxoneConfigEntry, structure:
     stale_devices = [
         device
         for device, keys in judged_devices
-        if all(key not in present for key in keys) and _ours_alone(devices, device, entry.entry_id)
+        if all(key not in present for key in keys) and not _shared(devices, device)
     ]
     judged = len(judged_entities) + len(judged_devices)
     if judged == 0:
@@ -157,11 +159,11 @@ def async_remove_stale(hass: HomeAssistant, entry: LoxoneConfigEntry, structure:
         return False
     for registered in stale_entities:
         entities.async_remove(registered.entity_id)
-    for device in stale_devices:
-        # Every judged device was listed through this entry and belongs to it
-        # alone (:func:`_ours_alone`): no split of a shared device, no parent of
-        # another entry's device.
-        devices.async_remove_device(device.id)
+    remaining = stale_devices
+    while removable := [device for device in remaining if _bare(hass, device.id)]:
+        for device in removable:  # a stale child goes first, then its stale parent is bare
+            devices.async_remove_device(device.id)
+        remaining = [device for device in remaining if device not in removable]
     return True
 
 
@@ -243,11 +245,14 @@ def _carries_nothing(hass: HomeAssistant, entry: LoxoneConfigEntry, device: AnyD
     removing a parent clears the ``via_device_id`` of every device that names it (review P.25
     major 4).
     """
-    if device.id == entry.runtime_data.hub_device_id:
+    return device.id != entry.runtime_data.hub_device_id and _bare(hass, device.id)
+
+
+def _bare(hass: HomeAssistant, device_id: str) -> bool:
+    """Whether no registry entry rides the device (disabled and foreign ones count) and no device names it as parent."""
+    if er.async_entries_for_device(er.async_get(hass), device_id, include_disabled_entities=True):
         return False
-    if er.async_entries_for_device(er.async_get(hass), device.id, include_disabled_entities=True):
-        return False
-    return not any(other.via_device_id == device.id for other in dr.async_get(hass).devices)
+    return not any(other.via_device_id == device_id for other in dr.async_get(hass).devices)
 
 
 def _shared(devices: dr.DeviceRegistry, device: AnyDeviceEntry) -> bool:
@@ -262,13 +267,6 @@ def _shared(devices: dr.DeviceRegistry, device: AnyDeviceEntry) -> bool:
     if composite is None:
         return False
     return any(split.id != device.id for split in devices.async_get_devices_for_composite_device_id(composite))
-
-
-def _ours_alone(devices: dr.DeviceRegistry, device: dr.DeviceEntry, entry_id: str) -> bool:
-    """Whether the uuid sweep may remove ``device``: no shared split, no parent of another entry's device."""
-    if _shared(devices, device):
-        return False
-    return not any(other.via_device_id == device.id and other.config_entry_id != entry_id for other in devices.devices)
 
 
 def _loxone_values(device: AnyDeviceEntry) -> list[str]:

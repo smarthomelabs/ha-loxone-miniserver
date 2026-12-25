@@ -23,7 +23,9 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   automatically at startup. Neither path removes a device that still carries an
   entity, that another device (of any integration) is listed under, or that
   Home Assistant split from a device shared with another integration, and
-  neither removes anything while a takeover review is open.
+  neither removes anything while a takeover review is open. The automatic
+  cleanup of a device whose block left the Loxone program follows the same
+  rule: it keeps a device that an entity or another device still uses.
 
 - Device cleanup no longer uses a Home Assistant device-registry option that is
   deprecated for 2027.8, so Home Assistant 2026.12 logs no warning for it.
