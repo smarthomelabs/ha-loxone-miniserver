@@ -48,7 +48,9 @@ from homeassistant.const import Platform
 from homeassistant.core import callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_call_later
+from homeassistant.util.signal_type import SignalType
 
 from . import selective, stale
 from .const import DOMAIN
@@ -97,6 +99,16 @@ class StructureWatch:
 
     baseline: Structure
     timer: CALLBACK_TYPE | None = None
+
+
+def signal_plan_changed(entry_id: str) -> SignalType[()]:
+    """Return the entry's dispatcher signal for a settled pass that replaced ``runtime.plan``.
+
+    Sent once per pass, after the stale sweep: a watch that waits for a row's first value (the
+    ventilation's indoor temperature, ``sensor.py``) looks its row up again, so a row that left
+    the plan adds nothing later (review P.25 major 2).
+    """
+    return SignalType(f"{DOMAIN}_plan_changed_{entry_id}")
 
 
 async def async_watch_structure(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
@@ -202,6 +214,7 @@ async def _async_apply_change(hass: HomeAssistant, entry: LoxoneConfigEntry) -> 
     # a structure caught mid-upload must not empty the registry on the live
     # path either, and while a takeover review is open nothing may go.
     stale.async_remove_stale(hass, entry, new)
+    async_dispatcher_send(hass, signal_plan_changed(entry.entry_id))
     if kept_rows_moved or extras_moved:
         # A kept control whose planned rows moved (a type change) or a moved
         # structure section the platform extras read (``weatherServer``,

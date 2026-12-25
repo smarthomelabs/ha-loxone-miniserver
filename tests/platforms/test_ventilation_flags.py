@@ -34,10 +34,12 @@ from typing import TYPE_CHECKING, Any, Final
 import pytest
 from custom_components.loxone_miniserver.const import DOMAIN
 from custom_components.loxone_miniserver.platform_setup import Unplanned
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_UNKNOWN, Platform
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from tests.conftest import initial_states
+from tests.dynamic.conftest import Deployer, settle
 from tests.helpers import wait_until
 
 if TYPE_CHECKING:
@@ -522,6 +524,79 @@ async def test_a_sensor_platform_set_up_mid_session_seeds_the_indoor_sensor(  # 
     await hass.async_block_till_done()
 
     assert _value(hass, Platform.SENSOR, QUIET_INDOOR) == "21.5", "seeded from the snapshot, no new value needed"
+
+
+async def test_an_indoor_record_keeps_its_entity_id_until_the_first_reading(  # noqa: PLR0913 - a fake and its entry
+    hass: HomeAssistant,
+    loxone_harness_factory: HarnessFactory,
+    loxone_fake_config_factory: FakeConfigFactory,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+    loxapp3_with: Loxapp3With,
+) -> None:
+    """Review P.25 blocker: an indoor record of an earlier setup is not released while the
+    session has not said anything about the block. Another entity that asks for the same object
+    id meanwhile gets another one, and the first reading brings the sensor back under the
+    record's entity id and registry id, so the recorder history under that entity id stays
+    joined."""
+    document = _document(loxapp3_with, without=(FLAGGED,))
+    states = initial_states(document)
+    del states[QUIET_INDOOR]  # the first state table says nothing about the indoor temperature
+    harness = await loxone_harness_factory(loxone_fake_config_factory(document, states=states))
+    entry = loxone_entry_factory(harness)
+    _pre_register(hass, entry, Platform.SENSOR, QUIET_INDOOR)
+    entities = er.async_get(hass)
+    old_id = _entity_id(hass, Platform.SENSOR, QUIET_INDOOR)
+    assert old_id is not None
+    record = entities.async_get(old_id)
+    assert record is not None
+    await setup_integration(hass, entry, platforms=_PLATFORMS)
+
+    harness.push(FULL_HUMIDITY, 45.0)
+    await wait_until(lambda: _value(hass, Platform.SENSOR, FULL_HUMIDITY) == "45.0")
+    assert _entity_id(hass, Platform.SENSOR, QUIET_INDOOR) == old_id, "no value yet: the record is kept"
+    rival = entities.async_get_or_create(
+        str(Platform.SENSOR), "template", "rival", suggested_object_id=old_id.split(".", 1)[1]
+    )
+    assert rival.entity_id != old_id, "the kept record reserves the entity id"
+
+    harness.push(QUIET_INDOOR, 21.5)
+    await wait_until(lambda: _value(hass, Platform.SENSOR, QUIET_INDOOR) == "21.5")
+    restored = entities.async_get(old_id)
+    assert restored is not None
+    assert (restored.unique_id, restored.id) == (QUIET_INDOOR, record.id), "same record, same entity id"
+
+
+async def test_a_pending_indoor_sensor_whose_block_left_the_structure_never_appears(  # noqa: PLR0913 - a fake and its entry
+    hass: HomeAssistant,
+    loxone_harness_factory: HarnessFactory,
+    loxone_fake_config_factory: FakeConfigFactory,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+    loxapp3_with: Loxapp3With,
+) -> None:
+    """Review P.25 major 2: the indoor sensor waits for its block's first reading. A structure
+    update that removes the block ends that wait; a late value on the old state registers
+    nothing, and the dynamic pass does not reload the entry for a removal."""
+    document = _document(loxapp3_with, without=(FLAGGED,))
+    states = initial_states(document)
+    del states[QUIET_INDOOR]
+    harness = await loxone_harness_factory(loxone_fake_config_factory(document, states=states))
+    entry = loxone_entry_factory(harness)
+    await setup_integration(hass, entry, platforms=_PLATFORMS)
+    assert _entity_id(hass, Platform.SENSOR, QUIET_INDOOR) is None
+    assert _entity_id(hass, Platform.SENSOR, QUIET_OUTDOOR) is not None
+
+    Deployer(harness).deploy(lambda doc: doc["controls"].pop(QUIET))
+    await settle(hass, entry)
+    await wait_until(lambda: _entity_id(hass, Platform.SENSOR, QUIET_OUTDOOR) is None)
+    assert entry.state is ConfigEntryState.LOADED
+
+    harness.push(QUIET_INDOOR, 21.5)  # a late value on the removed block's state
+    harness.push(FULL_HUMIDITY, 46.0)  # same socket: the value above has landed before it
+    await wait_until(lambda: _value(hass, Platform.SENSOR, FULL_HUMIDITY) == "46.0")
+    await hass.async_block_till_done()
+    assert _entity_id(hass, Platform.SENSOR, QUIET_INDOOR) is None, "a removed row is not added again"
 
 
 # ------------------------------------------------- an existing install's stale records

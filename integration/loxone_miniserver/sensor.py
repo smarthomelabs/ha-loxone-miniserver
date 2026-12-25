@@ -70,13 +70,14 @@ from homeassistant.core import callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
-from homeassistant.helpers.entity_platform import async_get_platforms
+from homeassistant.helpers.entity_platform import async_get_current_platform, async_get_platforms
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
 from . import energy, extension, health, media_diagnostics, platform_setup, unique_ids, units, unsupported, value_links
 from .const import DOMAIN
 from .devices import contact_device_info
+from .dynamic import signal_plan_changed  # feature: dynamic
 from .entity import SHARED_ATTRIBUTES, LoxoneEntity, LoxoneEntityDescription
 from .registry import ControlSchema
 from .runtime import signal_connection
@@ -89,9 +90,10 @@ if TYPE_CHECKING:
     from aioloxone.structure import Control, Structure
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.entity import Entity
-    from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+    from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback, EntityPlatform
 
     from .entity import RawValue
+    from .platform_setup import PlannedEntity
     from .runtime import LoxoneConfigEntry, LoxoneRuntime
 
 _LOGGER = logging.getLogger(__name__)
@@ -589,18 +591,26 @@ class LoxoneIndoorTemperatureSensor(LoxoneSensor):
     """
 
 
-def _platform_live(hass: HomeAssistant, entry: LoxoneConfigEntry) -> bool:
-    """Whether this entry's sensor platform can still receive entities (see ``weather._weather_platform_live``)."""
+def _platform_live(hass: HomeAssistant, entry: LoxoneConfigEntry, platform: EntityPlatform) -> bool:
+    """Whether the sensor platform that armed a watch can still receive entities.
+
+    See ``weather._weather_platform_live``: the platform object of the setup that armed the
+    watch, not any sensor platform of the entry, so a watch an earlier setup armed never adds
+    through a platform that a later setup replaced (review P.25 major 2).
+    """
     if entry.state not in (ConfigEntryState.LOADED, ConfigEntryState.SETUP_IN_PROGRESS):
         return False
-    return any(
-        platform.domain == Platform.SENSOR and platform.config_entry is entry
-        for platform in async_get_platforms(hass, DOMAIN)
-    )
+    return platform in async_get_platforms(hass, DOMAIN)
 
 
-def _remove_earlier_record(hass: HomeAssistant, entry: LoxoneConfigEntry, unique_id: str) -> None:
-    """Remove the indoor record an earlier setup left; the first reading restores it with the same entity id."""
+def _forget_record(hass: HomeAssistant, entry: LoxoneConfigEntry, unique_id: str) -> None:
+    """Remove the indoor record once the block proved it has no sensor (a ``-99`` before any reading).
+
+    The proof is the owner's live observation behind :func:`_indoor_temperature` (``LC-I.F9-5``):
+    a block without an indoor sensor streams ``-99``. Until that value arrives nothing is
+    removed, so the record keeps its entity id, and with it the recorder history, while the
+    session has not said anything yet (review P.25 blocker). A held cleanup removes nothing.
+    """
     if extension.current().cleanup_held(hass, entry):  # feature: extension
         return
     entities = er.async_get(hass)
@@ -608,43 +618,125 @@ def _remove_earlier_record(hass: HomeAssistant, entry: LoxoneConfigEntry, unique
         entities.async_remove(entity_id)
 
 
+def _planned_indoor(entry: LoxoneConfigEntry, unique_id: str) -> PlannedEntity | None:
+    """Return the current plan's indoor row under ``unique_id``; ``None`` once the row left the plan."""
+    for item in entry.runtime_data.plan.entities:
+        if item.unique_id == unique_id and item.schema.entity_cls is LoxoneIndoorTemperatureSensor:
+            return item
+    return None
+
+
+class _IndoorWatch:
+    """Add the indoor sensor ``unique_id`` on the first real reading of its block, never before.
+
+    A registry record from an earlier setup is **kept** while the watch waits: it reserves the
+    entity id, so the entity that a reading adds comes back under the same id and its history
+    stays joined (review P.25 blocker). Only a ``-99`` proves the block has no sensor, and only
+    then is the record removed (:func:`_forget_record`).
+
+    The watch follows the entry's plan (review P.25 major 2): on every plan change of the
+    dynamic pass (:func:`.dynamic.signal_plan_changed`) and before it adds anything it looks the
+    row up again. A row that left the plan ends the watch; a row whose state moved is followed to
+    the new state; the entity it adds is built from the current row. It belongs to the platform
+    that armed it (``platform``): once that platform is gone the watch ends, and a later setup of
+    the sensor platform arms its own.
+    """
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry: LoxoneConfigEntry,
+        async_add_entities: AddConfigEntryEntitiesCallback,
+        platform: EntityPlatform,
+        unique_id: str,
+    ) -> None:
+        """Bind the watch to its entry, its platform and the row's unique id; :meth:`follow_plan` arms it."""
+        self._hass = hass
+        self._entry = entry
+        self._add = async_add_entities
+        self._platform = platform
+        self._unique_id = unique_id
+        self._added = False
+        self._state_uuid: str | None = None
+        self._unsubscribe: Callable[[], None] | None = None
+
+    def _row(self) -> PlannedEntity | None:
+        """Return the current row while this watch may still add it: not added, platform live, row planned."""
+        if self._added or not _platform_live(self._hass, self._entry, self._platform):
+            return None
+        return _planned_indoor(self._entry, self._unique_id)
+
+    @callback
+    def stop(self) -> None:
+        """End the state subscription, if any."""
+        if self._unsubscribe is not None:
+            self._unsubscribe()
+            self._unsubscribe = None
+
+    @callback
+    def follow_plan(self) -> None:
+        """Subscribe to the current row's state; stop when the row or its platform is gone."""
+        item = self._row()
+        current = None if item is None else item.control.states.get("temperatureIndoor")
+        if current is None:
+            self.stop()
+            return
+        if current == self._state_uuid and self._unsubscribe is not None:
+            return
+        self.stop()
+        self._state_uuid = current
+        session = self._entry.runtime_data.session
+        self._unsubscribe = session.subscribe(current, lambda value: self._offer(value.value))
+        snapshot = session.snapshot()
+        if snapshot is not None and (seeded := snapshot.states.get(current)) is not None:
+            self._offer(seeded.value)
+
+    @callback
+    def _offer(self, raw: RawValue | None) -> None:
+        """Judge one value of the watched state against the row as it is now."""
+        item = self._row()
+        if item is None or item.control.states.get("temperatureIndoor") != self._state_uuid:
+            self.follow_plan()  # re-validate: follow a moved state, or end the watch
+            return
+        if (number := analog_value(raw)) is None:
+            return
+        if number == _NO_INDOOR_SENSOR:
+            _forget_record(self._hass, self._entry, self._unique_id)
+            return
+        self._added = True
+        self.stop()
+        self._add(
+            [
+                item.schema.entity_cls(
+                    self._entry, item.control, item.schema.description, device_control=item.device_control
+                )
+            ]
+        )
+
+
 def _watch_indoor(
     hass: HomeAssistant,
     entry: LoxoneConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
-    entity: LoxoneIndoorTemperatureSensor,
+    platform: EntityPlatform,
+    unique_id: str,
 ) -> None:
-    """Add ``entity`` on the first real indoor reading of its block, never before.
-
-    A registry record from an earlier setup is removed first (unless the cleanup is held,
-    :func:`.stale.cleanup_held`): an earlier build created it for a block that has no indoor
-    sensor, and leaving it would keep an orphan. The first reading creates the entity again under
-    the same unique id, and Home Assistant restores the removed record's entity id and the user's
-    settings with it.
-    """
-    _remove_earlier_record(hass, entry, entity.unique_id or "")
-    state_uuid = entity.control.states["temperatureIndoor"]  # the row's predicate requires the state
-    session = entry.runtime_data.session
-    added = False
-
-    @callback
-    def _offer(raw: RawValue | None) -> None:
-        nonlocal added
-        if added or not _measures_indoor(raw) or not _platform_live(hass, entry):
-            return
-        added = True
-        async_add_entities([entity])
-
-    entry.async_on_unload(session.subscribe(state_uuid, lambda value: _offer(value.value)))
-    snapshot = session.snapshot()
-    if snapshot is not None and (seeded := snapshot.states.get(state_uuid)) is not None:
-        _offer(seeded.value)
+    """Arm an :class:`_IndoorWatch` for the entry's lifetime."""
+    watch = _IndoorWatch(hass, entry, async_add_entities, platform, unique_id)
+    entry.async_on_unload(watch.stop)
+    plan_changed = signal_plan_changed(entry.entry_id)  # feature: dynamic
+    entry.async_on_unload(async_dispatcher_connect(hass, plan_changed, watch.follow_plan))  # feature: dynamic
+    watch.follow_plan()
 
 
 def _hold_back_indoor(
     hass: HomeAssistant, entry: LoxoneConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> AddConfigEntryEntitiesCallback:
-    """Wrap the platform's add callback so indoor temperatures wait for their first reading."""
+    """Wrap the platform's add callback so indoor temperatures wait for their first reading.
+
+    Called from the platform's own setup, so the current platform is the one being set up.
+    """
+    platform = async_get_current_platform()
 
     def add(
         new_entities: Iterable[Entity],
@@ -655,7 +747,7 @@ def _hold_back_indoor(
         ready: list[Entity] = []
         for entity in new_entities:
             if isinstance(entity, LoxoneIndoorTemperatureSensor):
-                _watch_indoor(hass, entry, async_add_entities, entity)
+                _watch_indoor(hass, entry, async_add_entities, platform, entity.unique_id or "")
             else:
                 ready.append(entity)
         async_add_entities(ready, update_before_add, config_subentry_id=config_subentry_id)
