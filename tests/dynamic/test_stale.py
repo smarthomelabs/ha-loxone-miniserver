@@ -398,6 +398,39 @@ async def test_the_setup_sweep_keeps_an_empty_device_another_entrys_device_names
     assert kept.via_device_id == parent.id, "and the other entry's link to it is not cleared"
 
 
+async def test_a_stale_parent_another_entry_keeps_does_not_count_toward_the_share_guard(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    entity_registry: er.EntityRegistry,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Review P.25c recheck major: a stale parent of another entry's device can never go, so it
+    is no candidate for removal. With it counted, two orphans and a lone device made 6 of 11 and
+    the share guard kept every unrelated leftover; without it they are 5 of 11 and go."""
+    mock_config_entry.add_to_hass(hass)
+    other = MockConfigEntry(domain="other_integration")
+    other.add_to_hass(hass)
+    devices = dr.async_get(hass)
+    parent = devices.async_get_or_create(config_entry_id=mock_config_entry.entry_id, identifiers={(DOMAIN, GONE_C)})
+    devices.async_get_or_create(
+        config_entry_id=other.entry_id, identifiers={("other_integration", "child")}, via_device_id=parent.id
+    )
+    add_orphan(hass, mock_config_entry, GONE_A)
+    add_orphan(hass, mock_config_entry, GONE_B)
+    devices.async_get_or_create(config_entry_id=mock_config_entry.entry_id, identifiers={(DOMAIN, GONE_D)})
+    assert STALE_REMOVAL_MAX_SHARE < 6 / 11  # the premise: counting the parent trips the guard
+
+    with caplog.at_level(logging.WARNING, logger="custom_components.loxone_miniserver.stale"):
+        await _load(hass, mock_config_entry, setup_integration)
+
+    assert _warnings(caplog) == []
+    assert not _present(hass, mock_config_entry, entity_registry, GONE_A), "unrelated leftovers go"
+    assert not _present(hass, mock_config_entry, entity_registry, GONE_B)
+    assert device_for(hass, mock_config_entry, GONE_D) is None
+    assert devices.async_get(parent.id) is not None, "the parent another entry uses stays"
+
+
 async def test_the_uuid_sweep_keeps_a_stale_device_that_still_carries_something(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,

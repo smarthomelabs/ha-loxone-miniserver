@@ -126,7 +126,9 @@ def async_remove_stale(hass: HomeAssistant, entry: LoxoneConfigEntry, structure:
     device goes only once it is bare after the stale entities went
     (:func:`_bare`): removing a device clears every child's link and deletes
     every registry entry on it, so a surviving child or a kept entry keeps it
-    (review P.25 recheck major); this entry's split of a shared device stays too.
+    (review P.25 recheck major). A device the sweep can never remove — this
+    entry's split of a shared device, a parent of another entry's device — is
+    no candidate and does not count toward the share guard (:func:`_pinned`).
 
     Returns whether the structure was trusted: ``False`` while the cleanup is
     held or when the share guard refused it, so a later sweep at the same setup
@@ -143,7 +145,7 @@ def async_remove_stale(hass: HomeAssistant, entry: LoxoneConfigEntry, structure:
     stale_devices = [
         device
         for device, keys in judged_devices
-        if all(key not in present for key in keys) and not _shared(devices, device)
+        if all(key not in present for key in keys) and not _pinned(devices, device, entry.entry_id)
     ]
     judged = len(judged_entities) + len(judged_devices)
     if judged == 0:
@@ -275,6 +277,19 @@ def _shared(devices: dr.DeviceRegistry, device: AnyDeviceEntry) -> bool:
     if composite is None:
         return False
     return any(split.id != device.id for split in devices.async_get_devices_for_composite_device_id(composite))
+
+
+def _pinned(devices: dr.DeviceRegistry, device: dr.DeviceEntry, entry_id: str) -> bool:
+    """Whether the uuid sweep can never remove ``device``, so it is no removal candidate at all.
+
+    That is this entry's split of a shared device, and a parent of another entry's device: the
+    sweep removes nothing of another entry, so the link keeps the parent for good. Counted as
+    a candidate it would only push unrelated leftovers past the share guard (review P.25c
+    recheck major).
+    """
+    if _shared(devices, device):
+        return True
+    return any(other.via_device_id == device.id and other.config_entry_id != entry_id for other in devices.devices)
 
 
 def _loxone_values(device: AnyDeviceEntry) -> list[str]:
