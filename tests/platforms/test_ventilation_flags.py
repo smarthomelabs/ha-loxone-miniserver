@@ -29,6 +29,7 @@ neither of them; ``hasHeatExchanger`` "is carried for consumers" and gates no re
 
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING, Any, Final
 
 import pytest
@@ -38,6 +39,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_UNKNOWN, Platform
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.entity_platform import async_get_platforms
 from tests.conftest import initial_states
 from tests.dynamic.conftest import Deployer, settle
 from tests.helpers import wait_until
@@ -597,6 +599,41 @@ async def test_a_pending_indoor_sensor_whose_block_left_the_structure_never_appe
     await wait_until(lambda: _value(hass, Platform.SENSOR, FULL_HUMIDITY) == "46.0")
     await hass.async_block_till_done()
     assert _entity_id(hass, Platform.SENSOR, QUIET_INDOOR) is None, "a removed row is not added again"
+
+
+async def test_a_pending_indoor_watch_of_a_replaced_platform_adds_nothing(  # noqa: PLR0913 - a fake and its entry
+    hass: HomeAssistant,
+    loxone_harness_factory: HarnessFactory,
+    loxone_fake_config_factory: FakeConfigFactory,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+    loxapp3_with: Loxapp3With,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Review P.25 major 2: a watch belongs to the platform setup that armed it. When the sensor
+    platform is unloaded and set up again on the running session before the first reading, the
+    first watch must not add through the platform that is gone (while another sensor platform of
+    the entry is live): the reading adds the sensor once, through the new platform."""
+    document = _document(loxapp3_with, without=(FLAGGED,))
+    states = initial_states(document)
+    del states[QUIET_INDOOR]
+    harness = await loxone_harness_factory(loxone_fake_config_factory(document, states=states))
+    entry = loxone_entry_factory(harness)
+    await setup_integration(hass, entry, platforms=_PLATFORMS)
+    assert await hass.config_entries.async_unload_platforms(entry, [Platform.SENSOR])
+    await hass.config_entries.async_forward_entry_setups(entry, [Platform.SENSOR])
+    await hass.async_block_till_done()
+    caplog.clear()
+
+    harness.push(QUIET_INDOOR, 21.5)
+    await wait_until(lambda: _value(hass, Platform.SENSOR, QUIET_INDOOR) == "21.5")
+    await hass.async_block_till_done()
+
+    sensor_platforms = [p for p in async_get_platforms(hass, DOMAIN) if p.domain == Platform.SENSOR]
+    assert len(sensor_platforms) == 1
+    owners = [p for p in sensor_platforms if any(e.unique_id == QUIET_INDOOR for e in p.entities.values())]
+    assert len(owners) == 1, "added once, by the live platform"
+    assert [r.getMessage() for r in caplog.records if r.levelno >= logging.ERROR] == []
 
 
 # ------------------------------------------------- an existing install's stale records
