@@ -1857,21 +1857,46 @@ def test_real_pr1_config_flow_mentions_only_the_steps_it_carries() -> None:
     assert "_abort_if_unique_id_configured(updates=" in full
 
 
+def _deprecated_undefined_uses(source: bytes) -> list[tuple[int, str]]:
+    """Find deprecated sentinel names imported directly or read through an imported module."""
+    typing_module = "homeassistant.helpers.typing"
+    deprecated_names = {"UNDEFINED", "UndefinedType"}
+    module_names = {typing_module}
+    found: list[tuple[int, str]] = []
+    nodes = list(ast.walk(ast.parse(source)))
+    for node in nodes:
+        if not isinstance(node, ast.Import | ast.ImportFrom):
+            continue
+        if isinstance(node, ast.ImportFrom) and node.level:
+            continue
+        for alias in node.names:
+            path = f"{node.module}.{alias.name}" if isinstance(node, ast.ImportFrom) else alias.name
+            module, _, name = path.rpartition(".")
+            if module == typing_module and name in deprecated_names:
+                found.append((node.lineno, name))
+            if path == typing_module or typing_module.startswith(f"{path}."):
+                bound_name = alias.asname or alias.name
+                module_names.add(bound_name + typing_module[len(path) :])
+    found.extend(
+        (node.lineno, node.attr)
+        for node in nodes
+        if isinstance(node, ast.Attribute) and node.attr in deprecated_names and ast.unparse(node.value) in module_names
+    )
+    return found
+
+
 @pytest.mark.parametrize("pr", [1, 24, 29])
 def test_real_core_exports_avoid_deprecated_undefined_imports(pr: int) -> None:
-    """The core export does not import either deprecated Home Assistant sentinel alias."""
+    """The Core component and tests use neither deprecated Home Assistant sentinel alias."""
     export = exporter.build_export(REPO_ROOT, pr, with_closure=True)
-    deprecated_imports = {
-        (name, alias.name)
+    deprecated_uses = [
+        (name, line, symbol)
         for files in (export.component, export.tests)
         for name, content in files.items()
         if name.endswith(".py")
-        for node in ast.walk(ast.parse(content))
-        if isinstance(node, ast.ImportFrom) and node.module == "homeassistant.helpers.typing"
-        for alias in node.names
-        if alias.name in {"UNDEFINED", "UndefinedType"}
-    }
-    assert not deprecated_imports
+        for line, symbol in _deprecated_undefined_uses(content)
+    ]
+    assert not deprecated_uses
 
 
 def _statements_after_returns(files: dict[str, bytes]) -> list[tuple[str, int]]:
