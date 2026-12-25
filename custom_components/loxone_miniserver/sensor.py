@@ -634,12 +634,11 @@ class _IndoorWatch:
     stays joined (review P.25 blocker). Only a ``-99`` proves the block has no sensor, and only
     then is the record removed (:func:`_forget_record`).
 
-    The watch follows the entry's plan (review P.25 major 2): on every plan change of the
-    dynamic pass (:func:`.dynamic.signal_plan_changed`) and before it adds anything it looks the
-    row up again. A row that left the plan ends the watch; a row whose state moved is followed to
-    the new state; the entity it adds is built from the current row. It belongs to the platform
-    that armed it (``platform``): once that platform is gone the watch ends, and a later setup of
-    the sensor platform arms its own.
+    The watch follows the entry's plan (review P.25 major 2): whenever a structure pass replaces
+    the plan, and before it adds anything, it looks the row up again. A row that left the plan
+    ends the watch; a row whose state moved is followed to the new state; the entity it adds is
+    built from the current row. It belongs to the platform that armed it (``platform``): once
+    that platform is gone the watch ends, and a later setup of the sensor platform arms its own.
     """
 
     def __init__(
