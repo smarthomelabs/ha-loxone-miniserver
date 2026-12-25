@@ -106,7 +106,10 @@ def _nothing(device: FakeDevice) -> AbstractContextManager[Any]:
             Breaker("cannot_connect", {}, _inject(Fault.HTTP_STATUS, code=500, path="/jdev/cfg/apiKey")),
             id="cannot_connect",
         ),
-        pytest.param(Breaker("invalid_host", {CONF_HOST: "bad host"}, _nothing), id="invalid_host"),
+        pytest.param(
+            Breaker("invalid_host", {CONF_HOST: "bad host", CONF_SSL: True, CONF_VERIFY_SSL: False}, _nothing),
+            id="invalid_host",
+        ),
         pytest.param(Breaker("firmware_unsupported", {}, _old_firmware), id="firmware_unsupported"),
         pytest.param(Breaker("unknown", {}, _unexpected, logged=True), id="unknown"),
     ],
@@ -119,11 +122,17 @@ async def test_each_error_shows_and_then_recovers(
 ) -> None:
     """Check the expected form error and complete the flow on retry."""
     result = await start_user(hass)
+    submitted = user_input(miniserver, **breaker.overrides)
     with breaker.arm(miniserver):
-        result = await submit(hass, result["flow_id"], user_input(miniserver, **breaker.overrides))
+        result = await submit(hass, result["flow_id"], submitted)
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "user"
     assert result["errors"] == {"base": breaker.error}
+    assert {
+        key.schema: key.description["suggested_value"] for key in result["data_schema"].schema if key.description
+    } == {key: value for key, value in submitted.items() if key != CONF_PASSWORD}
+    assert isinstance(marker(result, CONF_PASSWORD).default, probatio.Undefined)
+    assert marker(result, CONF_PORT).default() == 80
     ours = [record for record in caplog.records if DOMAIN in record.name.split(".")]
     assert any(r.levelno >= logging.ERROR for r in ours) is breaker.logged
 

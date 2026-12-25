@@ -281,7 +281,16 @@ async def test_the_hub_device_is_registered_in_full(
     device_registry: dr.DeviceRegistry,
     area_registry: ar.AreaRegistry,
 ) -> None:
-    """Check the hub's registry identity and metadata and the control's suggested area."""
+    """Check hub metadata and area assignment for controls with and without a room."""
+    roomless_switch = "0f1e5a17-2101-4a01-a1b2c3d4e5f62101"
+    structure = default_structure()
+    structure["controls"][roomless_switch] = {
+        "name": "Synthetic Roomless Switch",
+        "type": "Switch",
+        "uuidAction": roomless_switch,
+        "states": {"active": "0f1e5a17-2102-4a01-a1b2c3d4e5f62102"},
+    }
+    fake_session.add(FakeClient(structure=structure, serial=MINISERVER_SERIAL))
     entry = synthetic_entry()
     await setup_entry(hass, entry)
 
@@ -307,6 +316,10 @@ async def test_the_hub_device_is_registered_in_full(
     room = area_registry.async_get_area(control.area_id)
     assert room is not None
     assert room.name == "Synthetic Room"
+
+    roomless = device_registry.async_get_device_by_identifier((DOMAIN, roomless_switch), entry.entry_id)
+    assert roomless is not None
+    assert roomless.area_id is None
 
 
 async def test_two_hubs_keep_distinct_devices(

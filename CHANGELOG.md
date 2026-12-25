@@ -10,6 +10,8 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Fixed
 
+- Use Home Assistant's suggested values to refill connection forms.
+
 - A ventilation without an indoor sensor no longer gets an indoor temperature
   sensor that stays *unknown*: the sensor appears once the block reports a real
   reading. Once it exists (or an earlier version created it) it stays, with its
@@ -52,6 +54,13 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 - Align the staged Home Assistant Core exports with the platform and planner
   features, translations, and quality claims that each pull request ships.
+
+- Simplify the Core setup planner and session event dispatch.
+
+- Remove unreachable fallbacks from Core exports and the custom build.
+
+- Home Assistant no longer logs the warning
+  `The deprecated alias UNDEFINED was used from loxone_miniserver …` at startup.
 
 - Explain the Miniserver's MAC connection in the first Core export, use the
   device registry's default for unset area suggestions, and simplify the Core

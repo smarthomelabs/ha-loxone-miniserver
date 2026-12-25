@@ -99,7 +99,6 @@ from homeassistant.config_entries import ConfigEntryDisabler
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
-from homeassistant.helpers.typing import UNDEFINED
 
 from .exceptions import RollbackFinishingError
 
@@ -275,6 +274,7 @@ def _move_entity_back(
         current = holder if holder is not None and holder.config_entry_id == entry.entry_id else None
     if current is None:
         return
+    platform_updates: dict[str, str] = {}
     if uid is not None and uid != current.unique_id:
         # core checks a platform move against the old platform only [D core,
         # entity_registry.py:2147-2155], so the free slot is pre-checked here.
@@ -282,6 +282,7 @@ def _move_entity_back(
         if held is not None and held != current.entity_id:
             msg = f"the legacy id {uid} is already held by {held}"
             raise RollbackError(msg)
+        platform_updates["new_unique_id"] = uid
     wanted_eid = snapshot_eid if isinstance(snapshot_eid, str) else None
     restored_eid: str | None = None
     if wanted_eid is not None and wanted_eid != current.entity_id:
@@ -295,9 +296,8 @@ def _move_entity_back(
             )
             raise RollbackError(msg)
         restored_eid = wanted_eid
-    new_unique_id = UNDEFINED if uid is None or uid == current.unique_id else uid
     ent_reg.async_update_entity_platform(
-        current.entity_id, LEGACY_DOMAIN, new_config_entry_id=old_id, new_unique_id=new_unique_id
+        current.entity_id, LEGACY_DOMAIN, new_config_entry_id=old_id, **platform_updates
     )
     changes = _diff(_fragment(current), stored, _ENTITY_FIELDS) or {}
     if restored_eid is not None:

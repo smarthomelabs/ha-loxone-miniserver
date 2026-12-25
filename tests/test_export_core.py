@@ -8,6 +8,7 @@ import json
 import subprocess
 import sys
 import tomllib
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
@@ -1156,6 +1157,81 @@ class Pulse:
     ), _expect_error(root)
 
 
+@pytest.fixture
+def misplaced_fallback(tmp_path: Path) -> Path:
+    """Place an inverse marker on a live assignment."""
+    switch = """
+
+def get_value() -> int:
+    value = 0
+    value = 1  # feature: !switch
+    result = value + 1
+    return result
+"""
+    return make_repo(tmp_path, files={"switch.py": SWITCH + switch}, export_map=default_map())
+
+
+def test_export_rejects_misplaced_fallback(misplaced_fallback: Path) -> None:
+    """Raise an export error before cutting a live statement."""
+    with pytest.raises(exporter.ExportError, match=r"switch\.py:\d+: .*must follow a return"):
+        exporter.build_export(misplaced_fallback, 1)
+
+
+def test_custom_build_rejects_misplaced_fallback(misplaced_fallback: Path) -> None:
+    """Raise a layout error before cutting a live statement."""
+    builder = load_script("build_custom")
+    with pytest.raises(builder.LayoutError, match=r"switch\.py:\d+: .*must follow a return"):
+        builder.build_tree(misplaced_fallback)
+
+
+def test_fallback_before_plain_return(tmp_path: Path) -> None:
+    """Keep a fallback before the feature ships and always retain the plain return."""
+    switch = """
+
+def get_info(room: str | None) -> Info:
+    info = Info()
+    if room:  # feature: !sensor
+        info.area = room
+    return info
+"""
+    root = make_repo(tmp_path, files={"switch.py": SWITCH + switch}, export_map=default_map())
+    builder = load_script("build_custom")
+    early = exporter.build_export(root, 1).component["switch.py"]
+    later = exporter.build_export(root, 2).component["switch.py"]
+    custom = builder.build_tree(root)["switch.py"]
+
+    assert b"    if room:\n        info.area = room\n    return info\n" in early
+    assert b"    info = Info()\n    return info\n" in later
+    assert b"    info = Info()\n    return info\n" in custom
+
+
+@pytest.mark.parametrize(
+    "fallback",
+    [
+        # live control flow before the final return (the hub_model shape)
+        "    if value == 0:  # feature: !sensor\n        return 1\n",
+        # a plain statement before the final return
+        "    log(value)  # feature: !sensor\n",
+        # an if that assigns a local name, not an attribute of the returned name
+        "    if value == 0:  # feature: !sensor\n        value = 1\n",
+        # an if with an else branch
+        "    if value:  # feature: !sensor\n        info.a = 1\n    else:\n        info.a = 2\n",
+        # a call in the condition or in the assigned value
+        "    if connect(value):  # feature: !sensor\n        value.a = 1\n",
+        "    if value:  # feature: !sensor\n        value.a = make()\n",
+    ],
+)
+def test_live_statement_before_plain_return_is_rejected(tmp_path: Path, fallback: str) -> None:
+    """Refuse a marker that would cut live code just before a function's final return."""
+    switch = "\n\ndef get_value(value: int, info: Info) -> int:\n" + fallback + "    return value\n"
+    root = make_repo(tmp_path, files={"switch.py": SWITCH + switch}, export_map=default_map())
+    builder = load_script("build_custom")
+    with pytest.raises(exporter.ExportError, match="feature: !sensor"):
+        exporter.build_export(root, 2)
+    with pytest.raises(builder.LayoutError, match="feature: !sensor"):
+        builder.build_tree(root)
+
+
 def test_export_strips_retained_feature_markers(tmp_path: Path) -> None:
     """Keep marked text with its feature while removing the scheduling syntax."""
     switch = '''"""Switch.
@@ -1856,21 +1932,93 @@ def test_real_pr1_config_flow_mentions_only_the_steps_it_carries() -> None:
     assert "_abort_if_unique_id_configured(updates=" in full
 
 
-@pytest.mark.parametrize("pr", [1, 24, 29])
-def test_real_core_exports_avoid_deprecated_undefined_imports(pr: int) -> None:
-    """The core export does not import either deprecated Home Assistant sentinel alias."""
-    export = exporter.build_export(REPO_ROOT, pr, with_closure=True)
-    deprecated_imports = {
-        (name, alias.name)
-        for files in (export.component, export.tests)
+def _deprecated_undefined_uses(source: bytes) -> list[tuple[int, str]]:
+    """Find deprecated sentinel names imported directly or read through an imported module."""
+    typing_module = "homeassistant.helpers.typing"
+    deprecated_names = {"UNDEFINED", "UndefinedType"}
+    module_names = {typing_module}
+    found: list[tuple[int, str]] = []
+    nodes = list(ast.walk(ast.parse(source)))
+    for node in nodes:
+        if not isinstance(node, ast.Import | ast.ImportFrom):
+            continue
+        if isinstance(node, ast.ImportFrom) and node.level:
+            continue
+        for alias in node.names:
+            path = f"{node.module}.{alias.name}" if isinstance(node, ast.ImportFrom) else alias.name
+            module, _, name = path.rpartition(".")
+            if module == typing_module and name in deprecated_names:
+                found.append((node.lineno, name))
+            if path == typing_module or typing_module.startswith(f"{path}."):
+                bound_name = alias.asname or alias.name
+                module_names.add(bound_name + typing_module[len(path) :])
+    found.extend(
+        (node.lineno, node.attr)
+        for node in nodes
+        if isinstance(node, ast.Attribute) and node.attr in deprecated_names and ast.unparse(node.value) in module_names
+    )
+    return found
+
+
+def _assert_no_deprecated_undefined(*file_sets: dict[str, bytes]) -> None:
+    """Check every Python source in the supplied build output."""
+    deprecated_uses = [
+        (name, line, symbol)
+        for files in file_sets
         for name, content in files.items()
         if name.endswith(".py")
-        for node in ast.walk(ast.parse(content))
-        if isinstance(node, ast.ImportFrom) and node.module == "homeassistant.helpers.typing"
-        for alias in node.names
-        if alias.name in {"UNDEFINED", "UndefinedType"}
-    }
-    assert not deprecated_imports
+        for line, symbol in _deprecated_undefined_uses(content)
+    ]
+    assert not deprecated_uses
+
+
+@pytest.mark.parametrize("pr", [1, 24, 29])
+def test_real_core_exports_avoid_deprecated_undefined_imports(pr: int) -> None:
+    """The Core component and tests use neither deprecated Home Assistant sentinel alias."""
+    export = exporter.build_export(REPO_ROOT, pr, with_closure=True)
+    _assert_no_deprecated_undefined(export.component, export.tests)
+
+
+def test_custom_build_avoids_deprecated_undefined_imports() -> None:
+    """The custom build, including the takeover overlay, uses neither deprecated alias."""
+    builder = load_script("build_custom")
+    _assert_no_deprecated_undefined(builder.build_tree(REPO_ROOT))
+
+
+def _redundant_return_paths(files: dict[str, bytes]) -> list[tuple[str, int]]:
+    """Find statements after returns and conditionals that return the same name as the next return."""
+    found: list[tuple[str, int]] = []
+    for name, source in files.items():
+        if not name.endswith(".py"):
+            continue
+        for node in ast.walk(ast.parse(source)):
+            for _, suite in ast.iter_fields(node):
+                if not isinstance(suite, list):
+                    continue
+                for statement, following in pairwise(suite):
+                    match statement, following:
+                        case ast.Return(), ast.stmt():
+                            found.append((name, following.lineno))
+                        case (
+                            ast.If(body=[ast.Return(value=ast.Name(id=early))], orelse=[]),
+                            ast.Return(value=ast.Name(id=late)),
+                        ) if early == late:
+                            found.append((name, statement.lineno))
+    return found
+
+
+# Row 4 already fails to export because its health sensor translations are missing.
+@pytest.mark.parametrize("pr", [1, 2, 3, *range(5, 30)])
+def test_real_core_exports_have_no_redundant_return_paths(pr: int) -> None:
+    """Discard early-row fallbacks once their feature is present."""
+    export = exporter.build_export(REPO_ROOT, pr, with_closure=True)
+    assert not _redundant_return_paths(export.component)
+
+
+def test_custom_build_has_no_redundant_return_paths() -> None:
+    """The custom build carries the features and omits the Core-only fallbacks."""
+    builder = load_script("build_custom")
+    assert not _redundant_return_paths(builder.build_tree(REPO_ROOT))
 
 
 @pytest.mark.parametrize("pr", [1, 29])
@@ -1923,7 +2071,7 @@ def test_real_areas_row_ships_the_pass_again() -> None:
     init = export.component["__init__.py"].decode()
     const = export.component["const.py"].decode()
     compact = "".join(devices.split())
-    assert "if(room:=control.room)isnotNoneandroom.name:returninfo" in compact
+    assert "suggested_area" not in devices
     assert "awaitasync_apply_room_areas(hass,entry,controls,create_areas=create_areas)" in compact
     assert "_async_apply_area_pass" in devices
     assert "create_areas: bool | None = None" in devices
@@ -2178,6 +2326,22 @@ def test_real_pr1_floors_keep_the_behaviour_it_can_still_show() -> None:
     assert "if row.description.writes and not is_writable(control, UNLOCKED):" in platform_setup
 
 
+def test_real_pr1_plans_matching_schemas_directly() -> None:
+    """Plan matching rows directly and use the module's device-owner function."""
+    export = exporter.build_export(REPO_ROOT, 1)
+    planner = ast.unparse(ast.parse(export.component["platform_setup.py"]))
+    assert "applying" not in planner
+    assert "planned.append(PlannedEntity(" in planner
+    assert "def device_controls(self)" not in planner
+
+
+def test_real_structure_changes_join_the_later_event_dispatch() -> None:
+    """Keep the structure change handler in the dispatch chain once its row ships."""
+    export = exporter.build_export(REPO_ROOT, 5, with_closure=True)
+    entry = ast.unparse(ast.parse(export.component["entry.py"]))
+    assert "elif isinstance(event, StructureChanged)" in entry
+
+
 @pytest.mark.parametrize(
     ("pr", "member", "file"),
     [
@@ -2222,7 +2386,7 @@ def test_real_pr1_floors_keep_the_behaviour_it_can_still_show() -> None:
         (25, "def _flow_error", "config_flow.py"),
         (25, "_LOGGER = logging.getLogger(__name__)", "devices.py"),
         (25, 'REFUSED = "refused"', "platform_setup.py"),
-        (25, "claim_hass, row.platform, item.unique_id, config_entry.entry_id", "platform_setup.py"),
+        (25, "row.description.unique_id_fn(control),", "platform_setup.py"),
         (26, "def is_unmatched", "registry.py"),
         (26, "unmatched: tuple[Control, ...]", "platform_setup.py"),
         (26, "def unmatched_controls", "registry.py"),

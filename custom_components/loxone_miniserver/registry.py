@@ -57,9 +57,9 @@ class ControlSchema:
         return self.refused is not None and self.refused(control)
 
 
-def is_unmatched(control: Control, applying: Iterable[ControlSchema]) -> bool:
+def is_unmatched(control: Control, *, matched: bool) -> bool:
     """Return whether a visible control matches no row."""
-    return control.visualised and not any(True for _ in applying)
+    return control.visualised and not matched
 
 
 def parent_of(control: Control, structure: Structure) -> Control | None:
@@ -93,7 +93,6 @@ def _collect_schemas(modules: Iterable[ModuleType]) -> tuple[ControlSchema, ...]
     """Collect descriptions in platform order."""
     unique = {id(schema): schema for module in modules for schema in module.SCHEMAS}  # feature: deduplicate_schemas
     return tuple(unique.values())  # feature: deduplicate_schemas
-    return tuple(schema for module in modules for schema in module.SCHEMAS)
 
 
 def all_schemas() -> tuple[ControlSchema, ...]:
@@ -144,5 +143,5 @@ def unmatched_controls(structure: Structure, schemas: Iterable[ControlSchema] | 
     return [
         control
         for control in structure.all_controls.values()
-        if is_unmatched(control, schemas_for(control, rows, parent=parent_of(control, structure)))
+        if is_unmatched(control, matched=bool(schemas_for(control, rows, parent=parent_of(control, structure))))
     ]

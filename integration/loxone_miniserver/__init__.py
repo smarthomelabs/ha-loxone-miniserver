@@ -28,7 +28,7 @@ from .exceptions import (
     MiniserverReplacedError,
     UnknownEntryVersionError,
 )
-from .platform_setup import async_remove_unplanned, plan_entry
+from .platform_setup import async_remove_unplanned, device_controls, plan_entry
 from .registry import async_get_schemas
 from .runtime import LoxoneRuntime, drop_auth_failure_ledger
 from .serial import same_serial
@@ -109,7 +109,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
         events.runtime = runtime
         entry.runtime_data = runtime
         async_remove_unplanned(hass, entry, runtime.plan)  # feature: async_remove_unplanned
-        await async_setup_control_devices(hass, entry, runtime.plan.device_controls())
+        await async_setup_control_devices(hass, entry, device_controls(runtime.plan.entities))
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
         forwarded = True
         # Starting updates can deliver the first mood list before the call returns.

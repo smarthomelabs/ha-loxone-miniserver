@@ -83,7 +83,6 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.entity import entity_sources
-from homeassistant.helpers.typing import UNDEFINED
 from homeassistant.util import dt as dt_util
 
 from . import (
@@ -443,14 +442,12 @@ def _adopt_entity(
     pre-scan blocks the whole adoption before a move starts (see
     :func:`_conflicting_unique_ids`); the per-record refusal here is defence
     in depth against a record that appeared between scan and move.
-    The unique id moves verbatim, so ``new_unique_id`` stays ``UNDEFINED``
-    (R8 §3 decision A).
+    The registry keeps the unique id when ``new_unique_id`` is omitted, as
+    required for a verbatim move (R8 §3 decision A).
     """
     uid = entity.unique_id
     if uid is None:  # a record without an id cannot be keyed, but it still belongs to the entry
-        ent_reg.async_update_entity_platform(
-            entity.entity_id, DOMAIN, new_config_entry_id=entry.entry_id, new_unique_id=UNDEFINED
-        )
+        ent_reg.async_update_entity_platform(entity.entity_id, DOMAIN, new_config_entry_id=entry.entry_id)
         return
     uid_new = map_unique_id("", uid)
     if (fresh := ent_reg.async_get_entity_id(entity.domain, DOMAIN, uid_new)) is not None:
@@ -461,11 +458,9 @@ def _adopt_entity(
             raise EntityMoveError(msg)
         collisions.append(f"{fresh}: removed, the taken-over record continued in its place")
         ent_reg.async_remove(fresh)
+    platform_updates = {"new_unique_id": uid_new} if uid_new != uid else {}
     ent_reg.async_update_entity_platform(
-        entity.entity_id,
-        DOMAIN,
-        new_config_entry_id=entry.entry_id,
-        new_unique_id=UNDEFINED if uid_new == uid else uid_new,
+        entity.entity_id, DOMAIN, new_config_entry_id=entry.entry_id, **platform_updates
     )
 
 

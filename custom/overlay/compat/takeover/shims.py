@@ -71,6 +71,7 @@ from aioloxone import Command, LoxoneArgumentError, LoxoneError, validate_comman
 from aioloxone.controls.security import NfcCodeTouch, nfc_timestamp
 from custom_components.loxone_miniserver.const import DOMAIN
 from custom_components.loxone_miniserver.devices import async_apply_room_areas
+from custom_components.loxone_miniserver.platform_setup import device_controls
 from custom_components.loxone_miniserver.runtime import signal_connection
 from custom_components.loxone_miniserver.services import (
     _LEGACY_FIELD_RENAMES,
@@ -383,7 +384,7 @@ async def _run_sync_areas(hass: HomeAssistant, *, create_areas: bool) -> Service
             continue
         typed = cast("LoxoneConfigEntry", entry)
         applied = await async_apply_room_areas(
-            hass, typed, typed.runtime_data.plan.device_controls(), create_areas=create_areas
+            hass, typed, device_controls(typed.runtime_data.plan.entities), create_areas=create_areas
         )
         moved += applied["devices_moved"]
         created += applied["areas_created"]

@@ -25,7 +25,6 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.typing import UNDEFINED
 from pytest_homeassistant.common import MockConfigEntry
 
 if TYPE_CHECKING:
@@ -126,9 +125,7 @@ def test_a_fresh_colliding_device_gives_way_to_the_legacy_one(hass: HomeAssistan
     # The entity pass moved the legacy record first (entity before device):
     # a bare platform move, exactly what card step 4 performs for a clean
     # record. Only then does the device pass meet the fresh collision.
-    ent_reg.async_update_entity_platform(
-        "switch.legacy", DOMAIN, new_config_entry_id=entry.entry_id, new_unique_id=UNDEFINED
-    )
+    ent_reg.async_update_entity_platform("switch.legacy", DOMAIN, new_config_entry_id=entry.entry_id)
     adopt._adopt_device(dev_reg, ent_reg, device, _as_entry(entry), collisions)  # noqa: SLF001
 
     assert any("fresh device removed" in line for line in collisions)
@@ -143,6 +140,7 @@ def test_a_fresh_colliding_device_gives_way_to_the_legacy_one(hass: HomeAssistan
     assert continued is not None
     assert continued.platform == DOMAIN
     assert continued.config_entry_id == entry.entry_id
+    assert continued.unique_id == UID
 
 
 def test_a_core_move_refusal_surfaces_as_a_device_move_error(hass: HomeAssistant) -> None:

@@ -14,11 +14,12 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 from aioloxone.testing import Fault
-from custom_components.loxone_miniserver.const import CONF_TOKEN
+from custom_components.loxone_miniserver.const import CONF_TOKEN, DOMAIN
 from custom_components.loxone_miniserver.runtime import auth_failure_ledger
 from homeassistant.const import CONF_HOST, CONF_PORT, CONF_SSL, CONF_VERIFY_SSL
 from homeassistant.data_entry_flow import FlowResultType
-from tests.config_flow.conftest import STALE_TOKEN, address, submit
+from pytest_homeassistant.common import MockConfigEntry
+from tests.config_flow.conftest import STALE_TOKEN, address, marker, submit
 from tests.conftest import FakeConfigFactory, HarnessFactory
 
 if TYPE_CHECKING:
@@ -32,6 +33,25 @@ if TYPE_CHECKING:
 def _connection(harness: MiniserverHarness) -> dict[str, Any]:
     where = address(harness)
     return {CONF_HOST: where.host, CONF_PORT: where.port, CONF_SSL: False}
+
+
+async def test_reconfigure_suggests_stored_then_submitted_connection_settings(hass: HomeAssistant) -> None:
+    """Use stored connection settings on open and submitted settings after an error."""
+    stored = {CONF_HOST: "192.0.2.10", CONF_PORT: 443, CONF_SSL: True, CONF_VERIFY_SSL: False}
+    entry = MockConfigEntry(domain=DOMAIN, data=stored)
+    entry.add_to_hass(hass)
+    result = dict(await entry.start_reconfigure_flow(hass))
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "reconfigure"
+    assert {key.schema: key.description["suggested_value"] for key in result["data_schema"].schema} == stored
+
+    submitted = {CONF_HOST: "bad host", CONF_PORT: 80, CONF_SSL: False}
+    result = await submit(hass, result["flow_id"], submitted)
+    assert result["errors"] == {"base": "invalid_host"}
+    assert {
+        key.schema: key.description["suggested_value"] for key in result["data_schema"].schema if key.description
+    } == submitted
+    assert marker(result, CONF_VERIFY_SSL).visible == {"field": CONF_SSL, "value": True}
 
 
 async def test_reconfigure_moves_the_entry_to_the_new_address(  # noqa: PLR0913 - fixture-heavy: two fakes and an entry

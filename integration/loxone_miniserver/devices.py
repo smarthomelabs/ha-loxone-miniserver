@@ -65,7 +65,7 @@ def meter_model(control: Control) -> str:
 def _model_of(control: Control) -> str:
     """Return the model name for the control device."""
     return meter_model(control)  # feature: meter_model
-    return control.type
+    return control.type  # feature: !meter_model
 
 
 def miniserver_url(data: Mapping[str, Any]) -> URL:
@@ -122,10 +122,9 @@ def control_device_info(control: Control, runtime: LoxoneRuntime) -> DeviceInfo:
         name=control.name,
         manufacturer=MANUFACTURER,
         model=_model_of(control),
-        via_device_id=runtime.hub_device_id,
     )
-    if (room := control.room) is not None and room.name:
-        return info  # feature: async_apply_room_areas
+    info.via_device_id = runtime.hub_device_id
+    if (room := control.room) is not None and room.name:  # feature: !async_apply_room_areas
         info.suggested_area = room.name
     return info
 

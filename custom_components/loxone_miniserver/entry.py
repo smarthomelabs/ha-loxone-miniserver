@@ -114,7 +114,9 @@ class SessionEvents:
             self._start_reauth()
         elif isinstance(event, ConnectionChanged) and (runtime := self.runtime) is not None:
             self._connection_changed(runtime, event)
-        if isinstance(event, StructureChanged) and (runtime := self.runtime) is not None:  # feature: _structure_changed
+        elif (  # feature: _structure_changed
+            isinstance(event, StructureChanged) and (runtime := self.runtime) is not None
+        ):
             self._structure_changed(runtime, event)
         if isinstance(event, WeatherEvent) and (runtime := self.runtime) is not None:  # feature: weather_table
             self._retain_weather_table(runtime, event)  # feature: weather_table

@@ -150,18 +150,18 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Ask for the Miniserver's address and credentials."""
         errors: dict[str, str] = {}
-        defaults: Mapping[str, Any]
         if user_input is not None:
             data = {**_connection_data(user_input), **_credentials(user_input)}
             validated, errors = await self._async_validate(data)
             if validated is not None:
                 return self._create_entry(data, validated)
-            defaults = user_input
-        else:
-            defaults = {}
-        schema = probatio.Schema({**_connection_schema(defaults), **_credentials_schema(defaults)})
+        schema = probatio.Schema({**_connection_schema(), **_credentials_schema()})
+        suggested = {key: value for key, value in (user_input or {}).items() if key != CONF_PASSWORD}
         return self.async_show_form(
-            step_id="user", data_schema=schema, errors=errors, description_placeholders=_FIRMWARE_PLACEHOLDER.copy()
+            step_id="user",
+            data_schema=self.add_suggested_values_to_schema(schema, suggested),
+            errors=errors,
+            description_placeholders=_FIRMWARE_PLACEHOLDER.copy(),
         )
 
     @override
@@ -205,7 +205,10 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
                 return self._create_entry(data, validated)
         return self.async_show_form(
             step_id="discovery_confirm",
-            data_schema=probatio.Schema(_credentials_schema(user_input or {})),
+            data_schema=self.add_suggested_values_to_schema(
+                probatio.Schema(_credentials_schema()),
+                {CONF_USERNAME: user_input[CONF_USERNAME]} if user_input is not None else None,
+            ),
             errors=errors,
             description_placeholders=_FIRMWARE_PLACEHOLDER | {"host": host},
         )
@@ -219,7 +222,7 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
         entry = self._get_reauth_entry()
         errors: dict[str, str] = {}
         if user_input is not None:
-            data = {**_without_token(entry.data), CONF_PASSWORD: str(user_input[CONF_PASSWORD])}
+            data = {**_without_token(entry.data), CONF_PASSWORD: user_input[CONF_PASSWORD]}
             validated, errors = await self._async_validate(data, ledger=auth_failure_ledger(self.hass, entry.entry_id))
             if validated is not None:
                 return self.async_update_reload_and_abort(entry, data={**data, **validated.token})
@@ -248,10 +251,10 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
             validated, errors = await self._async_validate(data, ledger=auth_failure_ledger(self.hass, entry.entry_id))
             if validated is not None:
                 return self.async_update_reload_and_abort(entry, data={**data, **validated.token})
-        defaults = user_input if user_input is not None else entry.data
+        schema = probatio.Schema(_connection_schema())
         return self.async_show_form(
             step_id="reconfigure",
-            data_schema=probatio.Schema(_connection_schema(defaults)),
+            data_schema=self.add_suggested_values_to_schema(schema, user_input or entry.data),
             errors=errors,
             description_placeholders=_FIRMWARE_PLACEHOLDER.copy(),
         )
@@ -296,20 +299,20 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
             url = str(miniserver_url(data))
         except ValueError:
             return None, {"base": "invalid_host"}
-        use_tls = bool(data.get(CONF_SSL, DEFAULT_SSL))
+        ssl = None if data.get(CONF_SSL, DEFAULT_SSL) else False
         http = async_get_clientsession(self.hass, verify_ssl=bool(data.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL)))
         async with AsyncExitStack() as cleanup:
             try:
                 # With TLS enabled, use the URL scheme and the shared HTTP client's certificate settings.
-                info = await probe(http, url, ssl=False if not use_tls else None)
+                info = await probe(http, url, ssl=ssl)
                 # Claim the serial before login so an identity conflict leaves no new token.
                 await self._async_claim_serial(info.serial)
                 session = MiniserverClient(
                     http,
                     url,
-                    user=str(data[CONF_USERNAME]),
-                    password=str(data[CONF_PASSWORD]),
-                    ssl=None if use_tls else False,
+                    user=data[CONF_USERNAME],
+                    password=data[CONF_PASSWORD],
+                    ssl=ssl,
                     auth_failures=ledger,
                 )
                 cleanup.push_async_callback(session.close)
@@ -336,24 +339,24 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_create_entry(title=validated.name or str(data[CONF_HOST]), data={**data, **validated.token})
 
 
-def _connection_schema(defaults: Mapping[str, Any]) -> dict[Any, Any]:
+def _connection_schema() -> dict[Any, Any]:
     """Show certificate verification only when TLS is enabled."""
     return {
-        Required(CONF_HOST, default=defaults.get(CONF_HOST, probatio.UNDEFINED)): _TEXT,
-        Required(CONF_PORT, default=defaults.get(CONF_PORT, DEFAULT_PORT)): _PORT,
-        Required(CONF_SSL, default=defaults.get(CONF_SSL, DEFAULT_SSL)): BooleanSelector(),
+        Required(CONF_HOST): _TEXT,
+        Required(CONF_PORT, default=DEFAULT_PORT): _PORT,
+        Required(CONF_SSL, default=DEFAULT_SSL): BooleanSelector(),
         Required(
             CONF_VERIFY_SSL,
-            default=defaults.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL),
+            default=DEFAULT_VERIFY_SSL,
             visible={"field": CONF_SSL, "value": True},
         ): BooleanSelector(),
     }
 
 
-def _credentials_schema(defaults: Mapping[str, Any]) -> dict[Any, Any]:
+def _credentials_schema() -> dict[Any, Any]:
     """Ask for the case-sensitive username and the password."""
     return {
-        Required(CONF_USERNAME, default=defaults.get(CONF_USERNAME, probatio.UNDEFINED)): _USERNAME,
+        Required(CONF_USERNAME): _USERNAME,
         Required(CONF_PASSWORD): _PASSWORD,
     }
 
@@ -372,7 +375,7 @@ def _connection_data(user_input: Mapping[str, Any]) -> dict[str, Any]:
 
 def _credentials(user_input: Mapping[str, Any]) -> dict[str, Any]:
     """Return the credential keys of a submitted form, the username verbatim (case-sensitive)."""
-    return {CONF_USERNAME: str(user_input[CONF_USERNAME]), CONF_PASSWORD: str(user_input[CONF_PASSWORD])}
+    return {CONF_USERNAME: user_input[CONF_USERNAME], CONF_PASSWORD: user_input[CONF_PASSWORD]}
 
 
 def _without_token(data: Mapping[str, Any]) -> dict[str, Any]:
