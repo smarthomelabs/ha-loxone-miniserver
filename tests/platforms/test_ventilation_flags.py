@@ -649,6 +649,45 @@ async def test_a_pending_indoor_sensor_whose_block_left_the_structure_never_appe
     assert _entity_id(hass, Platform.SENSOR, QUIET_INDOOR) is None, "a removed row is not added again"
 
 
+async def test_a_pending_indoor_block_removed_and_added_again_is_watched_once(  # noqa: PLR0913 - a fake and its entry
+    hass: HomeAssistant,
+    loxone_harness_factory: HarnessFactory,
+    loxone_fake_config_factory: FakeConfigFactory,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+    loxapp3_with: Loxapp3With,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Review P.25 recheck major: a pending indoor row that leaves the plan ends its whole watch,
+    the plan listener included. When the block comes back only the watch its new row arms is
+    live, so the first reading adds the sensor once and Home Assistant logs no duplicate unique id."""
+    document = _document(loxapp3_with, without=(FLAGGED,))
+    states = initial_states(document)
+    del states[QUIET_INDOOR]
+    harness = await loxone_harness_factory(loxone_fake_config_factory(document, states=states))
+    entry = loxone_entry_factory(harness)
+    await setup_integration(hass, entry, platforms=_PLATFORMS)
+    assert _entity_id(hass, Platform.SENSOR, QUIET_INDOOR) is None
+    deployer = Deployer(harness)
+    block = deployer.document["controls"][QUIET]
+
+    deployer.deploy(lambda doc: doc["controls"].pop(QUIET))
+    await settle(hass, entry)
+    await wait_until(lambda: _entity_id(hass, Platform.SENSOR, QUIET_OUTDOOR) is None)
+    deployer.deploy(lambda doc: doc["controls"].__setitem__(QUIET, block))
+    await settle(hass, entry)
+    await wait_until(lambda: _entity_id(hass, Platform.SENSOR, QUIET_OUTDOOR) is not None)
+    assert entry.state is ConfigEntryState.LOADED
+    assert _entity_id(hass, Platform.SENSOR, QUIET_INDOOR) is None, "still waiting for a reading"
+    caplog.clear()
+
+    harness.push(QUIET_INDOOR, 21.5)
+    await wait_until(lambda: _value(hass, Platform.SENSOR, QUIET_INDOOR) == "21.5")
+    await hass.async_block_till_done()
+
+    assert [r.getMessage() for r in caplog.records if r.levelno >= logging.ERROR] == [], "added once"
+
+
 async def test_a_pending_indoor_watch_of_a_replaced_platform_adds_nothing(  # noqa: PLR0913 - a fake and its entry
     hass: HomeAssistant,
     loxone_harness_factory: HarnessFactory,

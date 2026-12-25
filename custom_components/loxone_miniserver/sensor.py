@@ -620,9 +620,11 @@ class _IndoorWatch:
 
     The watch follows the entry's plan (review P.25 major 2): whenever a structure pass replaces
     the plan, and before it adds anything, it looks the row up again. A row that left the plan
-    ends the watch; a row whose state moved is followed to the new state; the entity it adds is
-    built from the current row. It belongs to the platform that armed it (``platform``): once
-    that platform is gone the watch ends, and a later setup of the sensor platform arms its own.
+    ends the whole watch, its plan listener included, so a block that comes back is watched only
+    by the watch its new row arms (review P.25 recheck major); a row whose state moved is
+    followed to the new state; the entity it adds is built from the current row. It belongs to
+    the platform that armed it (``platform``): once that platform is gone the watch ends, and a
+    later setup of the sensor platform arms its own.
     """
 
     def __init__(
@@ -642,6 +644,7 @@ class _IndoorWatch:
         self._added = False
         self._state_uuid: str | None = None
         self._unsubscribe: Callable[[], None] | None = None
+        self.unplan: Callable[[], None] | None = None
 
     def _row(self) -> PlannedEntity | None:
         """Return the current row while this watch may still add it: not added, platform live, row planned."""
@@ -651,7 +654,14 @@ class _IndoorWatch:
 
     @callback
     def stop(self) -> None:
-        """End the state subscription, if any."""
+        """End the watch: the state subscription and the plan listener (review P.25 recheck major)."""
+        self._drop_state()
+        if self.unplan is not None:
+            self.unplan()
+            self.unplan = None
+
+    def _drop_state(self) -> None:
+        """End the state subscription, if any; the plan listener stays."""
         if self._unsubscribe is not None:
             self._unsubscribe()
             self._unsubscribe = None
@@ -666,7 +676,7 @@ class _IndoorWatch:
             return
         if current == self._state_uuid and self._unsubscribe is not None:
             return
-        self.stop()
+        self._drop_state()
         self._state_uuid = current
         session = self._entry.runtime_data.session
         self._unsubscribe = session.subscribe(current, lambda value: self._offer(value.value))
@@ -707,7 +717,7 @@ def _watch_indoor(
     watch = _IndoorWatch(hass, entry, async_add_entities, platform, unique_id)
     entry.async_on_unload(watch.stop)
     plan_changed = signal_plan_changed(entry.entry_id)  # feature: dynamic
-    entry.async_on_unload(async_dispatcher_connect(hass, plan_changed, watch.follow_plan))  # feature: dynamic
+    watch.unplan = async_dispatcher_connect(hass, plan_changed, watch.follow_plan)  # feature: dynamic
     watch.follow_plan()
 
 
