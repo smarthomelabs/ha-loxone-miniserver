@@ -8,7 +8,7 @@ for PR ``n`` is cumulative over the rows ``1..n``.
 
 What it writes under ``<dest>/homeassistant/components/loxone_miniserver/``:
 
-* the row files of ``integration/loxone_miniserver/``, byte for byte;
+* the row files of ``integration/loxone_miniserver/``, with their scheduled cuts;
 * ``manifest.json``, the core variant (plan 2.1): no ``version``, no
   ``issue_tracker``, the core documentation URL, ``loggers: ["aioloxone"]``,
   ``quality_scale`` set to the row's tier, and keys the map schedules for a
@@ -71,6 +71,11 @@ from typing import Any, cast
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO_ROOT))
+
+from scripts.feature_markers import FEATURE_MARKER  # noqa: E402
+from scripts.feature_markers import source_span as _span  # noqa: E402
+
 DEFAULT_MAP = Path("docs") / "core" / "export-map.yaml"
 CORE_TREE = Path("integration")
 OVERLAY = Path("custom") / "overlay"
@@ -620,9 +625,6 @@ def test_import_problems(info: ModuleInfo, domain: str, overlay_only: set[str]) 
 
 # --- cuts -------------------------------------------------------------------------------
 
-#: Marker comment that ties a source line to what brings it: a module or a scheduled member.
-FEATURE_MARKER = "feature:"
-_MARKER = re.compile(r"[ \t]*#[ \t]*feature:[ \t]*(?P<owner>[A-Za-z_][A-Za-z0-9_]*)[ \t]*(?=\r?$)", re.MULTILINE)
 #: Longest line the exporter writes when it rewrites an import statement.
 _LINE_LIMIT = 120
 #: Core's ruff settings for the two rules the export must pass and this repository
@@ -661,7 +663,7 @@ def scheduled_files(repo_root: Path, export_map: ExportMap) -> set[str]:
     core_dir = repo_root / CORE_TREE / export_map.domain
     for name in sorted({name for row in export_map.prs.values() for name in row.files if name.endswith(".py")}):
         path = core_dir / name
-        if path.is_file() and _MARKER.search(path.read_text(encoding="utf-8")):
+        if path.is_file() and FEATURE_MARKER.search(path.read_text(encoding="utf-8")):
             names.add(name)
     return names
 
@@ -673,12 +675,6 @@ class Cut:
     name: str
     text: str
     removed: list[str] = field(default_factory=list)
-
-
-def _span(node: ast.stmt | ast.expr) -> tuple[int, int]:
-    """First and last source line of a node (a statement's decorators included)."""
-    first = min([node.lineno, *(d.lineno for d in getattr(node, "decorator_list", ()))])
-    return first, node.end_lineno or node.lineno
 
 
 def _defines(node: ast.stmt) -> str | None:
@@ -929,7 +925,8 @@ def cut_module(  # noqa: C901, PLR0912, PLR0915 - one branch per cut rule
     ``name`` is the module stem. A member the map schedules for a later row goes
     whole (decorators, section divider and the comment block above it included),
     as does a statement whose line carries ``# feature: <owner>`` while ``owner``
-    is not in the export, and a parameter the map schedules for a later row leaves
+    is not in the export. A statement marked ``# feature: !<owner>`` leaves when
+    its owner is exported. A parameter the map schedules for a later row leaves
     the signature of its function. The imports those cuts leave unused go with
     them, so the rest of the module is what a reviewer of that pull request would
     expect. Strip feature markers from the lines that remain.
@@ -963,10 +960,12 @@ def cut_module(  # noqa: C901, PLR0912, PLR0915 - one branch per cut rule
                 labels.append(member)
                 gone.add(member)
     for number, line in enumerate(lines, 1):
-        if not (marker := _MARKER.search(line)):
+        if not (marker := FEATURE_MARKER.search(line)):
             continue
-        if _owner(marker["owner"], name, members, pr, exported, modules):
+        keep_when_present = marker["inverse"] is None
+        if _owner(marker["owner"], name, members, pr, exported, modules) == keep_when_present:
             continue
+        marker_text = f"feature: {marker['inverse'] or ''}{marker['owner']}"
         statement = next(
             (node for node in ast.walk(tree) if isinstance(node, ast.stmt) and node.lineno == number), None
         )
@@ -979,14 +978,14 @@ def cut_module(  # noqa: C901, PLR0912, PLR0915 - one branch per cut rule
             except SyntaxError as err:
                 raise ExportError(
                     [
-                        f"{name}.py:{number}: `# feature: {marker['owner']}` marks a line that starts no"
+                        f"{name}.py:{number}: `# {marker_text}` marks a line that starts no"
                         f" statement and dropping it alone leaves text that is not Python ({err.msg},"
                         f" line {err.lineno}) — put the marker on a line that starts a statement or on"
                         " one element of a multi-line statement"
                     ]
                 ) from err
             removed.add(number)
-            labels.append(f"line {number} (feature: {marker['owner']})")
+            labels.append(f"line {number} ({marker_text})")
             continue
         first, last = _span(statement)
         if all(line in removed for line in range(first, last + 1)):
@@ -994,12 +993,12 @@ def cut_module(  # noqa: C901, PLR0912, PLR0915 - one branch per cut rule
         if (block := _empty_suite(statement, parents, removed)) is not None:
             raise ExportError(
                 [
-                    f"{name}.py:{number}: `# feature: {marker['owner']}` would leave the block started on line"
+                    f"{name}.py:{number}: `# {marker_text}` would leave the block started on line"
                     f" {block} empty (an indented block needs a statement)"
                 ]
             )
         removed.update(range(first, last + 1))
-        labels.append(f"{_defines(statement) or 'statement'} (feature: {marker['owner']})")
+        labels.append(f"{_defines(statement) or 'statement'} ({marker_text})")
         gone.update(filter(None, (_defines(statement),)))
     if removed:
         for start in sorted(removed):
@@ -1015,13 +1014,13 @@ def cut_module(  # noqa: C901, PLR0912, PLR0915 - one branch per cut rule
             if number in removed:
                 boundaries.add(len(out))
                 continue
-            out.append(_MARKER.sub("", line))
+            out.append(FEATURE_MARKER.sub("", line))
         text, dropped = _prune_exports("".join(_settle(out, boundaries)), gone)
         labels += dropped
         text, dropped = _prune_imports(text)
         labels += dropped
     else:
-        text = _MARKER.sub("", source)
+        text = FEATURE_MARKER.sub("", source)
     trimmed, parameters = _cut_parameters(text, name, members, pr)
     if parameters:
         # a cut parameter can strand the type its annotation named (P.23b2

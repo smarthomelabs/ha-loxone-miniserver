@@ -80,9 +80,9 @@ strings_overrides:
 # parameter of one of the module's functions leaves that signature, with its
 # keyword-only `*` when nothing follows. A name ending in `*` covers every
 # member with that prefix. A line marked `# feature: <name>` belongs to the
-# module or the scheduled member `<name>` and goes with it (WP-P.21c, WP-P.21d:
-# PR 1's runtime and flow do not carry the fields, steps, comments and parameter
-# of later pull requests).
+# module or the scheduled member `<name>` and goes with it. A statement marked
+# `# feature: !<name>` is an early-row fallback. The exporter keeps it only
+# before `<name>` ships, and the custom build omits it.
 members_from:
   __init__.py:
     # The domain hook and its schema exist to register the actions, and the

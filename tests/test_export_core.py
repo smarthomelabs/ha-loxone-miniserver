@@ -8,6 +8,7 @@ import json
 import subprocess
 import sys
 import tomllib
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
@@ -1871,6 +1872,37 @@ def test_real_core_exports_avoid_deprecated_undefined_imports(pr: int) -> None:
         if alias.name in {"UNDEFINED", "UndefinedType"}
     }
     assert not deprecated_imports
+
+
+def _statements_after_returns(files: dict[str, bytes]) -> list[tuple[str, int]]:
+    """Find statements immediately following an unconditional return in the same suite."""
+    found: list[tuple[str, int]] = []
+    for name, source in files.items():
+        if not name.endswith(".py"):
+            continue
+        for node in ast.walk(ast.parse(source)):
+            for _, suite in ast.iter_fields(node):
+                if isinstance(suite, list):
+                    found.extend(
+                        (name, following.lineno)
+                        for statement, following in pairwise(suite)
+                        if isinstance(statement, ast.Return) and isinstance(following, ast.stmt)
+                    )
+    return found
+
+
+# Row 4 already fails to export because its health sensor translations are missing.
+@pytest.mark.parametrize("pr", [1, 2, 3, *range(5, 30)])
+def test_real_core_exports_have_no_statements_after_returns(pr: int) -> None:
+    """Discard early-row fallbacks once their feature is present."""
+    export = exporter.build_export(REPO_ROOT, pr, with_closure=True)
+    assert not _statements_after_returns(export.component)
+
+
+def test_custom_build_has_no_statements_after_returns() -> None:
+    """The custom build carries the features and omits the Core-only fallbacks."""
+    builder = load_script("build_custom")
+    assert not _statements_after_returns(builder.build_tree(REPO_ROOT))
 
 
 @pytest.mark.parametrize("pr", [1, 29])

@@ -10,7 +10,9 @@ Three trees, one direction (core plan §1.1)::
 
 Rules, in this order:
 
-* A core file without an overlay counterpart is copied byte for byte.
+* Core Python statements marked ``# feature: !<owner>`` are early Core export
+  fallbacks. The custom build omits them because it includes every feature.
+* A core file without an overlay counterpart is copied after these cuts.
 * An overlay file without a core counterpart is copied byte for byte.
 * ``manifest.json`` in the overlay is a set of keys, not a whole manifest: each
   key replaces the core manifest's key (``null`` removes it), and the result is
@@ -49,6 +51,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
 from scripts.build_strings import resolve_common_references  # noqa: E402
+from scripts.feature_markers import FEATURE_MARKER, source_span  # noqa: E402
 
 DOMAIN = "loxone_miniserver"
 CORE_DIR = Path("integration") / DOMAIN
@@ -141,13 +144,34 @@ def deepen_relative_imports(source: bytes) -> bytes:
     return "".join(lines).encode()
 
 
+def _core_source(path: Path) -> bytes:
+    """Read a Core source file and omit any early-export fallback statements."""
+    source = path.read_bytes()
+    if path.suffix != ".py":
+        return source
+    lines = source.decode().splitlines(keepends=True)
+    fallbacks = {
+        number for number, line in enumerate(lines, 1) if (marker := FEATURE_MARKER.search(line)) and marker["inverse"]
+    }
+    if not fallbacks:
+        return source
+    statements = [
+        node for node in ast.walk(ast.parse(source)) if isinstance(node, ast.stmt) and node.lineno in fallbacks
+    ]
+    if missing := fallbacks - {node.lineno for node in statements}:
+        raise LayoutError(f"{path.name}:{min(missing)}: a fallback marker must start a Python statement")
+    removed = {number for first, last in map(source_span, statements) for number in range(first, last + 1)}
+    text = "".join(line for number, line in enumerate(lines, 1) if number not in removed)
+    return text.encode()
+
+
 def build_tree(root: Path) -> dict[str, bytes]:
     """The generated tree as ``{relative posix path: content}``, built from the two sources."""
     core = _source_files(root / CORE_DIR)
     overlay = _source_files(root / OVERLAY_DIR)
     if any(name.startswith(f"{CORE_COPY}/") for name in (*core, *overlay)):
         raise LayoutError(f"{CORE_COPY}/ is generated; neither source tree may contain it")
-    tree: dict[str, bytes] = {name: path.read_bytes() for name, path in core.items()}
+    tree = {name: _core_source(path) for name, path in core.items()}
     wrapped: list[str] = []
     for name, path in sorted(overlay.items()):
         content = path.read_bytes()

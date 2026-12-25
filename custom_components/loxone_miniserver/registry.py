@@ -93,7 +93,6 @@ def _collect_schemas(modules: Iterable[ModuleType]) -> tuple[ControlSchema, ...]
     """Collect descriptions in platform order."""
     unique = {id(schema): schema for module in modules for schema in module.SCHEMAS}  # feature: deduplicate_schemas
     return tuple(unique.values())  # feature: deduplicate_schemas
-    return tuple(schema for module in modules for schema in module.SCHEMAS)
 
 
 def all_schemas() -> tuple[ControlSchema, ...]:
