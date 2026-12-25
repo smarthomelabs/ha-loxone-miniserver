@@ -311,68 +311,69 @@ async def test_the_first_forecast_table_adds_the_entity_with_the_forecast(
     assert [row["temperature"] for row in rows] == [3.0, 2.0]
 
 
-async def test_the_entity_returns_with_the_tables_after_a_restart(
+async def test_the_entity_returns_with_the_first_table_after_a_reload(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
     setup_integration: SetupIntegration,
     loxone_harness: MiniserverHarness,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """A restart with tables flowing keeps the entity: the registry record restores it at setup
-    (unknown until a table arrives on the new connection), and the first table returns it under
-    the same entity id with its values (§1/§2). Never a duplicate: the restore is the only
-    creation path on this run — one entity on the platform, and no unique-id error logged."""
+    """A reload waits for the new session's first table (§1, WP-P.25): setup removes the record, so
+    there is no entity until a table arrives, and that table brings it back under the same entity
+    id, with the name the user gave it, and with its values. Never a duplicate: one entity on the
+    platform, and no unique-id error logged."""
     caplog.set_level(logging.ERROR)
     await _set_up(hass, mock_config_entry, setup_integration)
     actual = _table(ACTUAL_UUID, _entry(STAMP, weather_type=2, temperature=21.3))
     loxone_harness.push_weather(actual)
     await wait_until(lambda: _condition(hass) == ATTR_CONDITION_SUNNY)
     entity_id = _entity_id(hass)
+    er.async_get(hass).async_update_entity(entity_id, name="Garden weather")
 
     await hass.config_entries.async_reload(mock_config_entry.entry_id)
     await hass.async_block_till_done()
     assert mock_config_entry.state is ConfigEntryState.LOADED
-    # the entity is back the moment the entry is: the registry record for this entry's serial
-    # exists, so the platform re-adds it at setup, unknown until a table arrives on the new
-    # connection (the old *unavailable* meant the entity object itself was missing)
-    assert _state(hass).state == STATE_UNKNOWN, "the record restores the entity at setup"
+    assert _registered_id(hass) is None, "no table on this session yet, so no entity (§1)"
+    assert hass.states.get(entity_id) is None
 
     loxone_harness.push_weather(actual)
     await wait_until(lambda: _condition(hass) == ATTR_CONDITION_SUNNY)
-    assert _entity_id(hass) == entity_id, "the same registry entry, not a second weather entity"
+    assert _entity_id(hass) == entity_id, "Home Assistant restores the removed record's entity id"
+    restored = er.async_get(hass).async_get(entity_id)
+    assert restored is not None
+    assert restored.name == "Garden weather", "and the user's settings with it"
 
     weather_platforms = [p for p in async_get_platforms(hass, DOMAIN) if p.domain == WEATHER_DOMAIN]
     assert len(weather_platforms) == 1
-    assert len(weather_platforms[0].entities) == 1, "the restore armed no second creation path"
+    assert len(weather_platforms[0].entities) == 1, "one creation path"
     assert [record.getMessage() for record in caplog.records] == [], "no duplicate-add error logged"
 
 
-async def test_a_reload_with_a_registry_record_restores_the_entity_without_a_table(
+async def test_a_record_from_an_earlier_build_without_tables_is_removed_at_setup(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
     setup_integration: SetupIntegration,
     loxone_harness: MiniserverHarness,
 ) -> None:
-    """A reload of an install whose entity the first table once created never waits for the next
-    table (§1): the registry record belongs to this entry (the unique id carries the serial), so
-    the entity comes back at setup, *unknown* — the honest state without values, weather values
-    never ride the state tables (§2) — and never as a second entity. An install that has never
-    seen a table has no record and still gets no entity at all: that is
-    :func:`test_a_section_without_a_weather_table_builds_no_entity`, and the watch it leaves
-    armed stays the only creation path."""
-    await _set_up(hass, mock_config_entry, setup_integration)
-    actual = _table(ACTUAL_UUID, _entry(STAMP, weather_type=2, temperature=21.3))
-    loxone_harness.push_weather(actual)
+    """The owner's case of 2026-12-25 (WP-P.25): an earlier build created the weather record
+    from the section alone, and the Miniserver never sends a table. Setup removes the record
+    instead of restoring an entity that would stay *unknown* for good, and no orphan is left."""
+    mock_config_entry.add_to_hass(hass)
+    er.async_get(hass).async_get_or_create(
+        WEATHER_DOMAIN, DOMAIN, WEATHER_UID, config_entry=mock_config_entry, suggested_object_id="hub_weer"
+    )
+    assert _registered_id(hass) == "weather.hub_weer"
+
+    await _set_up(hass, mock_config_entry, setup_integration, platforms=[Platform.WEATHER, Platform.SENSOR])
+    loxone_harness.push(SENTINEL_STATE, 3.5)
+    await wait_until(lambda: _sentinel(hass) == "3.5")
+
+    assert _registered_id(hass) is None, "the record is gone: no permanently unknown weather entity"
+    assert hass.states.async_entity_ids(WEATHER_DOMAIN) == []
+
+    loxone_harness.push_weather(_table(ACTUAL_UUID, _entry(STAMP, weather_type=2, temperature=21.3)))
     await wait_until(lambda: _condition(hass) == ATTR_CONDITION_SUNNY)
-    entity_id = _entity_id(hass)
-
-    await hass.config_entries.async_reload(mock_config_entry.entry_id)
-    await hass.async_block_till_done()
-
-    assert _registered_id(hass) == entity_id, "the record of this entry restores the entity at setup"
-    state = _state(hass)
-    assert state.state == STATE_UNKNOWN, "restored without values: unknown, not unavailable"
-    assert hass.states.async_entity_ids(WEATHER_DOMAIN) == [entity_id], "never a duplicate"
+    assert _entity_id(hass) == "weather.hub_weer", "a first table later still returns the same entity id"
 
 
 async def test_a_table_that_arrives_after_the_platform_is_gone_adds_no_entity(
