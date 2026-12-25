@@ -291,3 +291,329 @@ Rerun against current `main` before merge.
 - Line `sensor.py` 595 (the entry-state arm of `_platform_live`) is not covered:
   the subscriptions are released on unload, so a value cannot reach it in a
   test. The same arm in `weather.py` is in the same position.
+
+## Fix round P.25b
+
+Review: Codex, FIX FIRST on `66924c5` (one blocker, four majors, one minor).
+Branch `wp/P.25-live-findings`, clean at `66924c5` at the start; only commits
+were added. Library sibling left at `4bd565f` as the brief says.
+
+| Commit | Findings |
+|---|---|
+| `8e9b960` sensor: keep a pending indoor record and follow the plan while waiting | 1 (sensor), 2 |
+| `4b84a96` weather: keep an earlier record until the structure drops the service | 1 (weather), 6 |
+| `0ac12cf` weather: keep the session's latest table for a late weather platform | 3 |
+| `62cb387` stale: never remove shared or parent devices, and gate manual removal | 4, 5 |
+| `fb78f5d` tests: pin that a replaced sensor platform's indoor watch adds nothing | 2 (extra test) |
+| `0c16b22` sensor: name no dynamic-pass function in the indoor watch docstring | export hygiene (rows 5–23) |
+
+The defect patches used for every proof below put one generated module back to
+its `66924c5` version (`git diff HEAD 66924c5 -- custom_components/loxone_miniserver/<m>.py`):
+`defect_sensor.patch`, `defect_weather.patch`, `defect_stale.patch`. The script ran with
+`UV_FROZEN=1`, as in round 1.
+
+### Finding 1 (blocker): never release a record before the session proves the entity dead
+
+**Design chosen: keep the registry record and add the entity object only when data
+arrives.** The other option the brief named (add the entity at once and keep it
+*unavailable* until the first value) leaves a permanently unavailable entity on
+the owner's house, where no weather table ever arrives. That is the O1 complaint
+under another state name, and it would also show an entity that has never had a
+value. A kept record without an entity object is what Home Assistant already
+shows for a record that nothing provides right now: *unavailable* with
+`restored: true`, marked "no longer provided", never *unknown*, and deletable by
+the user. It reserves the entity id, so the id and the recorder history stay
+joined whenever data comes.
+
+What counts as proof of death, per entity:
+
+- **Ventilation indoor temperature:** a `-99` value on the block, the no-sensor
+  sentinel of `LC-I.F9-5` (owner decision 2026-11-21). Only then is the record
+  removed (`_forget_record`), unless the cleanup is held. A first real reading
+  adds the entity under the kept record.
+- **Weather:** only a structure without a `weatherServer` section (finding 6).
+  A section without tables proves nothing, so the record stays. **Consequence for
+  the owner's house:** the earlier `weather.<hub>_weer` record stays as a "no
+  longer provided" entity. The owner deletes it once in its entity settings, and
+  nothing recreates it unless a table arrives. This is in `docs/integration.md`
+  (weather row) and `CHANGELOG.md`. A time-based proof such as "no table within N
+  hours" was rejected: no document gives a delivery interval, so N would be a
+  guess.
+
+Tests:
+
+- `tests/platforms/test_ventilation_flags.py::test_an_indoor_record_keeps_its_entity_id_until_the_first_reading`:
+  the first table has no indoor value. The record is kept. Another entity that
+  asks for the same object id gets another one. The first reading brings the
+  sensor back with the same entity id and the same registry id.
+- `tests/platforms/test_weather.py::test_a_record_of_an_earlier_setup_keeps_its_entity_id_until_the_first_table`:
+  the same check for weather (rival entity, same entity id and registry id after the first table).
+- `tests/platforms/test_weather.py::test_the_entity_returns_with_the_first_table_after_a_reload`
+  (changed): after a reload the record is kept and only Home Assistant's
+  not-provided placeholder (`unavailable`, `restored: true`) exists until the
+  first table.
+- Round-1 tests that still hold unchanged: `test_a_block_that_streams_only_minus_ninety_nine_gets_no_indoor_sensor`,
+  `test_an_indoor_record_of_a_block_without_a_sensor_is_removed_at_setup` (now
+  removed on the `-99`, which its first table carries).
+- Removed: `test_a_record_from_an_earlier_build_without_tables_is_removed_at_setup`
+  asserted the released record that the blocker rejects. Its replacement is the
+  weather test above.
+
+```
+Non-vacuous: tests/platforms/test_ventilation_flags.py::test_an_indoor_record_keeps_its_entity_id_until_the_first_reading fails with defect_sensor.patch applied (1 failed, 5 warnings in 0.59s), passes without it (1 passed, 5 warnings in 0.50s).
+Non-vacuous: tests/platforms/test_weather.py::test_a_record_of_an_earlier_setup_keeps_its_entity_id_until_the_first_table fails with defect_weather.patch applied (1 failed, 5 warnings in 0.59s), passes without it (1 passed, 5 warnings in 0.44s).
+Non-vacuous: tests/platforms/test_weather.py::test_the_entity_returns_with_the_first_table_after_a_reload fails with defect_weather.patch applied (1 failed, 5 warnings in 0.58s), passes without it (1 passed, 5 warnings in 0.67s).
+```
+
+The recorder is not loaded in these tests. "History stays joined" is shown by
+its key: the recorder stores states by entity id, and the test asserts that the
+entity id and the registry id are unchanged.
+
+### Finding 2 (major): pending watchers follow the plan
+
+The indoor watch is now a small class (`_IndoorWatch`, `sensor.py`). It looks up
+its row in `runtime.plan` at every step:
+
+- `dynamic._async_apply_change` sends a new dispatcher signal,
+  `dynamic.signal_plan_changed(entry_id)`, once per settled pass after the stale
+  sweep. The watch then re-reads its row, stops when the row left the plan, and
+  resubscribes when the row's `temperatureIndoor` state moved.
+- Before every add it re-validates the row. The entity it adds is built from
+  the **current** row, not from the object the first setup built.
+- A reload ends the watch through `entry.async_on_unload`, as before.
+- It belongs to the platform object that armed it (`async_get_current_platform()`
+  in the platform setup). The old check, "any sensor platform of this entry is
+  live", let the watch of a replaced platform add through the platform that was
+  gone. Weather got the same change (`_weather_platform_live(hass, entry, platform)`).
+
+Export: the two signal lines in `sensor.py` are marked `# feature: dynamic`, so
+rows 5–23 ship without them. Commit `0c16b22` drops the one docstring mention
+those rows would still have carried.
+
+Tests:
+
+- `test_a_pending_indoor_sensor_whose_block_left_the_structure_never_appears`:
+  a deploy removes the block (no reload), then a late value on the old state
+  registers nothing.
+- `test_a_pending_indoor_watch_of_a_replaced_platform_adds_nothing`: the sensor
+  platform is unloaded and set up again before the first reading. The reading
+  adds the sensor once, on the live platform, with no error logged. This test also
+  drives the watch's re-validation before an add (`_offer` → `follow_plan`).
+
+```
+Non-vacuous: tests/platforms/test_ventilation_flags.py::test_a_pending_indoor_sensor_whose_block_left_the_structure_never_appears fails with defect_sensor.patch applied (1 failed, 5 warnings in 0.52s), passes without it (1 passed, 5 warnings in 0.55s).
+Non-vacuous: tests/platforms/test_ventilation_flags.py::test_a_pending_indoor_watch_of_a_replaced_platform_adds_nothing fails with defect_sensor.patch applied (1 failed, 5 warnings in 0.48s), passes without it (1 passed, 5 warnings in 0.52s).
+```
+
+### Finding 3 (major): a table before the weather platform is not lost
+
+`LoxoneRuntime.weather_table` holds the session's latest `WeatherEvent`.
+`entry.SessionEvents.handle`, which runs at entry scope from before the platforms
+are forwarded, sets it. `async_watch_first_table` takes it as its first table
+when it is armed. A cold setup still forwards the platforms before
+`start_updates()`, so routine setups do not change. In the export the field and
+the two handler lines are scheduled with the weather row (`docs/core/export-map.yaml`:
+`entry.py` and `runtime.py`, `weather_table: 22`). In rows 1–21 they are cut, and
+the `WeatherEvent` import goes with them.
+
+Test: `test_a_table_before_the_weather_platform_is_set_up_is_not_lost`. The entry
+is loaded with the sensor platform only, a table is pushed, and the weather
+platform is then forwarded. The entity appears with that table's reading.
+
+```
+Non-vacuous: tests/platforms/test_weather.py::test_a_table_before_the_weather_platform_is_set_up_is_not_lost fails with defect_weather.patch applied (1 failed, 5 warnings in 0.58s), passes without it (1 passed, 5 warnings in 0.63s).
+```
+
+### Finding 4 (major): shared devices and foreign parents
+
+- `_shared(devices, device)`: the device has a `composite_device_id` and other
+  splits share it (`async_get_devices_for_composite_device_id`; on 2026.11 and
+  core dev). Neither the empty-device sweep nor the uuid sweep removes such a
+  split.
+- The parent scan now covers **every** device in the registry
+  (`for other in devices.devices`, the supported iteration; `.values()` is
+  deprecated on 2026.11). The empty sweep and the manual path skip a device that
+  any device names as its parent. The uuid sweep skips only a parent of
+  **another** entry's device: a parent of this entry's own children goes with
+  them, as before.
+- Leftover child devices (`ChildDeviceEntry`, a separate registry API) are not
+  scanned: this integration creates none (owner decision I-D1), as before.
+
+Tests (`tests/dynamic/test_stale.py`):
+
+- `test_the_setup_sweep_keeps_this_entrys_split_of_a_shared_device`: a
+  pre-2026.8 device registry document (`load_registries=False` plus
+  `hass_storage`, core's own migration splits the device, no API patched) with
+  one device of this entry and another. After setup, both splits are still there.
+- `test_the_setup_sweep_keeps_an_empty_device_another_entrys_device_names_as_parent`:
+  the parent stays, and the other entry's `via_device_id` still points at it.
+
+```
+Non-vacuous: tests/dynamic/test_stale.py::test_the_setup_sweep_keeps_this_entrys_split_of_a_shared_device fails with defect_stale.patch applied (1 failed, 5 warnings in 0.48s), passes without it (1 passed, 5 warnings in 0.51s).
+Non-vacuous: tests/dynamic/test_stale.py::test_the_setup_sweep_keeps_an_empty_device_another_entrys_device_names_as_parent fails with defect_stale.patch applied (1 failed, 5 warnings in 0.49s), passes without it (1 passed, 5 warnings in 0.41s).
+```
+
+### Finding 5 (major): manual removal honours the hold and checks entities first
+
+`async_remove_config_entry_device` now runs its checks in this order:
+
+1. refuse when the entry is not loaded;
+2. refuse while the cleanup is held;
+3. refuse for the hub, for any device carrying any entity, and for any device
+   another device names as its parent;
+4. only then the structure: allow when no identifier is in the structure;
+5. otherwise allow only when the device is not a shared split.
+
+Behaviour change: a device whose control is gone from the structure but that
+still carries an entity is now refused. Until P.25b, deleting it took the
+entities along. The stale sweep removes such entities itself unless the
+share guard tripped. Then the user deletes the entities first.
+
+Tests:
+
+- `test_the_removal_gate_refuses_while_the_cleanup_is_held`: an empty device of a
+  present control and a device of a removed control are both refused under the
+  takeover hold.
+- `test_the_removal_gate_checks_entities_and_children_before_the_structure`: a
+  device of a removed control is refused while it carries another integration's
+  entity, refused while another entry's device names it as parent, and allowed
+  when bare.
+
+```
+Non-vacuous: tests/dynamic/test_stale.py::test_the_removal_gate_refuses_while_the_cleanup_is_held fails with defect_stale.patch applied (1 failed, 5 warnings in 0.52s), passes without it (1 passed, 5 warnings in 0.44s).
+Non-vacuous: tests/dynamic/test_stale.py::test_the_removal_gate_checks_entities_and_children_before_the_structure fails with defect_stale.patch applied (1 failed, 5 warnings in 0.60s), passes without it (1 passed, 5 warnings in 0.40s).
+```
+
+### Finding 6 (minor): weather record without a weatherServer section
+
+`async_watch_first_table` now checks the serial first, then the section. With no
+section it removes this entry's weather record (`_forget_record`, unless held)
+and arms no watch.
+
+- `test_a_record_is_removed_when_the_structure_has_no_weather_section` (new).
+- `test_a_held_cleanup_keeps_the_earlier_record` now uses a structure without the
+  section, the only case where a record can still go. On `66924c5` that case
+  never removed anything, so the test passes there. It pins the hold on the new
+  removal, and is proven against a patch that drops that hold check
+  (`defect_weather_hold.patch`: `if False and extension.current().cleanup_held(...)`):
+
+```
+Non-vacuous: tests/platforms/test_weather.py::test_a_record_is_removed_when_the_structure_has_no_weather_section fails with defect_weather.patch applied (1 failed, 5 warnings in 0.76s), passes without it (1 passed, 5 warnings in 0.52s).
+VACUOUS: tests/platforms/test_weather.py::test_a_held_cleanup_keeps_the_earlier_record passes with defect_weather.patch applied (1 passed, 5 warnings in 0.45s). The test does not catch the defect.
+Non-vacuous: tests/platforms/test_weather.py::test_a_held_cleanup_keeps_the_earlier_record fails with defect_weather_hold.patch applied (1 failed, 5 warnings in 0.48s), passes without it (1 passed, 5 warnings in 0.45s).
+```
+
+### Docs
+
+`CHANGELOG.md` `## Unreleased` → Fixed: the ventilation, weather and empty-device
+bullets are reworded to match, plus the late-table sentence.
+`docs/integration.md`: the sensor row, the weather row (the not-provided
+placeholder and deleting it on a Miniserver without weather data), and the
+device-cleanup paragraph (shared splits, foreign parents, hold, entities first).
+No `strings.json` change, so nothing needs nl/de/cs review.
+
+### Gates
+
+The full suite and coverage ran on `62cb387`. `fb78f5d` adds one test, run on
+its own and through the fast hook subset. `0c16b22` changes one docstring and
+passed the commit hooks (ruff, mypy, build check, fast pytest). The export test
+and `prek --all-files` ran on `fb78f5d`. The static and generation checks ran on
+`62cb387` and again on `0c16b22` through the commit hooks.
+
+```
+$ uv run --frozen pytest -q -p no:cacheprovider
+472 snapshots passed.
+2543 passed, 5 skipped, 7 warnings in 690.65s (0:11:30)
+
+$ uv run --frozen python scripts/check_coverage.py
+100 % file _core/options_flow.py: enforced
+100 % file compat/takeover/flow.py: enforced
+100 % file diagnostics.py: enforced
+Coverage gate passed for 71 modules.
+#   sensor.py 96.5 %, weather.py 97.7 %, stale.py 97.9 %, entry.py 98.2 %, dynamic.py and runtime.py 100 %
+
+$ uv run --frozen mypy
+Success: no issues found in 243 source files
+$ uv run --frozen ruff check
+All checks passed!
+$ uv run --frozen ruff format --check
+313 files already formatted
+$ uv run --frozen python scripts/build_custom.py --check
+custom_components/loxone_miniserver is current with integration/loxone_miniserver + custom/overlay
+$ uv run --frozen python scripts/build_strings.py --check --require-complete
+generated translations and icons are up to date
+$ uv run --frozen python scripts/gen_supported.py --check
+docs/supported-controls.md is up to date
+$ uv run --frozen python scripts/gen_entity_names.py --check
+entity_names.json is up to date
+$ uv run --frozen python scripts/gen_compat.py --check
+docs/compatibility.md is current
+
+$ uv run --frozen pytest -q -p no:cacheprovider tests/test_export_core.py
+203 passed, 5 warnings in 129.70s (0:02:09)
+
+$ uv run --frozen prek run --all-files
+check yaml / check json / check toml / broken symlinks / large files / private key /
+end of files / trailing whitespace ... Passed
+ruff check Passed
+ruff format Passed
+Detect hardcoded secrets Passed
+mypy --strict Passed
+protected files (owner-only list, licence, policy, released CHANGELOG) Passed
+aioloxone uv source stays ../aioloxone (no committed retargets, J-4) Passed
+guard parity (scripts/guard/* against PARITY.sha256) Passed
+agent files in sync with AGENTS.md Passed
+agent files meta test Passed
+custom build generated from integration/ + custom/overlay/ Passed
+pytest (fast subset, no network) Passed
+
+$ scripts/check-aioloxone-ref.sh
+FAIL: aioloxone in use is <worktree>/aioloxone at 4bd565f…, but <home>/github/aioloxone@main is a3346d9….
+$ AIOLOXONE_EXPECTED_REF=4bd565f077c7fc48fae9dcc00a1ea4519f6fa5f2 scripts/check-aioloxone-ref.sh
+OK: aioloxone resolves to <worktree>/aioloxone at 4bd565f… == <home>/github/aioloxone@4bd565f…
+```
+
+The plain run fails against library `main`, as the brief expected. Pinned to the
+released ref the sibling sits on, it passes. No new library API is used.
+
+**Export, per row against `798fb78`** (`build_export(row, with_closure=True)`,
+component files; the base tree was extracted with `git archive`):
+
+```
+row 1: []
+row 2: []
+row 3: []
+row 4: error in ['old', 'new']        # fails on main too (health.py translation keys), unrelated, as in round 1
+row 5..17:  ['sensor.py', 'unsupported.py']
+row 18..19: ['sensor.py', 'stale.py', 'unsupported.py']
+row 20..21: ['platform_setup.py', 'sensor.py', 'stale.py', 'unsupported.py']
+row 22..23: ['entry.py', 'platform_setup.py', 'runtime.py', 'sensor.py', 'stale.py', 'unsupported.py', 'weather.py']
+row 24..29: ['dynamic.py', 'entry.py', 'platform_setup.py', 'runtime.py', 'sensor.py', 'stale.py', 'unsupported.py', 'weather.py']
+```
+
+PR 1 (rows 1–3) is byte-identical. `entry.py` and `runtime.py` change first in
+row 22 (the scheduled `weather_table`), `dynamic.py` in row 24. The `sensor.py`
+of rows 5–23 carries no plan-changed signal lines.
+
+### Coverage left open in touched code
+
+- `sensor.py`: the entry-state arm of `_platform_live`, the held arm of
+  `_forget_record`, the "same state, already subscribed" early return of
+  `follow_plan`, and `_offer`'s `None`-value return. The first two are the same
+  shape as round 1's uncovered weather arm (an unload releases the
+  subscriptions first). The last two are guards that the fake's values do not
+  reach.
+- `stale.py`: the uuid sweep's skip of a shared split (the shared-split test
+  goes through the empty sweep: its control is present).
+- `weather.py`: the entry-state arm of `_weather_platform_live` (as in round 1)
+  and the `not serial` return (deliberately untested, see the test module).
+
+### Questions, patches, left out
+
+- No protected path touched, no proposed patch, no questions.
+- Two guard denials, both respected: a `cp` and a `git apply --check` naming
+  scratch paths through shell variables. Backups were not made; the defect
+  patches were written with `git diff` to literal scratch paths instead.
+- Left out: scanning `ChildDeviceEntry` children (none exist, I-D1).
+
+WP P.25 int-builder STATUS: DONE | head 0c16b22 | report docs/rework/reports/WP-P.25.md | All six P.25 review findings are fixed with non-vacuous tests, every gate passed, and PR 1 is byte-identical.
