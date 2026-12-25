@@ -12,10 +12,10 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 - A ventilation without an indoor sensor no longer gets an indoor temperature
   sensor that stays *unknown*: the sensor appears once the block reports a real
-  reading. One an earlier version created keeps its entity id and history while
-  the block has not reported yet, and is removed only once the block reports
-  that it has no indoor sensor. A block removed from the Loxone program before
-  its first reading gets no indoor sensor afterwards.
+  reading. Once it exists (or an earlier version created it) it stays, with its
+  entity id and history: a `-99` from the block shows *unknown* instead of
+  removing it. A block removed from the Loxone program before its first reading
+  gets no indoor sensor afterwards.
 
 - A device that has no entities can now be deleted from its device page even
   while its block is still in the Loxone program, instead of Home Assistant
