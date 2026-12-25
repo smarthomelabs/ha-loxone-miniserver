@@ -222,7 +222,7 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
         entry = self._get_reauth_entry()
         errors: dict[str, str] = {}
         if user_input is not None:
-            data = {**_without_token(entry.data), CONF_PASSWORD: str(user_input[CONF_PASSWORD])}
+            data = {**_without_token(entry.data), CONF_PASSWORD: user_input[CONF_PASSWORD]}
             validated, errors = await self._async_validate(data, ledger=auth_failure_ledger(self.hass, entry.entry_id))
             if validated is not None:
                 return self.async_update_reload_and_abort(entry, data={**data, **validated.token})
@@ -299,20 +299,20 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
             url = str(miniserver_url(data))
         except ValueError:
             return None, {"base": "invalid_host"}
-        use_tls = bool(data.get(CONF_SSL, DEFAULT_SSL))
+        ssl = None if data.get(CONF_SSL, DEFAULT_SSL) else False
         http = async_get_clientsession(self.hass, verify_ssl=bool(data.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL)))
         async with AsyncExitStack() as cleanup:
             try:
                 # With TLS enabled, use the URL scheme and the shared HTTP client's certificate settings.
-                info = await probe(http, url, ssl=False if not use_tls else None)
+                info = await probe(http, url, ssl=ssl)
                 # Claim the serial before login so an identity conflict leaves no new token.
                 await self._async_claim_serial(info.serial)
                 session = MiniserverClient(
                     http,
                     url,
-                    user=str(data[CONF_USERNAME]),
-                    password=str(data[CONF_PASSWORD]),
-                    ssl=None if use_tls else False,
+                    user=data[CONF_USERNAME],
+                    password=data[CONF_PASSWORD],
+                    ssl=ssl,
                     auth_failures=ledger,
                 )
                 cleanup.push_async_callback(session.close)
@@ -375,7 +375,7 @@ def _connection_data(user_input: Mapping[str, Any]) -> dict[str, Any]:
 
 def _credentials(user_input: Mapping[str, Any]) -> dict[str, Any]:
     """Return the credential keys of a submitted form, the username verbatim (case-sensitive)."""
-    return {CONF_USERNAME: str(user_input[CONF_USERNAME]), CONF_PASSWORD: str(user_input[CONF_PASSWORD])}
+    return {CONF_USERNAME: user_input[CONF_USERNAME], CONF_PASSWORD: user_input[CONF_PASSWORD]}
 
 
 def _without_token(data: Mapping[str, Any]) -> dict[str, Any]:

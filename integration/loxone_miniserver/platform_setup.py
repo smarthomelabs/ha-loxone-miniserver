@@ -115,6 +115,7 @@ def plan_entry(
     unplanned: list[PlannedEntity] = []
     unmatched: list[Control] = []
     for control in structure.all_controls.values():
+        owner = device_control(control, structure)
         parent = parent_of(control, structure)  # feature: parent_of
         matched = False  # feature: unmatched_controls
         for row in rows:
@@ -132,14 +133,10 @@ def plan_entry(
                     row_options,  # feature: NOT_WANTED
                 )
             ) is not None:
-                unplanned.append(  # feature: unplanned
-                    PlannedEntity(control, row, device_control(control, structure), _reason)
-                )
+                unplanned.append(PlannedEntity(control, row, owner, _reason))  # feature: unplanned
                 continue
             if row.description.writes and not is_writable(control, UNLOCKED):
-                unplanned.append(  # feature: unplanned
-                    PlannedEntity(control, row, device_control(control, structure), Unplanned.READ_ONLY)
-                )
+                unplanned.append(PlannedEntity(control, row, owner, Unplanned.READ_ONLY))  # feature: unplanned
                 continue
             if (  # feature: claim_unique_id
                 claim_hass is not None
@@ -148,9 +145,9 @@ def plan_entry(
                     claim_hass, row.platform, row.description.unique_id_fn(control), config_entry.entry_id
                 )
             ):
-                unplanned.append(PlannedEntity(control, row, device_control(control, structure), Unplanned.REFUSED))
+                unplanned.append(PlannedEntity(control, row, owner, Unplanned.REFUSED))
                 continue
-            planned.append(PlannedEntity(control, row, device_control(control, structure)))
+            planned.append(PlannedEntity(control, row, owner))
         if is_unmatched(control, matched=matched):  # feature: unmatched_controls
             unmatched.append(control)
     return EntryPlan(
