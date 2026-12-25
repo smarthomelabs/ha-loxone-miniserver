@@ -301,3 +301,97 @@ Ran rows 1–29 with closure against base `798fb78` and head `8eacbd1` using the
 | `uv run --frozen prek run --all-files` | The builder's sandbox stopped `end-of-file-fixer` at a read-only file. The integrator ran it outside the sandbox at `8eacbd1`: every hook passed, no file changed. |
 
 WP P.26 STATUS: DONE | head 8eacbd1 (integrator commits) | Core verification passed; the integrator ran the all-files prek pass the sandbox blocked, and it is green.
+
+## Fix round P.26b
+
+STEP 1 READY: core export: validate inverse feature markers
+
+Require each `# feature: !<owner>` statement to immediately follow a return marked for the same owner in the same block. Both builders use the same validation so a misplaced marker raises an error before it can silently remove live code.
+
+- Non-vacuous: `test_export_rejects_misplaced_fallback` failed with the guard removed (`1 failed, 5 warnings in 0.56s`) and passed after restoration (`1 passed, 5 warnings in 0.12s`).
+- Non-vacuous: `test_custom_build_rejects_misplaced_fallback` failed with the guard removed (`1 failed, 5 warnings in 0.22s`) and passed after restoration (`1 passed, 5 warnings in 0.12s`).
+- Focused export tests: `31 passed, 206 deselected, 5 warnings in 36.53s`. Mypy found no issues in 243 files. Ruff check and format passed on the four edited Python files. The generated custom tree is current.
+
+Integrator committed step 1 as `50733ae` and reported 2,561 passing tests and a passing coverage gate.
+
+STEP 2 (superseded) READY: devices: cut the entire early room-area fallback
+
+Put both early-row return paths inside the marked room conditional so a single cut removes the area suggestion and its control flow. Rows below 24 still suggest a named room and return device info for a roomless control. The custom build and rows 24 onward use the feature-specific return alone. The export check also detects an `if` that returns the same local name as the immediately following return.
+
+- The feature split retains the `info` local for the early rows and keeps both early returns in one marked statement. The two scoped Ruff suppressions document these source layout constraints.
+- Non-vacuous: `test_real_core_exports_have_no_redundant_return_paths[24]` failed with the old fallback (`1 failed, 5 warnings in 1.97s`) and passed after restoration (`1 passed, 5 warnings in 1.87s`).
+- Non-vacuous: `test_custom_build_has_no_redundant_return_paths` failed with the old fallback (`1 failed, 5 warnings in 0.52s`) and passed after restoration (`1 passed, 5 warnings in 0.40s`).
+- Rows 1 and 23 retain the area assignment. Rows 24 and 29 have one return and no area assignment. Focused export tests: `31 passed, 206 deselected, 5 warnings in 43.91s`. `tests_core`: `84 passed, 5 warnings in 8.99s`, with four passing snapshots. Mypy, the custom build check, and Ruff check and format on the three edited Python files passed.
+
+STEP 2 (superseded) READY: devices: keep the room fallback before a shared return
+
+Accept an inverse marker immediately before a plain return in the same block as well as after a same-owner marked return. Mark the whole room conditional so early exports retain the area suggestion and all builds share one `return info`. Assign the existing hub link after constructing `DeviceInfo` so the custom build and later rows pass Ruff with the shared return and no lint suppressions.
+
+- Non-vacuous: `test_fallback_before_plain_return` failed with the after-return-only guard (`1 failed, 5 warnings in 0.41s`) and passed after restoration (`1 passed, 5 warnings in 0.69s`). It checks retention in an early row and removal in a later row and the custom build.
+- Non-vacuous: `test_export_rejects_misplaced_fallback` and `test_custom_build_rejects_misplaced_fallback` place the marker on a live assignment in the middle of a function. Removing validation made both tests fail (`0.53s` and `0.31s`). Restoring it made both pass (`0.22s` each).
+- Non-vacuous: `test_real_core_exports_have_no_redundant_return_paths[24]` and `test_custom_build_has_no_redundant_return_paths` still fail with the original room fallback (`1.99s` and `0.57s`) and pass with the revised layout (`1.83s` and `0.42s`).
+- Rows 1, 23, 24 and 29 and the custom build each have one return, with the area assignment present in rows 1 and 23. Focused export tests: `32 passed, 206 deselected, 5 warnings in 45.58s`. `tests_core`: `84 passed, 5 warnings in 10.25s`, with four passing snapshots. Mypy, the custom build check, and Ruff check and format on the five edited Python files passed.
+
+STEP 2 READY: devices: keep the room fallback before a shared return
+
+Accept a fallback immediately before a plain return so early Core exports keep the room suggestion and row 24 onward and the custom build keep the shared return. Update the row 24 regression test to verify that the export ships the room-area pass and carries no `suggested_area` assignment.
+
+- Non-vacuous: `test_real_areas_row_ships_the_pass_again` failed after removing the inverse marker to restore the area suggestion (`1 failed, 5 warnings in 1.88s`) and passed after restoring the marker (`1 passed, 5 warnings in 1.62s`).
+- Full `tests/test_export_core.py` with frozen offline dependencies, `-p no:cacheprovider` and `--no-cov`: `238 passed, 5 warnings in 171.87s (0:02:51)`. Ruff check and format passed on the updated test file.
+
+Integrator committed step 2 as `5249acd` and reported 2,562 passing tests and a passing coverage gate.
+
+STEP 3 READY: changelog: clarify form refills and the startup warning
+
+Remove the password note because the forms already opened with an empty password field. Describe the deprecated alias fix by quoting the warning users saw at startup.
+
+- Reviewed the two edits under `Unreleased`. `git diff --check` passed.
+
+Integrator committed step 3 as `a6b35ef` and reported that the full suite and the coverage gate passed.
+
+STEP 4 READY: setup: reuse the device owner and TLS choice
+
+Resolve the owner once per control and reuse it across planned and unplanned rows. Give the probe and client the same TLS argument and pass through the credential strings supplied by the selectors. This preserves entity selection and the TLS settings applied by the HTTP client.
+
+- Full `tests/test_export_core.py`: `238 passed, 5 warnings in 198.25s (0:03:18)`.
+- `tests_core`: `84 passed, 5 warnings in 10.18s`, with four passing snapshots.
+- Mypy: `Success: no issues found in 243 source files`. Ruff: `All checks passed!` and `313 files already formatted`. The custom build check and `git diff --check` passed.
+
+Integrator committed step 4 as `d0feaba` and reported 2,562 passing tests and a passing coverage gate.
+
+STEP 5 READY: docs: record P.26b verification
+
+Verify PR 1 in a temporary copy of Core and compare all staged exports with `171efa4`. Record the test and lint results, the unchanged row 4 error, and the change in component size so the integrator can review the final export.
+
+### Core harness
+
+Ran against a temporary copy of Core `32531a32d6` with its existing environment. Exported PR 1 into the copy and ran `python -m script.translations develop --all`, which generated the English component translation.
+
+| Check | Result |
+| --- | --- |
+| PR 1 tests together with branch coverage | `67 passed, 1 warning in 5.30s`. Component deprecation warnings were treated as errors. |
+| PR 1 tests individually | `67/67 passed`, each in its own pytest process and temporary directory. |
+| Per-file line coverage | `entity.py` covered 105 of 107 lines (98.13%). The other 13 component files reached 100%. Total line coverage was 608 of 610 (99.67%), with 121 of 124 branches covered. |
+| Core Ruff check and format | `All checks passed!` and `20 files already formatted`. |
+| Core Pylint | Exit 0 with no diagnostics. |
+
+### Export comparison
+
+Rows 1–3 and 5–29 exported at both `171efa4` and `d0feaba`. Row 4 had the same 26 missing health sensor translations at both revisions. Exported file sets, all test bytes, and all JSON and YAML bytes matched. Only `config_flow.py`, `devices.py`, and `platform_setup.py` changed. The Python syntax trees matched across all 28 exportable rows after accounting for the credential and TLS cleanup, the device-owner lookup, and the room fallback and hub link changes. `wc -l` for PR 1 measured 1,442 → 1,441 Python lines and 1,635 → 1,634 lines including JSON and YAML.
+
+### Repository gates
+
+| Gate | Result |
+| --- | --- |
+| `pytest -q -p no:cacheprovider --no-cov tests_core` | `84 passed, 5 warnings in 9.70s`, with four passing snapshots. |
+| `pytest -q -p no:cacheprovider --no-cov tests/test_export_core.py` | `238 passed, 5 warnings in 203.38s (0:03:23)`. |
+| `mypy` | `Success: no issues found in 243 source files`. |
+| `ruff check` | `All checks passed!`. |
+| `ruff format --check` | `313 files already formatted`. |
+| `python scripts/build_custom.py --check` | The generated custom tree is current. |
+| `python scripts/build_strings.py --check --require-complete` | Generated translations and icons are up to date. |
+| `python scripts/gen_supported.py --check` | `docs/supported-controls.md` is up to date. |
+
+The requested repository gates ran through `uv run --frozen --offline --no-sync`. The full custom suite requires loopback for the fake Miniserver, so the full-suite and coverage results at `d0feaba` are from the integrator. The all-files prek run was left to the integrator's commit hook.
+
+WP P.26 STATUS: DONE | head d0feaba (integrator commits) | PR 1 harness and repository gates passed, and the 29-row sweep matched the intended changes.
