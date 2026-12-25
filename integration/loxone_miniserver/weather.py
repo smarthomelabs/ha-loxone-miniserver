@@ -10,15 +10,16 @@ table ever arrives there and an entity built from the section would sit *unknown
 forever (``LC-B.23-1``, owner 2026-11-20). ``weather.md`` §1 still assumes "section
 present = subscription", which that observation shows to be false; the correction is
 filed as a spec-owner question, so ``docs/spec/`` is not edited here. That holds on every
-setup: a registry record from an earlier setup is removed at setup and the first table
-creates the entity again with the same entity id (WP-P.25; :func:`async_watch_first_table`),
-so a Miniserver whose tables stopped keeps no entity that is *unknown* for good. Once the
-entity exists it stays for the session, *unknown* after a reconnect until the next table
-(library ``LC-A.5-2``: when a Miniserver pushes one on a new connection stays open). A
-structure without a ``weatherServer`` section never reaches the watch at all (§1: the
-section "is added" only when a cloud weather is configured [D Structure File v17 p. 12],
-so its absence is a normal configuration). The entity is hub-level and therefore added
-after the registry rows, not through ``SCHEMAS``: the registry plans one row per control
+setup: a registry record from an earlier setup is kept but brings no entity back, and the
+first table creates the entity under that record's entity id (WP-P.25b;
+:func:`async_watch_first_table`), so a Miniserver whose tables stopped keeps no entity that
+is *unknown* for good. Once the entity exists it stays for the session, *unknown* after a
+reconnect until the next table (library ``LC-A.5-2``: when a Miniserver pushes one on a new
+connection stays open). A structure without a ``weatherServer`` section arms no watch, and
+its earlier record is removed (§1: the section "is added" only when a cloud weather is
+configured [D Structure File v17 p. 12], so its absence is a normal configuration). The
+entity is hub-level and therefore added after the registry rows, not through ``SCHEMAS``:
+the registry plans one row per control
 (``platform_setup.plan_entry``), and the weather service is a Miniserver setting with no
 control and no ``uuidAction`` (§1) — the same shape the delivered notifications event
 uses (WP-B.16).
@@ -156,7 +157,12 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
-from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback, async_get_platforms
+from homeassistant.helpers.entity_platform import (
+    AddConfigEntryEntitiesCallback,
+    EntityPlatform,
+    async_get_current_platform,
+    async_get_platforms,
+)
 
 from . import extension, platform_setup, unique_ids
 from .const import DOMAIN
@@ -537,28 +543,31 @@ class LoxoneWeather(WeatherEntity):
         return forecast
 
 
-def _weather_platform_live(hass: HomeAssistant, entry: LoxoneConfigEntry) -> bool:
-    """Whether this entry's weather platform can still receive entities.
+def _weather_platform_live(hass: HomeAssistant, entry: LoxoneConfigEntry, platform: EntityPlatform) -> bool:
+    """Whether the weather platform that armed a watch can still receive entities.
 
     Two signals, both required. The entry's state alone is not enough: unloading
-    one platform (``async_unload_platforms``, what a reload and the dynamic pass
-    do before re-adding) leaves the entry ``LOADED`` while its platform object is
-    already gone — an ``async_add_entities`` on that reset platform registers an
-    entity into the state machine that nothing owns any more, and the next setup
-    then finds the unique id taken. The state side covers the mirror case: a
-    table landing while the entry is unloading as a whole
-    (``UNLOAD_IN_PROGRESS``) or a failed setup tears the platforms back down.
+    one platform (``async_unload_platforms``) leaves the entry ``LOADED`` while its
+    platform object is already gone — an ``async_add_entities`` on that reset
+    platform registers an entity into the state machine that nothing owns any more,
+    and the next setup then finds the unique id taken. So the platform object of the
+    setup that armed the watch must still be registered, which also keeps a watch of
+    an earlier setup from adding through a platform a later setup replaced. The state
+    side covers the mirror case: a table landing while the entry is unloading as a
+    whole (``UNLOAD_IN_PROGRESS``) or a failed setup tears the platforms back down.
     """
     if entry.state not in (ConfigEntryState.LOADED, ConfigEntryState.SETUP_IN_PROGRESS):
         return False  # tables may still arrive while ``entry.py`` closes the session
-    return any(
-        platform.domain == Platform.WEATHER and platform.config_entry is entry
-        for platform in async_get_platforms(hass, DOMAIN)
-    )
+    return platform in async_get_platforms(hass, DOMAIN)
 
 
-def _remove_earlier_record(hass: HomeAssistant, entry: LoxoneConfigEntry, unique_id: str) -> None:
-    """Remove the weather record an earlier setup left; the first table restores it with the same entity id."""
+def _forget_record(hass: HomeAssistant, entry: LoxoneConfigEntry, unique_id: str) -> None:
+    """Remove the weather record of a Miniserver whose structure has no ``weatherServer`` section.
+
+    A missing section is the one proof that no weather service is configured (§1), so the
+    record of an earlier setup is an orphan. A section without tables proves nothing: the
+    record stays and reserves the entity id (review P.25 blocker). A held cleanup removes nothing.
+    """
     if extension.current().cleanup_held(hass, entry):  # feature: extension
         return
     entities = er.async_get(hass)
@@ -570,6 +579,7 @@ def async_watch_first_table(
     hass: HomeAssistant,
     entry: LoxoneConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
+    platform: EntityPlatform,
 ) -> None:
     """Add the weather entity when the first weather table arrives for this entry (``weather.md`` §1).
 
@@ -580,28 +590,29 @@ def async_watch_first_table(
     evidence that the service delivers, so it is the only creation trigger, on every setup: no
     entity before this session's first table.
 
-    A registry record left by an earlier setup does not bring the entity back on its own: an
-    earlier build created the record from the section alone, and restoring it at setup kept the
-    owner's entity *unknown* for good (WP-P.25, owner 2026-12-25). Setup therefore removes this
-    entry's record before the watch is armed (unless a cleanup hold is in force,
-    :func:`.stale.cleanup_held`), so a Miniserver without weather data keeps no orphan. The first
-    table creates the entity again under the same unique id, and Home Assistant restores the
-    removed record's entity id, name, area and enabled state with it, so the history stays under
-    the same entity id. Once the entity exists it stays for the session: after a reconnect it is
-    *unknown* until the next table (§2).
+    A registry record left by an earlier setup does not bring the entity back on its own, but it
+    is **kept** (review P.25 blocker): it reserves the entity id, so the entity the first table
+    creates comes back under that id and its history stays joined, even if another entity asked
+    for the same name in between. Only a structure without the section proves there will be no
+    weather, and only then is the record removed (:func:`_forget_record`). A Miniserver that keeps
+    the section and never sends a table keeps the record without an entity; Home Assistant shows
+    it as no longer provided, and the user can delete it. Once the entity exists it stays for the
+    session: after a reconnect it is *unknown* until the next table (§2).
 
     The watch ends with the entry's unload; after the entity exists the callback is a no-op,
     because the entity owns its own subscription from ``async_added_to_hass`` on (§2). A table
-    that lands once this entry's weather platform is gone is dropped, not added to a dead
-    platform (:func:`_weather_platform_live`).
+    that lands once the weather platform that armed the watch is gone is dropped, not added to a
+    dead platform (:func:`_weather_platform_live`).
     """
     runtime = entry.runtime_data
     weather = WeatherServer.from_info(runtime.structure.weather_server)
     serial = runtime.serial
-    if weather is None or not serial:  # no section is no subscription (§1); the id is serial-bearing (§3)
+    if not serial:  # the id is serial-bearing (§3)
         return
     unique_id = unique_ids.new_id(serial, "-loxone_weather", unique_ids.HUB)
-    _remove_earlier_record(hass, entry, unique_id)
+    if weather is None:  # no section is no subscription (§1)
+        _forget_record(hass, entry, unique_id)
+        return
     added = False
 
     @callback
@@ -615,7 +626,7 @@ def async_watch_first_table(
         )
         if snapshot.kind not in (STREAM_ACTUAL, STREAM_FORECAST):
             return  # a weather table on another uuid is not this service's (§2)
-        if not _weather_platform_live(hass, entry):
+        if not _weather_platform_live(hass, entry, platform):
             return  # the platform this watch belongs to is gone; the next setup arms a fresh watch
         added = True
         async_add_entities([LoxoneWeather(entry, unique_id, weather, initial=snapshot)])
@@ -628,4 +639,4 @@ async def async_setup_entry(
 ) -> None:
     """Build this platform's entities from the registry, then watch for the first weather table."""
     await platform_setup.async_setup_platform(hass, entry, async_add_entities, Platform.WEATHER)
-    async_watch_first_table(hass, entry, async_add_entities)
+    async_watch_first_table(hass, entry, async_add_entities, async_get_current_platform())

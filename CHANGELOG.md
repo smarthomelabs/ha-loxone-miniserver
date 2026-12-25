@@ -27,8 +27,10 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 - A weather entity no longer stays *unknown* for good on a Miniserver that
   sends no weather data. After a restart or reload it appears with the first
-  weather table, under the same entity id; until then there is none, and an
-  entity an earlier version created without any weather data is removed.
+  weather table, under the same entity id and with its history; until then
+  Home Assistant lists it as no longer provided, and you can delete it on a
+  Miniserver that never sends weather data. A weather entity is removed
+  automatically once the Loxone program no longer has a weather service.
 
 - The **Miniserver replaced** repair shows **Failed to connect** and stays open
   when the Miniserver reports no serial, instead of ending with an

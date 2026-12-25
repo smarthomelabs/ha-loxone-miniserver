@@ -51,6 +51,7 @@ from homeassistant.components.weather.const import DATA_COMPONENT as WEATHER_COM
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import (
     EVENT_STATE_REPORTED,
+    STATE_UNAVAILABLE,
     STATE_UNKNOWN,
     Platform,
     UnitOfLength,
@@ -330,10 +331,10 @@ async def test_the_entity_returns_with_the_first_table_after_a_reload(
     loxone_harness: MiniserverHarness,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """A reload waits for the new session's first table (§1, WP-P.25): setup removes the record, so
-    there is no entity until a table arrives, and that table brings it back under the same entity
-    id, with the name the user gave it, and with its values. Never a duplicate: one entity on the
-    platform, and no unique-id error logged."""
+    """A reload waits for the new session's first table (§1, WP-P.25): there is no entity until a
+    table arrives, while the record stays and keeps the entity id (review P.25 blocker), and that
+    table brings the entity back under the same entity id, with the name the user gave it, and
+    with its values. Never a duplicate: one entity on the platform, and no unique-id error logged."""
     caplog.set_level(logging.ERROR)
     await _set_up(hass, mock_config_entry, setup_integration)
     actual = _table(ACTUAL_UUID, _entry(STAMP, weather_type=2, temperature=21.3))
@@ -345,12 +346,16 @@ async def test_the_entity_returns_with_the_first_table_after_a_reload(
     await hass.config_entries.async_reload(mock_config_entry.entry_id)
     await hass.async_block_till_done()
     assert mock_config_entry.state is ConfigEntryState.LOADED
-    assert _registered_id(hass) is None, "no table on this session yet, so no entity (§1)"
-    assert hass.states.get(entity_id) is None
+    assert _registered_id(hass) == entity_id, "the record stays while the session has said nothing"
+    placeholder = hass.states.get(entity_id)
+    assert placeholder is not None
+    assert (placeholder.state, placeholder.attributes.get("restored")) == (STATE_UNAVAILABLE, True), (
+        "no entity before this session's first table (§1): only Home Assistant's not-provided placeholder"
+    )
 
     loxone_harness.push_weather(actual)
     await wait_until(lambda: _condition(hass) == ATTR_CONDITION_SUNNY)
-    assert _entity_id(hass) == entity_id, "Home Assistant restores the removed record's entity id"
+    assert _entity_id(hass) == entity_id, "the kept record's entity id"
     restored = er.async_get(hass).async_get(entity_id)
     assert restored is not None
     assert restored.name == "Garden weather", "and the user's settings with it"
@@ -361,55 +366,92 @@ async def test_the_entity_returns_with_the_first_table_after_a_reload(
     assert _errors(caplog) == [], "no duplicate-add error logged"
 
 
-async def test_a_record_from_an_earlier_build_without_tables_is_removed_at_setup(
+async def test_a_record_of_an_earlier_setup_keeps_its_entity_id_until_the_first_table(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
     setup_integration: SetupIntegration,
     loxone_harness: MiniserverHarness,
 ) -> None:
-    """The owner's case of 2026-12-25 (WP-P.25): an earlier build created the weather record
-    from the section alone, and the Miniserver never sends a table. Setup removes the record
-    instead of restoring an entity that would stay *unknown* for good, and no orphan is left."""
+    """Review P.25 blocker: setup must not release the record of an earlier setup before the
+    session proves the entity is dead, and a section without tables proves nothing. Another entity
+    that asks for the same object id meanwhile gets another one, and the first table brings the
+    weather entity back under the record's entity id and registry id, so the recorder history
+    under that entity id stays the entity's."""
     mock_config_entry.add_to_hass(hass)
-    er.async_get(hass).async_get_or_create(
+    entities = er.async_get(hass)
+    record = entities.async_get_or_create(
         WEATHER_DOMAIN, DOMAIN, WEATHER_UID, config_entry=mock_config_entry, suggested_object_id="hub_weer"
     )
-    assert _registered_id(hass) == "weather.hub_weer"
+    assert record.entity_id == "weather.hub_weer"
 
     await _set_up(hass, mock_config_entry, setup_integration, platforms=[Platform.WEATHER, Platform.SENSOR])
     loxone_harness.push(SENTINEL_STATE, 3.5)
     await wait_until(lambda: _sentinel(hass) == "3.5")
+    assert _registered_id(hass) == "weather.hub_weer", "no table yet: the record is kept"
+    assert hass.states.get("weather.hub_weer") is None, "and no entity before the first table (§1)"
 
-    assert _registered_id(hass) is None, "the record is gone: no permanently unknown weather entity"
-    assert hass.states.async_entity_ids(WEATHER_DOMAIN) == []
+    rival = entities.async_get_or_create(WEATHER_DOMAIN, "template", "rival", suggested_object_id="hub_weer")
+    assert rival.entity_id != "weather.hub_weer", "the kept record reserves the entity id"
 
     loxone_harness.push_weather(_table(ACTUAL_UUID, _entry(STAMP, weather_type=2, temperature=21.3)))
     await wait_until(lambda: _condition(hass) == ATTR_CONDITION_SUNNY)
-    assert _entity_id(hass) == "weather.hub_weer", "a first table later still returns the same entity id"
+    restored = entities.async_get("weather.hub_weer")
+    assert restored is not None
+    assert (restored.unique_id, restored.id) == (WEATHER_UID, record.id), "same record, same entity id"
 
 
-async def test_a_held_cleanup_keeps_the_earlier_record(
+async def test_a_record_is_removed_when_the_structure_has_no_weather_section(  # noqa: PLR0913 - a second fake and its entry
     hass: HomeAssistant,
-    mock_config_entry: MockConfigEntry,
+    loxone_harness_factory: HarnessFactory,
+    loxone_fake_config_factory: FakeConfigFactory,
+    loxone_entry_factory: EntryFactory,
     setup_integration: SetupIntegration,
+    loxapp3_with: Loxapp3With,
+) -> None:
+    """Review P.25 minor: a structure without ``weatherServer`` is the proof that no weather
+    service is configured (§1), so the weather record of an earlier setup is removed at setup
+    instead of staying behind; the uuid sweep never judges this serial-bearing id."""
+    harness = await loxone_harness_factory(loxone_fake_config_factory(loxapp3_with()))  # no weatherServer
+    entry = loxone_entry_factory(harness)
+    entry.add_to_hass(hass)
+    er.async_get(hass).async_get_or_create(
+        WEATHER_DOMAIN, DOMAIN, WEATHER_UID, config_entry=entry, suggested_object_id="hub_weer"
+    )
+
+    await setup_integration(hass, entry, platforms=[Platform.WEATHER])
+
+    assert _registered_id(hass) is None, "no section: the earlier record goes"
+    assert hass.states.async_entity_ids(WEATHER_DOMAIN) == []
+
+
+async def test_a_held_cleanup_keeps_the_earlier_record(  # noqa: PLR0913 - a second fake and its entry
+    hass: HomeAssistant,
+    loxone_harness_factory: HarnessFactory,
+    loxone_fake_config_factory: FakeConfigFactory,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+    loxapp3_with: Loxapp3With,
 ) -> None:
     """While a takeover review holds every cleanup of the entry (``stale.cleanup_held``), the
-    weather record of an earlier setup stays where it is: the owner may be comparing it."""
-    mock_config_entry.add_to_hass(hass)
+    weather record of an earlier setup stays where it is even without a ``weatherServer``
+    section: the owner may be comparing it."""
+    harness = await loxone_harness_factory(loxone_fake_config_factory(loxapp3_with()))  # no weatherServer
+    entry = loxone_entry_factory(harness)
+    entry.add_to_hass(hass)
     er.async_get(hass).async_get_or_create(
-        WEATHER_DOMAIN, DOMAIN, WEATHER_UID, config_entry=mock_config_entry, suggested_object_id="hub_weer"
+        WEATHER_DOMAIN, DOMAIN, WEATHER_UID, config_entry=entry, suggested_object_id="hub_weer"
     )
     ir.async_create_issue(
         hass,
         DOMAIN,
-        f"takeover_review_{mock_config_entry.entry_id}",
+        f"takeover_review_{entry.entry_id}",
         is_fixable=False,
         severity=ir.IssueSeverity.WARNING,
         translation_key="takeover_review",
-        config_entry_id=mock_config_entry.entry_id,
+        config_entry_id=entry.entry_id,
     )
 
-    await _set_up(hass, mock_config_entry, setup_integration)
+    await setup_integration(hass, entry, platforms=[Platform.WEATHER])
 
     assert _registered_id(hass) == "weather.hub_weer", "a held cleanup removes nothing"
 
