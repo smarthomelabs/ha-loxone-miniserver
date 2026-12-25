@@ -124,6 +124,8 @@ members_from:
     # module that offers a store to the caller, so the parameter arrives with it.
     structure_store: 8
     _structure_changed: 4
+    # WP-P.25b: the entry keeps the latest weather table for a late weather platform.
+    weather_table: 22
   config_flow.py:
     # The DHCP step, the confirm step it hands over to, the probe port only they
     # use, the host update whose only caller is the DHCP step, the parameter
@@ -389,6 +391,7 @@ members_from:
     structure: 4
     serial: 5
     add_entities: 24
+    weather_table: 22
   commands.py:
     _LOGGER: 26
     # Light introduces builders that can raise an argument error (row 7).

@@ -197,6 +197,11 @@ def add_orphan(hass: HomeAssistant, entry: MockConfigEntry, uid: str) -> DeviceE
     registry = dr.async_get(hass)
     device = registry.async_get_or_create(config_entry_id=entry.entry_id, identifiers={(DOMAIN, uid)})
     er.async_get(hass).async_get_or_create(
-        Platform.SWITCH, DOMAIN, uid, config_entry=entry, suggested_object_id=f"orphan_{uid[-4:]}"
+        Platform.SWITCH,
+        DOMAIN,
+        uid,
+        config_entry=entry,
+        device_id=device.id,  # a stale record rides its device, as a real one does
+        suggested_object_id=f"orphan_{uid[-4:]}",
     )
     return device

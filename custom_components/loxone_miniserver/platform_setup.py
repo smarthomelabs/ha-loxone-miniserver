@@ -202,7 +202,7 @@ def async_remove_unplanned(hass: HomeAssistant, entry: LoxoneConfigEntry, plan: 
     An entity goes when its (platform, unique id) is such a row's and no planned
     row's; a device goes when it is such a row's device control, no planned
     entity rides it, and it carries no entity at all, disabled ones included
-    (``remove_config_entry_id``: the device belongs to this entry alone). An
+    (``async_remove_device``: the device belongs to this entry alone). An
     entity or device made by any other path is never touched.
 
     While the entry's cleanup is held (:func:`.stale.cleanup_held`: a wrapping
@@ -236,7 +236,9 @@ def async_remove_unplanned(hass: HomeAssistant, entry: LoxoneConfigEntry, plan: 
             continue
         if er.async_entries_for_device(entities, device.id, include_disabled_entities=True):
             continue
-        devices.async_update_device(device.id, remove_config_entry_id=entry.entry_id)
+        # Listed through this entry, and on 2026.11 a device has exactly one config entry: removing
+        # the device is what dropping that entry did (``remove_config_entry_id``, deprecated for 2027.8).
+        devices.async_remove_device(device.id)
 
 
 async def async_setup_platform(

@@ -564,7 +564,7 @@
     'last_changed': <ANY>,
     'last_reported': <ANY>,
     'last_updated': <ANY>,
-    'state': 'unknown',
+    'state': '21.0',
   })
 # ---
 # name: test_snapshot[sensor.hallway_air_handler_outdoor_temperature-entry]

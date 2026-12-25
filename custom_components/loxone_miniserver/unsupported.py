@@ -335,7 +335,9 @@ def _async_sweep_stale(hass: HomeAssistant, entry: LoxoneConfigEntry, keep: set[
             continue
         if er.async_entries_for_device(entities, device.id, include_disabled_entities=True):
             continue
-        devices.async_update_device(device.id, remove_config_entry_id=entry.entry_id)
+        # Listed through this entry, and on 2026.11 a device has exactly one config entry: removing
+        # the device is what dropping that entry did (``remove_config_entry_id``, deprecated for 2027.8).
+        devices.async_remove_device(device.id)
 
 
 async def async_setup_unsupported(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
