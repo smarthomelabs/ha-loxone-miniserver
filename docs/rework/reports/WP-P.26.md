@@ -395,3 +395,17 @@ Rows 1–3 and 5–29 exported at both `171efa4` and `d0feaba`. Row 4 had the sa
 The requested repository gates ran through `uv run --frozen --offline --no-sync`. The full custom suite requires loopback for the fake Miniserver, so the full-suite and coverage results at `d0feaba` are from the integrator. The all-files prek run was left to the integrator's commit hook.
 
 WP P.26 STATUS: DONE | head d0feaba (integrator commits) | PR 1 harness and repository gates passed, and the 29-row sweep matched the intended changes.
+
+## Recheck fix (integrator)
+
+The P.26b recheck (Opus) found that the widened guard accepted any statement
+directly before a plain return, so a `!` marker on the live `if` in
+`hub_model` silently cut it. The before-return form now only accepts an `if`
+without `else` whose body only assigns attributes of the name the following
+return returns (the room-suggestion shape in `devices.py`). Four negative
+cases, including the `hub_model` shape, fail without the narrowing and pass
+with it; the probe on a scratch copy is rejected by `build_custom.py --check`.
+
+STEP 6 READY: core export: accept a fallback before a return only as an attribute-only if
+
+A marker directly before a plain return could cut live control flow at the end of any function. Restrict that form to an if without else that only sets attributes of the returned name, which is the one shape it exists for, and test the rejected shapes in both cut paths.
