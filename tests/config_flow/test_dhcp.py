@@ -15,11 +15,11 @@ from aioloxone.testing import Fault
 from custom_components.loxone_miniserver._core import config_flow
 from custom_components.loxone_miniserver.const import DOMAIN
 from homeassistant.config_entries import SOURCE_DHCP, SOURCE_IGNORE
-from homeassistant.const import CONF_HOST, CONF_PORT, CONF_SSL
+from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_SSL, CONF_USERNAME
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 from pytest_homeassistant.common import MockConfigEntry
-from tests.config_flow.conftest import address, submit
+from tests.config_flow.conftest import address, marker, submit
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -66,6 +66,8 @@ async def test_new_miniserver_is_confirmed_with_credentials_only(
     config = loxone_harness.fake.config
     result = await submit(hass, result["flow_id"], {"username": config.username, "password": "wrong"})
     assert result["errors"] == {"base": "invalid_auth"}
+    assert marker(result, CONF_USERNAME).description == {"suggested_value": config.username}
+    assert marker(result, CONF_PASSWORD).description is None
     result = await submit(hass, result["flow_id"], {"username": config.username, "password": config.credential})
 
     assert result["type"] is FlowResultType.CREATE_ENTRY

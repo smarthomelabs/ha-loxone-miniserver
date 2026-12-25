@@ -3,6 +3,7 @@
 from typing import Any
 from unittest.mock import Mock, PropertyMock, patch
 
+import probatio
 import pytest
 from aioloxone import ConnectionState, TokenData
 from aioloxone.testing import FakeClient, Fault
@@ -25,6 +26,7 @@ from .conftest import (
     MINISERVER_SERIAL,
     FakeDevice,
     SessionSeam,
+    marker,
     reauth_flows,
     setup_entry,
     submit,
@@ -116,10 +118,14 @@ async def test_reauth_replaces_password_and_token_and_reloads(
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "reauth_confirm"
     assert [str(key) for key in result["data_schema"].schema] == [CONF_PASSWORD]
+    assert marker(result, CONF_PASSWORD).description is None
+    assert isinstance(marker(result, CONF_PASSWORD).default, probatio.Undefined)
     assert result["description_placeholders"][CONF_USERNAME] == entry.data[CONF_USERNAME]
 
     result = await submit(hass, result["flow_id"], {CONF_PASSWORD: "still-wrong"})
     assert result["errors"] == {"base": "invalid_auth"}
+    assert marker(result, CONF_PASSWORD).description is None
+    assert isinstance(marker(result, CONF_PASSWORD).default, probatio.Undefined)
 
     with _issued_token():
         result = await submit(hass, result["flow_id"], {CONF_PASSWORD: FAKE_PASSWORD})

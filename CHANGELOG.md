@@ -10,6 +10,9 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Fixed
 
+- Use Home Assistant's suggested values to refill connection forms. Password
+  fields open empty when shown again.
+
 - The **Miniserver replaced** repair shows **Failed to connect** and stays open
   when the Miniserver reports no serial, instead of ending with an
   untranslated error.

@@ -62,6 +62,8 @@ visualise" flag) is ignored entirely: no sensor, no device.
 
 Go to **Settings → Devices & services → Add integration** and search for "Loxone Miniserver". The integration connects and logs in before it saves anything, so a wrong address or password is reported on the form, not later.
 
+After a failed attempt, the form retains the connection settings and username you entered. Enter the password again when you retry.
+
 | Field | Meaning |
 |---|---|
 | Host | Enter the Miniserver's host or IP address. For HTTPS, use its dynamic DNS name. The certificate is issued for the name. |
