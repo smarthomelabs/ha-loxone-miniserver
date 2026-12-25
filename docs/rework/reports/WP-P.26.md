@@ -409,3 +409,11 @@ with it; the probe on a scratch copy is rejected by `build_custom.py --check`.
 STEP 6 READY: core export: accept a fallback before a return only as an attribute-only if
 
 A marker directly before a plain return could cut live control flow at the end of any function. Restrict that form to an if without else that only sets attributes of the returned name, which is the one shape it exists for, and test the rejected shapes in both cut paths.
+
+Recheck 2 (Opus): MERGE, with one minor applied: the before-return form also
+refuses a call or await anywhere in the statement and a returned `self`. Two
+new negative cases fail without that check and pass with it.
+
+STEP 7 READY: core export: refuse calls and self state in a before-return fallback
+
+A misplaced marker on an attribute-only if could still drop a call, an await or a state change on self. Refuse those shapes too; the room suggestion only reads attributes and still qualifies.
