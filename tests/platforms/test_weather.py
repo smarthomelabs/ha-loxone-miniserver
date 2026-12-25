@@ -478,6 +478,55 @@ async def test_a_table_before_the_weather_platform_is_set_up_is_not_lost(
     assert _state(hass).attributes["temperature"] == 21.3
 
 
+async def test_an_unrelated_table_does_not_replace_the_retained_one(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """Review P.25 recheck major: the entry keeps only a table on one of the section's two
+    streams. A table on another uuid that lands after a valid one does not replace it, so the
+    weather platform set up later still appears with the valid reading."""
+    await _set_up(hass, mock_config_entry, setup_integration, platforms=[Platform.SENSOR])
+    loxone_harness.push_weather(_table(ACTUAL_UUID, _entry(STAMP, weather_type=2, temperature=21.3)))
+    loxone_harness.push_weather(_table(UNRELATED_UUID, _entry(STAMP, temperature=99.9)))
+    loxone_harness.push(SENTINEL_STATE, 3.5)  # same socket: both tables have landed before it
+    await wait_until(lambda: _sentinel(hass) == "3.5")
+
+    await hass.config_entries.async_forward_entry_setups(mock_config_entry, [Platform.WEATHER])
+    await hass.async_block_till_done()
+
+    assert _condition(hass) == ATTR_CONDITION_SUNNY, "the valid table created the entity"
+    assert _state(hass).attributes["temperature"] == 21.3
+
+
+async def test_a_table_of_a_lost_connection_is_not_retained(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """Review P.25 recheck major: the retained table belongs to the connection that delivered
+    it. After a reconnect a weather platform set up before any new table creates nothing, rather
+    than publishing the old connection's reading as current (``foundation.md`` §3)."""
+    await _set_up(hass, mock_config_entry, setup_integration, platforms=[Platform.SENSOR])
+    runtime = mock_config_entry.runtime_data
+    loxone_harness.push_weather(_table(ACTUAL_UUID, _entry(STAMP, weather_type=2, temperature=21.3)))
+    loxone_harness.push(SENTINEL_STATE, 3.5)
+    await wait_until(lambda: _sentinel(hass) == "3.5")
+
+    loxone_harness.inject(Fault.DROP_TCP)
+    await wait_for_connection(runtime.session, ConnectionState.RECONNECTING)
+    await wait_for_connection(runtime.session, ConnectionState.CONNECTED)
+    await hass.config_entries.async_forward_entry_setups(mock_config_entry, [Platform.WEATHER])
+    await hass.async_block_till_done()
+
+    assert _registered_id(hass) is None, "no table on this connection yet: no entity"
+
+    loxone_harness.push_weather(_table(ACTUAL_UUID, _entry(STAMP, weather_type=2, temperature=18.0)))
+    await wait_until(lambda: _state(hass).attributes.get("temperature") == 18.0)
+
+
 async def test_a_table_that_arrives_after_the_platform_is_gone_adds_no_entity(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,

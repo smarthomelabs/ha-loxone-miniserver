@@ -37,7 +37,8 @@ class LoxoneRuntime:
     structure_watch: StructureWatch | None = None  # feature: dynamic
     message_center_sensors: dict[str, MessageCenterSensorView] = field(default_factory=dict)  # feature: coordinator
     covers: dict[str, LoxoneCover] = field(default_factory=dict)  # feature: cover
-    #: The latest weather table of this session, for a weather platform set up after it arrived.
+    #: The latest table on the structure's weather streams on the current connection, for a weather
+    #: platform set up after it arrived; ``None`` again once the connection goes.
     weather_table: WeatherEvent | None = None
 
 

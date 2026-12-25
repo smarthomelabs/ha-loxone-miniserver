@@ -17,6 +17,7 @@ from aioloxone import (
     TokenData,
     WeatherEvent,  # feature: weather_table
 )
+from aioloxone.controls.weather import WeatherServer  # feature: weather_table
 from homeassistant.const import CONF_PASSWORD, CONF_SSL, CONF_USERNAME, CONF_VERIFY_SSL
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -116,7 +117,7 @@ class SessionEvents:
         if isinstance(event, StructureChanged) and (runtime := self.runtime) is not None:  # feature: _structure_changed
             self._structure_changed(runtime, event)
         if isinstance(event, WeatherEvent) and (runtime := self.runtime) is not None:  # feature: weather_table
-            runtime.weather_table = event  # feature: weather_table
+            self._retain_weather_table(runtime, event)  # feature: weather_table
 
     def _token_changed(self, event: TokenChanged) -> None:
         """Persist the refreshed token without reloading the entry."""
@@ -132,6 +133,8 @@ class SessionEvents:
         if connected == runtime.connected:
             return
         runtime.connected = connected
+        if not connected:  # feature: weather_table
+            runtime.weather_table = None  # a retained table is this connection's, never the next one's
         if connected and self._loss_logged:
             self._loss_logged = False
             _LOGGER.info("The connection to the Miniserver (entry %s) is back", self._entry.entry_id)
@@ -142,6 +145,16 @@ class SessionEvents:
                 self._entry.entry_id,
             )
         async_dispatcher_send(self._hass, signal_connection(self._entry.entry_id), connected)
+
+    def _retain_weather_table(self, runtime: LoxoneRuntime, event: WeatherEvent) -> None:  # feature: weather_table
+        """Keep a table on one of the structure's two weather streams for a late weather platform.
+
+        A table on any other uuid is not the weather service's, so it never replaces one that is
+        (review P.25 recheck major); the kept table is dropped when the connection goes.
+        """
+        weather = WeatherServer.from_info(runtime.structure.weather_server)
+        if weather is not None and weather.stream_of(event.uuid) is not None:
+            runtime.weather_table = event
 
     def _start_reauth(self) -> None:
         """Start reauthentication if it is not already in progress."""
