@@ -1885,18 +1885,29 @@ def _deprecated_undefined_uses(source: bytes) -> list[tuple[int, str]]:
     return found
 
 
-@pytest.mark.parametrize("pr", [1, 24, 29])
-def test_real_core_exports_avoid_deprecated_undefined_imports(pr: int) -> None:
-    """The Core component and tests use neither deprecated Home Assistant sentinel alias."""
-    export = exporter.build_export(REPO_ROOT, pr, with_closure=True)
+def _assert_no_deprecated_undefined(*file_sets: dict[str, bytes]) -> None:
+    """Check every Python source in the supplied build output."""
     deprecated_uses = [
         (name, line, symbol)
-        for files in (export.component, export.tests)
+        for files in file_sets
         for name, content in files.items()
         if name.endswith(".py")
         for line, symbol in _deprecated_undefined_uses(content)
     ]
     assert not deprecated_uses
+
+
+@pytest.mark.parametrize("pr", [1, 24, 29])
+def test_real_core_exports_avoid_deprecated_undefined_imports(pr: int) -> None:
+    """The Core component and tests use neither deprecated Home Assistant sentinel alias."""
+    export = exporter.build_export(REPO_ROOT, pr, with_closure=True)
+    _assert_no_deprecated_undefined(export.component, export.tests)
+
+
+def test_custom_build_avoids_deprecated_undefined_imports() -> None:
+    """The custom build, including the takeover overlay, uses neither deprecated alias."""
+    builder = load_script("build_custom")
+    _assert_no_deprecated_undefined(builder.build_tree(REPO_ROOT))
 
 
 def _statements_after_returns(files: dict[str, bytes]) -> list[tuple[str, int]]:

@@ -30,6 +30,9 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 - Remove unreachable fallbacks from Core exports and the custom build.
 
+- Remove Home Assistant's deprecated `UNDEFINED` alias from takeover and
+  rollback.
+
 - Explain the Miniserver's MAC connection in the first Core export, use the
   device registry's default for unset area suggestions, and simplify the Core
   connection form and setup logic.
