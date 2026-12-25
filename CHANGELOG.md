@@ -19,6 +19,9 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   answering that the integration rejected it; such devices are also removed
   automatically at startup.
 
+- Device cleanup no longer uses a Home Assistant device-registry option that is
+  deprecated for 2027.8, so Home Assistant 2026.12 logs no warning for it.
+
 - A weather entity no longer stays *unknown* for good on a Miniserver that
   sends no weather data. After a restart or reload it appears with the first
   weather table, under the same entity id; until then there is none, and an
