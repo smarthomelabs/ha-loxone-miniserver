@@ -5,7 +5,7 @@ import asyncio
 import logging
 from typing import TYPE_CHECKING, cast
 
-from aioloxone import LoxoneAuthError, LoxoneError, LoxoneUnsupportedError
+from aioloxone import ErrorReason, LoxoneAuthError, LoxoneError, LoxoneUnsupportedError
 from aioloxone.structure import MINIMUM_SUPPORTED_FIRMWARE
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import config_validation as cv
@@ -16,7 +16,6 @@ from .. import extension, features
 from ..const import CONF_TOKEN, CONFIG_ENTRY_MINOR_VERSION, CONFIG_ENTRY_VERSION, DOMAIN, PLATFORMS
 from ..devices import AREA_STORE_VERSION, area_store_key, async_setup_control_devices, hub_device_info
 from ..entry import (
-    FIRMWARE_BELOW_FLOOR,
     KILL_TOKEN_TIMEOUT,
     SessionEvents,
     async_run_session,
@@ -138,7 +137,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
             if key == "user_disabled":
                 raise ConfigEntryAuthFailed(translation_domain=DOMAIN, translation_key="user_disabled") from err
             raise ConfigEntryAuthFailed(translation_domain=DOMAIN, translation_key="invalid_auth") from err
-        if isinstance(err, LoxoneUnsupportedError) and err.reason == FIRMWARE_BELOW_FLOOR:
+        if isinstance(err, LoxoneUnsupportedError) and err.reason == ErrorReason.FIRMWARE_BELOW_FLOOR:
             features.firmware_refused(hass, entry)  # feature: features
             floor = ".".join(str(part) for part in MINIMUM_SUPPORTED_FIRMWARE)
             raise FirmwareUnsupportedError(floor) from err
