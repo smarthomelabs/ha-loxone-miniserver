@@ -398,13 +398,12 @@ members_from:
     loxone_command: 7
     # M2 #10 (WP P.23b), reshaped in P.23b2 Major 2: the visualisation-password
     # path (the parameter, the marked secured branch and its helper, its two
-    # error keys and the library's refusal word) ships with the alarm panel
+    # error keys) ships with the alarm panel
     # that supplies a code (row 12). The unverified-write signal ships with
     # the coordinator that listens for it (row 26).
     secured_code: 12
     _send_secured: 12
     wrong_code_key: 12
-    SECURED_CONTROL: 12
     on_unverified: 26
     signal_unverified: 26
 

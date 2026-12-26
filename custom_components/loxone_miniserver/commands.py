@@ -42,7 +42,7 @@ type CommandErrorKey = Literal[
     "control_read_only",
     "invalid_code",  # feature: wrong_code_key
     "not_connected",
-    "secured_code_required",  # feature: SECURED_CONTROL
+    "secured_code_required",  # feature: secured_code
     "secured_code_wrong",  # feature: wrong_code_key
 ]
 
@@ -105,10 +105,10 @@ def translate_error(  # noqa: PLR0911 - one branch per contract error class
         return _error("command_timeout")
     if isinstance(err, LoxoneConnectionError):
         return _error("not_connected")
-    if (  # feature: SECURED_CONTROL
+    if (  # feature: secured_code
         isinstance(err, LoxoneUnsupportedError) and err.reason == ErrorReason.SECURED_CONTROL
     ):
-        return _error("secured_code_required", validation=True)  # feature: SECURED_CONTROL
+        return _error("secured_code_required", validation=True)  # feature: secured_code
     return _error("command_failed")
 
 
