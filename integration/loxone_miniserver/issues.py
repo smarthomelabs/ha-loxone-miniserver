@@ -180,7 +180,7 @@ def async_raise_sys_info_refused(hass: HomeAssistant, entry: LoxoneConfigEntry) 
     _create(hass, entry, _issue_id("sys_info_refused", entry), "sys_info_refused")
 
 
-def issue_worthy_severity(severity: int) -> bool:
+def issue_worthy_severity(severity: Severity) -> bool:
     """Whether a Message Center entry's severity earns a repair issue.
 
     [I] which severities deserve an issue is ours (``sensor.md`` §7) and waits
@@ -245,7 +245,7 @@ async def async_run_issue_checks(hass: HomeAssistant, entry: LoxoneConfigEntry, 
             async_raise_sys_info_refused(hass, entry)
         if state.message_entries_checked:
             for message in state.message_entries:
-                if not message.is_historic and issue_worthy_severity(message.severity):
+                if not message.is_historic and issue_worthy_severity(message.severity_class):
                     _create(
                         hass,
                         entry,
