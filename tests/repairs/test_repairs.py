@@ -42,13 +42,14 @@ if TYPE_CHECKING:
 P: Final = "00000000-0000-0000-000000000000"
 MESSAGE_CENTER, MESSAGE_CENTER_CHANGED = P + "d151", P + "d152"
 
-#: One open critical entry (mirrors), one open warning (below the mirror's
-#: threshold) and one historic one (counted out) — the same synthetic set
+#: One open error entry (mirrors), two open warnings (below the mirror's
+#: threshold; raw severity 2 is still a warning) and one historic one (counted out) — the same synthetic set
 #: B.6's sensor tests answer with.
 ENTRIES: Final[dict[str, list[dict[str, Any]]]] = {
     "entries": [
         {"entryUuid": "e1", "severity": 3, "title": "Battery", "timestamps": [1], "isHistoric": False},
         {"entryUuid": "e2", "severity": 1, "title": "Info", "timestamps": [1], "isHistoric": False},
+        {"entryUuid": "e4", "severity": 2, "title": "Update", "timestamps": [1], "isHistoric": False},
         {"entryUuid": "e3", "severity": 5, "title": "Gone", "timestamps": [1], "isHistoric": True},
     ]
 }
@@ -321,6 +322,7 @@ async def test_the_mirror_uses_the_sensor_entries_and_never_polls(
     # the warning entry and the historic one never mirror
     assert f"message_center.{mock_config_entry.entry_id}:e2" not in live
     assert f"message_center.{mock_config_entry.entry_id}:e3" not in live
+    assert f"message_center.{mock_config_entry.entry_id}:e4" not in live
 
     entries["entries"].clear()  # the owner resolved the entry in the Message Center
     loxone_harness.push(MESSAGE_CENTER_CHANGED, 200.0)

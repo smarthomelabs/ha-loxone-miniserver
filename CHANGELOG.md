@@ -10,6 +10,10 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Fixed
 
+- A Message Center warning with raw severity 2 no longer opens a repair issue:
+  repair issues now follow aioloxone's severity class, so only errors and
+  critical entries mirror.
+
 - Use Home Assistant's suggested values to refill connection forms.
 
 - A ventilation without an indoor sensor no longer gets an indoor temperature
