@@ -47,6 +47,7 @@ from typing import TYPE_CHECKING, Any, Final, Literal, cast
 import probatio
 from aioloxone import (
     Command,
+    ErrorReason,
     LoxoneArgumentError,
     LoxoneConnectionError,
     LoxoneError,
@@ -146,11 +147,11 @@ def _translate_service_error(  # noqa: PLR0911 - one branch per contract error c
     if isinstance(err, LoxoneArgumentError):
         return ServiceValidationError(translation_domain=DOMAIN, translation_key="command_value_invalid")
     if isinstance(err, LoxoneLockedError):
-        key = "control_locked" if err.reason == "jLocked" else "control_read_only"
+        key = "control_locked" if err.reason == ErrorReason.J_LOCKED else "control_read_only"
         return ServiceValidationError(translation_domain=DOMAIN, translation_key=key)
     if isinstance(err, LoxoneSecuredCodeError):
         return _fail("secured_command_invalid_code")
-    if isinstance(err, LoxoneUnsupportedError) and err.reason == "secured-control":
+    if isinstance(err, LoxoneUnsupportedError) and err.reason == ErrorReason.SECURED_CONTROL:
         return ServiceValidationError(translation_domain=DOMAIN, translation_key="secured_code_required")
     if isinstance(err, LoxoneTimeoutError):
         return _fail("command_timeout")

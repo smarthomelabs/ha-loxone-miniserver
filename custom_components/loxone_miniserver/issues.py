@@ -32,9 +32,9 @@ cleanup (B.25) and ``user_rights``: a rights repair is gated on
 the raw ``token_rights`` (CG-F12-4), the rights picture is diagnostics
 content only, never an issue.
 
-``firmware_unsupported`` is raised by ``entry.py`` when ``connect()`` refuses
+``firmware_unsupported`` is raised during entry setup when ``connect()`` refuses
 the device: the library's pre-connect floor check (CG-F12-6, landed) raises
-``LoxoneUnsupportedError(reason="firmware-below-floor")`` against the corrected
+``LoxoneUnsupportedError(reason=ErrorReason.FIRMWARE_BELOW_FLOOR)`` against the corrected
 constant (10.2 [D — library ``auth.md`` §4.9 / SR-2.3]), so the integration
 keeps no floor of its own and raises this repair from that signal.
 """

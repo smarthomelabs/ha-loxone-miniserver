@@ -5,6 +5,7 @@ import logging
 from typing import TYPE_CHECKING, Final, Literal, cast
 
 from aioloxone import (
+    ErrorReason,
     LoxoneArgumentError,
     LoxoneCommandError,
     LoxoneConnectionError,
@@ -19,7 +20,7 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.util.signal_type import SignalType
 
-from .const import DOMAIN, LOCK_STATE_NAME
+from .const import DOMAIN
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Coroutine
@@ -41,12 +42,9 @@ type CommandErrorKey = Literal[
     "control_read_only",
     "invalid_code",  # feature: wrong_code_key
     "not_connected",
-    "secured_code_required",  # feature: SECURED_CONTROL
+    "secured_code_required",  # feature: secured_code
     "secured_code_wrong",  # feature: wrong_code_key
 ]
-
-#: The library's refusal reason for a secured control sent a plain command.
-SECURED_CONTROL: Final = "secured-control"
 
 
 def signal_unverified(entry_id: str) -> SignalType[LoxoneEntity, Command, CommandResult]:
@@ -94,7 +92,7 @@ def translate_error(  # noqa: PLR0911 - one branch per contract error class
 ) -> HomeAssistantError:
     """Map a library error to its translated Home Assistant error."""
     if isinstance(err, LoxoneLockedError):
-        if entity.lock_state.is_locked or err.reason == LOCK_STATE_NAME:
+        if entity.lock_state.is_locked or err.reason == ErrorReason.J_LOCKED:
             return _locked_error(entity)
         return _error("control_read_only", validation=True)
     if isinstance(err, LoxoneArgumentError):
@@ -107,8 +105,10 @@ def translate_error(  # noqa: PLR0911 - one branch per contract error class
         return _error("command_timeout")
     if isinstance(err, LoxoneConnectionError):
         return _error("not_connected")
-    if isinstance(err, LoxoneUnsupportedError) and err.reason == SECURED_CONTROL:  # feature: SECURED_CONTROL
-        return _error("secured_code_required", validation=True)  # feature: SECURED_CONTROL
+    if (  # feature: secured_code
+        isinstance(err, LoxoneUnsupportedError) and err.reason == ErrorReason.SECURED_CONTROL
+    ):
+        return _error("secured_code_required", validation=True)  # feature: secured_code
     return _error("command_failed")
 
 

@@ -221,6 +221,8 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ### Changed
 
+- Use aioloxone’s `ErrorReason` for library error mappings (requires aioloxone 0.3.0).
+
 - Core pull request 1 answers reauthentication (WP P.23b, core review B3,
   owner decision): `docs/core/export-map.yaml` schedules `async_step_reauth`,
   `async_step_reauth_confirm` and `_without_token` on row 1, because setup and

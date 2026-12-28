@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any, Final, cast, override
 
 import probatio
 from aioloxone import (
+    ErrorReason,
     LoxoneAuthError,
     LoxoneConnectionError,
     LoxoneError,
@@ -56,7 +57,6 @@ from .const import (
     TOKEN_DATA_KEYS,
 )
 from .devices import miniserver_url
-from .entry import FIRMWARE_BELOW_FLOOR
 from .runtime import auth_failure_ledger
 from .serial import same_serial
 
@@ -73,9 +73,6 @@ _LOGGER = logging.getLogger(__name__)
 #: The port the DHCP step probes: a DHCP advertisement carries an address, not
 #: a port, and the Miniserver's web server listens on plain HTTP 80 by default.
 DHCP_PROBE_PORT: Final = 80
-
-#: The probe uses this reason for a missing serial or firmware version.
-PROBE_UNPARSABLE: Final = "probe-reply-unparsable"
 
 NO_SERIAL: Final = "no_serial"
 
@@ -323,7 +320,7 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
             except AbortFlow:
                 raise
             except LoxoneError as err:
-                if isinstance(err, LoxoneConnectionError) and err.reason == PROBE_UNPARSABLE:
+                if isinstance(err, LoxoneConnectionError) and err.reason == ErrorReason.PROBE_REPLY_UNPARSABLE:
                     raise AbortFlow(NO_SERIAL) from err
                 return None, {"base": _library_error_key(err)}
             except Exception:
@@ -395,7 +392,7 @@ def _library_error_key(err: LoxoneError) -> str:
     for kind, key in _AUTH_ERROR_KEYS:
         if isinstance(err, kind):
             return key
-    if isinstance(err, LoxoneUnsupportedError) and err.reason == FIRMWARE_BELOW_FLOOR:
+    if isinstance(err, LoxoneUnsupportedError) and err.reason == ErrorReason.FIRMWARE_BELOW_FLOOR:
         return "firmware_unsupported"
     return "cannot_connect"
 

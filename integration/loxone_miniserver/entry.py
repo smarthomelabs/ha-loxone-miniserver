@@ -39,9 +39,6 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
-#: The probe refusal reason for firmware below the library's minimum.
-FIRMWARE_BELOW_FLOOR: Final = "firmware-below-floor"
-
 #: Bound the wait for token revocation when the Miniserver is unreachable.
 KILL_TOKEN_TIMEOUT: Final = 30.0
 
