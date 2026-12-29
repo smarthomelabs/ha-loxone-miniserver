@@ -49,6 +49,7 @@ import probatio
 from aioloxone import MiniserverClient
 from homeassistant.components.repairs import RepairsFlow
 from homeassistant.const import CONF_PASSWORD, CONF_SSL, CONF_USERNAME, CONF_VERIFY_SSL
+from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -58,14 +59,13 @@ from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, Tex
 from .config_flow import _FIRMWARE_PLACEHOLDER, _flow_error, _without_token
 from .const import DEFAULT_SSL, DEFAULT_VERIFY_SSL, DOMAIN
 from .devices import miniserver_url
-from .entry import async_discard_token, async_revoke_stored, probe
+from .entry import async_discard_token, probe, schedule_token_cleanup
 from .issues import ISSUE_DATA_ENTRY_ID, ISSUE_KEY_REPLACED
 from .repairs import IssueData, register_fix_flow
 from .runtime import auth_failure_ledger
 from .serial import same_serial
 
 if TYPE_CHECKING:
-    from aioloxone import TokenData
     from homeassistant.components.repairs.models import RepairsFlowResult
     from homeassistant.core import HomeAssistant
 
@@ -173,7 +173,6 @@ class MiniserverReplacedFixFlow(RepairsFlow):
         password = str(user_input[CONF_PASSWORD])
         data = {**_without_token(entry.data), CONF_PASSWORD: password}
         session: MiniserverClient | None = None
-        token: TokenData | None = None
         serial = ""
         try:
             use_tls = bool(data.get(CONF_SSL, DEFAULT_SSL))
@@ -199,29 +198,35 @@ class MiniserverReplacedFixFlow(RepairsFlow):
             if session.probe is None or not same_serial(serial, session.probe.serial):
                 await async_discard_token(session)
                 return self._confirm_form(entry, "cannot_connect")
-            token = session.token
         except Exception as err:  # noqa: BLE001 - mapped (and the unexpected logged) by _flow_error
             return self._confirm_form(entry, _flow_error(err))
+        else:
+            result = await self._async_finish(entry, serial, data, session)
         finally:
             if session is not None:
                 await session.close()
-        return await self._async_finish(entry, serial, data, token)
+        if result["type"] is FlowResultType.CREATE_ENTRY:
+            await self.hass.config_entries.async_reload(entry.entry_id)
+        return result
 
     async def _async_finish(
-        self, entry: LoxoneConfigEntry, serial: str, data: dict[str, Any], token: TokenData | None
+        self, entry: LoxoneConfigEntry, serial: str, data: dict[str, Any], session: MiniserverClient
     ) -> RepairsFlowResult:
-        """Recheck ownership after login and cleanup, before changing any registry."""
+        """Recheck ownership after login, before changing any registry."""
+        token = session.token
         mapping = token.to_mapping() if token is not None else {}
-        if same_serial(serial, entry.unique_id):
-            await async_revoke_stored(self.hass, entry, replacement=mapping)
         if self._entry() is not entry:
+            await async_discard_token(session)
             return self.async_abort(reason="entry_not_found")
-        if not same_serial(serial, entry.unique_id):
+        previous = entry.data if same_serial(serial, entry.unique_id) else None
+        if previous is None:
             if _entry_with_serial(self.hass, serial) is not None:
+                await async_discard_token(session)
                 return self.async_abort(reason="already_configured", description_placeholders={"new_serial": serial})
             await async_adopt_serial(self.hass, entry, serial)
         self.hass.config_entries.async_update_entry(entry, data={**data, **mapping})
-        await self.hass.config_entries.async_reload(entry.entry_id)
+        if previous is not None:
+            schedule_token_cleanup(self.hass, entry, previous)
         return self.async_create_entry(title="", data={})
 
 

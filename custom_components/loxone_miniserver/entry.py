@@ -38,13 +38,21 @@ from .serial import same_serial
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
-    from typing import Any
+    from typing import Any, Protocol
 
     from aiohttp import ClientSession
     from aioloxone import SessionEvent, StructureStore
     from homeassistant.core import HomeAssistant
 
     from .exceptions import AuthFailureKey
+
+    class _TokenOnlySessionFactory(Protocol):
+        """Construct a session with no password fallback or shared failure ledger."""
+
+        def __call__(
+            self, http: ClientSession, url: str, /, *, user: str, ssl: bool | None, token: TokenData
+        ) -> MiniserverClient: ...
+
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -54,11 +62,9 @@ KILL_TOKEN_TIMEOUT: Final = 30.0
 
 def same_origin(base: URL, candidate: URL) -> bool:
     """Compare HTTP origins including effective ports, excluding embedded credentials."""
-    return candidate.user is None and (base.scheme, base.raw_host, base.port) == (
-        candidate.scheme,
-        candidate.raw_host,
-        candidate.port,
-    )
+    if candidate.user is not None or candidate.password is not None:
+        return False
+    return (base.scheme, base.raw_host, base.port) == (candidate.scheme, candidate.raw_host, candidate.port)
 
 
 async def probe(http: ClientSession, url: str, *, ssl: bool | None, discovery: bool = False) -> ApiKeyInfo:
@@ -141,37 +147,67 @@ async def async_discard_token(session: MiniserverClient) -> None:
         _LOGGER.debug("Could not revoke the unused Miniserver token")
 
 
+# aioloxone 0.3.0 requires a password and retries it on token refusal.
+# Leave this unset until the library offers a token-only session factory.
+TOKEN_ONLY_SESSION: _TokenOnlySessionFactory | None = None
+
+
+@callback
+def schedule_token_cleanup(hass: HomeAssistant, entry: LoxoneConfigEntry, previous: Mapping[str, Any]) -> None:
+    """Use the verified, updated endpoint without holding up the form or sharing the entry's ledger."""
+    if previous.get(CONF_PASSWORD) != entry.data.get(CONF_PASSWORD) or TOKEN_ONLY_SESSION is None:
+        return
+    # The reload immediately unloads entry tasks. This bounded task must survive it.
+    hass.async_create_background_task(
+        async_revoke_stored(hass, entry, previous=previous, budget=5.0),
+        name="Revoke superseded Miniserver token",
+    )
+
+
 async def async_revoke_stored(
     hass: HomeAssistant,
     entry: LoxoneConfigEntry,
     *,
-    replacement: Mapping[str, Any] | None = None,
+    previous: Mapping[str, Any] | None = None,
     budget: float = KILL_TOKEN_TIMEOUT,
 ) -> None:
-    """Revoke only a live, superseded token, and only on the entry's own box."""
-    old = _stored_token(entry.data)
-    if old is None or old.valid_until <= loxone_time_to_2009_epoch(datetime.now(UTC)):
-        return
-    if replacement is not None and replacement.get(CONF_TOKEN) == old.token:
-        return
-    session = build_session(hass, entry)
+    """Revoke a live token on its own Miniserver without a password login."""
     try:
-        async with asyncio.timeout(budget):
-            identity = await async_probe_entry(hass, entry.data)
-            if not same_serial(identity.serial, entry.unique_id):
+        async with asyncio.timeout(budget) as timeout:
+            data = entry.data
+            serial = entry.unique_id
+            old = _stored_token(previous if previous is not None else data)
+            replacement = data.get(CONF_TOKEN) if previous is not None else None
+            if TOKEN_ONLY_SESSION is None or old is None or old.token == replacement:
                 return
-            await session.connect()
-            if (
-                session.probe is not None
-                and same_serial(session.probe.serial, entry.unique_id)
-                and session.token is not None
-                and session.token.token == old.token
-            ):
-                await session.kill_token()
-    except (LoxoneError, TimeoutError) as err:
+            if old.valid_until <= loxone_time_to_2009_epoch(datetime.now(UTC)):
+                return
+            identity = await async_probe_entry(hass, data)
+            if not same_serial(identity.serial, serial):
+                return
+            session = TOKEN_ONLY_SESSION(
+                async_get_clientsession(hass, verify_ssl=bool(data.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL))),
+                str(miniserver_url(data)),
+                user=data[CONF_USERNAME],
+                ssl=None if data.get(CONF_SSL, DEFAULT_SSL) else False,
+                token=old,
+            )
+            try:
+                await session.connect()
+                if (
+                    session.probe is not None
+                    and same_serial(session.probe.serial, serial)
+                    and session.token is not None
+                    and session.token.token != replacement
+                ):
+                    await session.kill_token()
+            finally:
+                # A timeout during connect or kill has already fired its cancellation.
+                # Reuse the same deadline so close cannot extend the removal budget.
+                async with asyncio.timeout_at(timeout.when()):
+                    await session.close()
+    except Exception as err:  # noqa: BLE001 - cleanup is best effort, including construction and close
         _LOGGER.debug("Could not revoke the stored Miniserver token (%s)", type(err).__name__)
-    finally:
-        await session.close()
 
 
 def auth_failure_key(err: LoxoneAuthError) -> AuthFailureKey:

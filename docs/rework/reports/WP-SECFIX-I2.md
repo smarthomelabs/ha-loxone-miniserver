@@ -5,12 +5,11 @@ The integration uses the pinned aioloxone 0.3.0 and Home Assistant 2026.11.0
 with the matching pytest-homeassistant plugin. The library was read-only.
 No hardware checks, network access or upstream interactions were used.
 
-## Delivery and proposed commit groups
+## Delivery
 
-The linked worktree's Git metadata is outside the writable sandbox.
-The first staging attempt returned `fatal: Unable to create .../index.lock:
-Operation not permitted` (path abbreviated). No files were staged and no
-commits were possible, including the report. These are the intended groups.
+The orchestrator committed all ten findings and this report together in
+`d4444e9` on `wp/SECFIX-I2`. The table groups the changes by finding within
+that single commit. Round 2 below supersedes the original token and camera policies.
 
 | Group | Changes and evidence |
 | --- | --- |
@@ -46,6 +45,15 @@ be reached or safely identified may retain a token until manual removal
 or expiry. A legacy token is never copied or revoked.
 
 ## Library follow-up
+
+- SI-8 needs a public token-only session factory that fails closed on token
+  refusal. Wire it to `TOKEN_ONLY_SESSION` after release and a pin update.
+  The pinned 0.3.0 client requires a password and falls back to it. Home
+  Assistant unloads and closes the original session before removal.
+  Stored-token revocation therefore stays off with this pin.
+- Revise library `docs/spec/auth.md` §4.8 (D7) to allow best-effort
+  `killtoken` for unused validation sessions and superseded tokens as well
+  as removal. Keep ordinary reloads and other integrations' tokens excluded.
 
 - SI-4, SI-7, SI-9 and NEW-1 need expected-serial enforcement in aioloxone
   on every actual connection pass, before authentication, including
@@ -205,8 +213,7 @@ guard was relaxed for this environment.
 
 The full suite, coverage and hooks still need a run outside the sandbox
 with ordinary temporary storage and loopback available. No further owner
-decision is requested. The Git permission failure prevents delivery of
-the requested commits. The changes and this report remain in the worktree.
+decision is requested. The orchestrator committed round one as described above.
 
 ## Orchestrator follow-up
 
@@ -237,3 +244,115 @@ generated translations and icons are up to date
 
 The nine camera cases include all three cross-origin refusal cases.
 No staging or commit was attempted in this step.
+
+## Round 2
+
+STEP 1 READY: m5 corrected the delivery record for the single round-one commit.
+
+STEP 2 READY: B1 covers discovery mismatches at probe and login, duplicate suppression and recovery.
+
+STEP 3 READY: m1 restored credentialed v1 streams, prevented duplicate authentication headers and rejected password-only probe redirects.
+
+STEP 4 READY: m2 accepts one trailing slash and covers malformed v2 authorities, path segments and ports.
+
+STEP 5 READY: m3 discards the login token before closing on both repair aborts.
+
+STEP 6 READY: M1 skips password changes and password-capable cleanup sessions. The token-only fake covers refusal, rotation on removal and isolation from the entry's 401 ledger.
+
+STEP 7 READY: When token-only login is available, M2 schedules cleanup after the update with a five-second budget. The fake verifies both probes and the login use the new address while the form returns before cleanup finishes.
+
+STEP 8 READY: m4 aligned the storage policy, user guide and changelog and recorded the library D7 follow-up.
+
+STEP 9 READY: Contain stored-token cleanup failures at debug level and bound session close by the original deadline, even when login already timed out.
+
+The trace confirms both patch targets. The fake's socket stall allows
+the HTTP probe to finish, so the patched factory raised `AssertionError`.
+The original loopback test is unchanged in step 9. Two in-memory cases
+exercise factory failure and a stalled login followed by a stalled close.
+Both check that removal succeeds without warning or error logs.
+
+The pinned library cannot sign in with only a token. The brief's skip
+rule applies on removal as well as reconfiguration. The loopback removal
+test now checks for zero new logins or tokens after refusal. The positive
+revocation tests use an in-memory token-only factory, including the case
+where the session rotates to the replacement token. No dependency changed.
+
+The focused run covered takeover line 570 to 571, both repair aborts,
+and all branches in the v2 validator and stored-token cleanup. The
+orchestrator's run before step 9 had 2628 passes and two failures. One
+passed in isolation. The other reproduced on removal. The original
+loopback test and full coverage gate need an outside rerun after step 9
+because this sandbox cannot bind listeners.
+The all-files hooks still require writable skill files. No staging or
+commit was attempted in round two.
+
+<details>
+<summary>Round 2 verification and non-vacuity evidence</summary>
+
+Local Home Assistant and pytest-homeassistant were pinned at 2026.11.0.
+All Python checks ran offline via `uv run --frozen` and pytest used
+`-p no:cacheprovider`. Other matrix versions were unavailable.
+
+```text
+Focused identity, camera, DHCP and admin checks with branch coverage
+42 passed, 77 deselected, 5 warnings in 3.60s
+tests/test_export_core.py -k real_pr1
+16 passed, 228 deselected, 5 warnings in 12.36s
+tests/test_core_boundary.py tests/test_docs.py
+43 passed, 1 skipped, 5 warnings in 2.69s
+ruff check
+All checks passed!
+ruff format --check
+316 files already formatted
+mypy
+Success: no issues found in 246 source files
+scripts/build_custom.py --check
+custom_components/loxone_miniserver is current with integration/loxone_miniserver + custom/overlay
+scripts/build_strings.py --check --require-complete
+generated translations and icons are up to date
+scripts/gen_entity_names.py --check
+entity_names.json is up to date
+scripts/gen_supported.py --check
+docs/supported-controls.md is up to date
+scripts/gen_compat.py --check
+docs/compatibility.md is current
+AIOLOXONE_EXPECTED_REF=v0.3.0 scripts/check-aioloxone-ref.sh --path ../aioloxone
+OK: aioloxone resolves to [library] at e0c8a536267c6132d1c5e7e64270b8a2ef3b311e == [checkout] at v0.3.0
+```
+
+As in round one, the proof script ran with frozen arguments and local
+scratch files. The defects restored round-one behavior, assigned the
+wrong discovery card ID or dropped the expiry and retained-token guards.
+The loopback removal test still needs its own proof outside this sandbox.
+
+```text
+Non-vacuous: tests/config_flow/test_identity.py::test_discovery_mismatch_keeps_card fails with card.patch applied (1 failed, 5 warnings in 0.15s), passes without it (2 passed, 5 warnings in 0.21s).
+Non-vacuous: tests/config_flow/test_identity.py::test_probe_rejects_password_without_user fails with urls.patch applied (1 failed, 5 warnings in 0.17s), passes without it (1 passed, 5 warnings in 0.19s).
+Non-vacuous: tests/platforms/test_camera.py::test_v1_stream_with_credentials_keeps_its_origin fails with urls.patch applied (1 failed, 6 warnings in 0.50s), passes without it (1 passed, 6 warnings in 0.62s).
+Non-vacuous: tests/platforms/test_camera.py::test_v2_address_validation fails with urls.patch applied (1 failed, 6 warnings in 0.58s), passes without it (1 passed, 6 warnings in 0.58s).
+Non-vacuous: tests/config_flow/test_identity.py::test_refused_token_never_triggers_cleanup_login[reauth] fails with cleanup.patch applied (1 failed, 5 warnings in 0.23s), passes without it (1 passed, 5 warnings in 0.26s).
+Non-vacuous: tests/config_flow/test_identity.py::test_refused_token_never_triggers_cleanup_login[reconfigure] fails with cleanup.patch applied (1 failed, 5 warnings in 0.23s), passes without it (1 passed, 5 warnings in 0.21s).
+Non-vacuous: tests/config_flow/test_identity.py::test_refused_token_never_triggers_cleanup_login[remove] fails with cleanup.patch applied (1 failed, 5 warnings in 0.21s), passes without it (1 passed, 5 warnings in 0.26s).
+Non-vacuous: tests/config_flow/test_identity.py::test_removal_revokes_current_cleanup_token fails with cleanup.patch applied (1 failed, 5 warnings in 0.21s), passes without it (1 passed, 5 warnings in 0.20s).
+Non-vacuous: tests/config_flow/test_identity.py::test_removal_skips_password_only_client fails with cleanup.patch applied (1 failed, 5 warnings in 0.20s), passes without it (1 passed, 5 warnings in 0.20s).
+Non-vacuous: tests/config_flow/test_identity.py::test_reconfigure_cleanup_uses_new_address fails with cleanup.patch applied (1 failed, 5 warnings in 0.23s), passes without it (1 passed, 5 warnings in 0.22s).
+Non-vacuous: tests/config_flow/test_identity.py::test_aborted_repair_discards_login[entry_not_found] fails with cleanup.patch applied (1 failed, 5 warnings in 0.25s), passes without it (1 passed, 5 warnings in 0.25s).
+Non-vacuous: tests/config_flow/test_identity.py::test_aborted_repair_discards_login[already_configured] fails with cleanup.patch applied (1 failed, 5 warnings in 0.22s), passes without it (1 passed, 5 warnings in 0.25s).
+Non-vacuous: tests/config_flow/test_identity.py::test_cleanup_protects_retained_token[expired] fails with retained.patch applied (1 failed, 5 warnings in 0.22s), passes without it (1 passed, 5 warnings in 0.20s).
+Non-vacuous: tests/config_flow/test_identity.py::test_cleanup_protects_retained_token[unchanged] fails with retained.patch applied (1 failed, 5 warnings in 0.24s), passes without it (1 passed, 5 warnings in 0.21s).
+Non-vacuous: tests/config_flow/test_identity.py::test_cleanup_protects_retained_token[rotated] fails with retained.patch applied (1 failed, 5 warnings in 0.23s), passes without it (1 passed, 5 warnings in 0.28s).
+```
+
+Step 9 rerun with all lines and branches in `async_revoke_stored` covered
+
+```text
+44 passed, 77 deselected, 5 warnings in 2.10s
+All checks passed!
+316 files already formatted
+Success: no issues found in 246 source files
+custom_components/loxone_miniserver is current with integration/loxone_miniserver + custom/overlay
+Non-vacuous: tests/config_flow/test_identity.py::test_removal_contains_factory_failure fails with removal.patch applied (1 failed, 5 warnings in 0.13s), passes without it (1 passed, 5 warnings in 0.13s).
+Non-vacuous: tests/config_flow/test_identity.py::test_removal_timeout_also_bounds_close fails with removal.patch applied (1 failed, 5 warnings in 2.14s), passes without it (1 passed, 5 warnings in 0.23s).
+```
+
+</details>

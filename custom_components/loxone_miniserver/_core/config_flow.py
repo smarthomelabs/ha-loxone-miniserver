@@ -55,7 +55,7 @@ from ..const import (
     TOKEN_DATA_KEYS,
 )
 from ..devices import miniserver_url
-from ..entry import async_discard_token, async_revoke_stored, probe
+from ..entry import async_discard_token, probe, schedule_token_cleanup
 from ..runtime import auth_failure_ledger
 from ..serial import same_serial
 
@@ -221,8 +221,7 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
             data = {**_without_token(entry.data), CONF_PASSWORD: user_input[CONF_PASSWORD]}
             validated, errors = await self._async_validate(data, ledger=auth_failure_ledger(self.hass, entry.entry_id))
             if validated is not None:
-                await async_revoke_stored(self.hass, entry, replacement=validated.token)
-                return self.async_update_reload_and_abort(entry, data={**data, **validated.token})
+                return self._update_login(entry, {**data, **validated.token})
         return self.async_show_form(
             step_id="reauth_confirm",
             data_schema=probatio.Schema({Required(CONF_PASSWORD): _PASSWORD}),
@@ -247,8 +246,7 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
             data = {**kept, **_connection_data(user_input)}
             validated, errors = await self._async_validate(data, ledger=auth_failure_ledger(self.hass, entry.entry_id))
             if validated is not None:
-                await async_revoke_stored(self.hass, entry, replacement=validated.token)
-                return self.async_update_reload_and_abort(entry, data={**data, **validated.token})
+                return self._update_login(entry, {**data, **validated.token})
         schema = probatio.Schema(_connection_schema())
         return self.async_show_form(
             step_id="reconfigure",
@@ -256,6 +254,14 @@ class LoxoneConfigFlow(ConfigFlow, domain=DOMAIN):
             errors=errors,
             description_placeholders=_FIRMWARE_PLACEHOLDER.copy(),
         )
+
+    @callback
+    def _update_login(self, entry: LoxoneConfigEntry, data: Mapping[str, Any]) -> ConfigFlowResult:
+        """Commit the validated login before scheduling cleanup of the previous token."""
+        previous = entry.data
+        result = self.async_update_reload_and_abort(entry, data=data)
+        schedule_token_cleanup(self.hass, entry, previous)
+        return result
 
     def _entry_with_serial(self, serial: str) -> LoxoneConfigEntry | None:
         """Find the entry whose normalized unique ID matches the serial."""

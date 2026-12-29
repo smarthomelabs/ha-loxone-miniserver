@@ -208,7 +208,7 @@ def resolved_stream_url(details: SecuredDetails | None, parts: StreamAddressPart
         address = URL(url)
     except ValueError:
         return None
-    if address.scheme not in ("http", "https") or not address.host or address.user is not None:
+    if address.scheme not in ("http", "https") or not address.host:
         return None
     return url
 
@@ -306,6 +306,7 @@ def trust_address(control: Control) -> str | None:
 
 def _v2_stream_url(address: str) -> str | None:
     """Allow a host, optional port and plain path segments before the fixed v2 stream path."""
+    address = address.removesuffix("/")
     authority, *prefix = address.split("/")
     if not authority or any(char in authority for char in "?#@\\") or any(char.isspace() for char in authority):
         return None
@@ -506,7 +507,7 @@ class LoxoneIntercomCamera(LoxoneEntity, Camera):
 
     # ------------------------------------------------------------- §4 live view
 
-    def _auth_header(self) -> dict[str, str] | None:
+    def _auth_header(self, url: str | URL) -> dict[str, str] | None:
         """Return the v1 video credentials as an outbound header — built per request, never stored (§3).
 
         ``encode_basic_auth`` into an ``Authorization`` header, not the
@@ -516,12 +517,18 @@ class LoxoneIntercomCamera(LoxoneEntity, Camera):
         details = self._details
         if details is None or not details.has_video_credentials:
             return None
+        # aiohttp already authenticates a stream with embedded credentials.
+        address = URL(url)
+        if address.user is not None or address.password is not None:
+            return None
         user, password = details.credential("video")
         return {"Authorization": aiohttp.encode_basic_auth(user, password)}
 
     async def _async_open_stream(self, url: str) -> aiohttp.ClientResponse:
         """Open the stream on Home Assistant's shared session; a 401 surfaces once and is no stream."""
-        response = await async_get_clientsession(self.hass).get(url, allow_redirects=False, headers=self._auth_header())
+        response = await async_get_clientsession(self.hass).get(
+            url, allow_redirects=False, headers=self._auth_header(url)
+        )
         if response.status == _HTTP_UNAUTHORIZED:
             response.close()
             self._surface_auth_rejection()
@@ -557,7 +564,7 @@ class LoxoneIntercomCamera(LoxoneEntity, Camera):
             stream = await session.get(
                 url,
                 allow_redirects=False,
-                headers=self._auth_header(),
+                headers=self._auth_header(url),
                 timeout=aiohttp.ClientTimeout(total=_IMAGE_TIMEOUT_SECONDS),
             )
         except aiohttp.ClientError:
@@ -606,7 +613,7 @@ class LoxoneIntercomCamera(LoxoneEntity, Camera):
             response = await async_get_clientsession(self.hass).get(
                 url,
                 allow_redirects=False,
-                headers=self._auth_header(),
+                headers=self._auth_header(url),
                 timeout=aiohttp.ClientTimeout(total=_IMAGE_TIMEOUT_SECONDS),
             )
         except aiohttp.ClientError:

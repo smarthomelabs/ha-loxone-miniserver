@@ -17,10 +17,14 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   changing an address. Connection checks reject a probe that ends on a
   different host, scheme or port.
 - Takeover checks a known legacy serial before login or a merge offer and
-  rechecks the target when you confirm. The integration tries to revoke
-  unused validation tokens and superseded login tokens.
+  rechecks the target when you confirm.
+- The integration tries to revoke unused validation tokens before closing
+  the session. Cleanup never retries a password. With the current library,
+  old tokens can remain valid after reauthentication, reconfiguration or
+  removal. Review unwanted visualisation tokens in Loxone Config.
 - Intercom snapshots skip alert images outside the video stream's origin.
-  Camera requests no longer follow redirects.
+  Camera requests no longer follow redirects. V1 streams still accept
+  embedded credentials and v2 addresses accept one trailing slash.
 - Only administrators can use the legacy `loxone.sync_areas` action to change areas and device assignments.
 
 ### Fixed

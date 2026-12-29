@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import asyncio
+import logging
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any, override
 from unittest.mock import patch
 
 import pytest
-from aioloxone import ApiKeyInfo, TokenChanged, TokenData
+from aioloxone import ApiKeyInfo, ConnectionState, LoxoneAuthError, TokenChanged, TokenData
 from aioloxone.protocol.timebase import loxone_time_to_2009_epoch
 from aioloxone.testing import FakeClient, Fault
 from aioloxone.testing.device import FAKE_FIRMWARE_VERSION
@@ -19,9 +21,10 @@ from custom_components.loxone_miniserver import issues, replaced
 from custom_components.loxone_miniserver._core import config_flow
 from custom_components.loxone_miniserver.compat.takeover import TAKEOVER_DATA_KEY
 from custom_components.loxone_miniserver.const import CONF_TOKEN, DOMAIN
+from custom_components.loxone_miniserver.runtime import auth_failure_ledger
 from custom_components.loxone_miniserver.structure_cache import StructureFileStore
 from homeassistant.components.repairs import repairs_flow_manager
-from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
+from homeassistant.config_entries import SOURCE_INTEGRATION_DISCOVERY, SOURCE_USER, ConfigEntryState
 from homeassistant.const import (
     CONF_HOST,
     CONF_PASSWORD,
@@ -80,6 +83,7 @@ class Device(FakeClient):
 
     @override
     async def kill_token(self) -> bool:
+        assert self.state is not ConnectionState.CLOSED
         self.revoked = True
         return True
 
@@ -114,7 +118,8 @@ async def test_removal_checks_identity(hass: HomeAssistant, device: Device) -> N
     device.reported = OTHER
     entry = MockConfigEntry(domain=DOMAIN, unique_id=FAKE_SERIAL, data={**DATA, **active_token().to_mapping()})
     entry.add_to_hass(hass)
-    await hass.config_entries.async_remove(entry.entry_id)
+    with patch.object(sessions, "TOKEN_ONLY_SESSION", return_value=device):
+        await hass.config_entries.async_remove(entry.entry_id)
     await hass.async_block_till_done()
     assert device.probe is None
     assert not device.revoked
@@ -136,6 +141,20 @@ async def test_wrong_reconnect_stays_unavailable(
     assert state is not None
     assert state.state == STATE_UNAVAILABLE
     assert ir.async_get(hass).async_get_issue(DOMAIN, f"{issues.ISSUE_KEY_REPLACED}_{entry.entry_id}")
+
+
+@pytest.mark.usefixtures("mock_setup_entry")
+async def test_probe_rejects_password_without_user(hass: HomeAssistant, device: Device) -> None:
+    """A final URL with only a password still carries credentials."""
+    original = device.final
+    device.final = original.with_password(FAKE_PASSWORD)
+    form = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    retry = await submit(hass, form["flow_id"], DATA)
+    assert retry["errors"] == {"base": "cannot_connect"}
+    assert device.probe is None
+    device.final = original
+    result = await submit(hass, form["flow_id"], DATA)
+    assert result["result"].unique_id == FAKE_SERIAL
 
 
 @pytest.mark.usefixtures("mock_setup_entry")
@@ -179,6 +198,32 @@ async def test_wrong_takeover_neither_logs_in_nor_merges(hass: HomeAssistant, de
     assert source.disabled_by is None
     device.reported = FAKE_SERIAL
     corrected = await submit(hass, result["flow_id"], {CONF_USERNAME: FAKE_USERNAME})
+    assert corrected["step_id"] == "takeover_confirm"
+
+
+@pytest.mark.parametrize("during_login", [False, True], ids=["probe", "login"])
+async def test_discovery_mismatch_keeps_card(hass: HomeAssistant, device: Device, *, during_login: bool) -> None:
+    """A mismatch must leave the discovery card open under its original id."""
+    source = select_source(hass)
+    device.reported = OTHER
+
+    async def discover() -> dict[str, Any]:
+        return dict(
+            await hass.config_entries.flow.async_init(
+                DOMAIN, context={"source": SOURCE_INTEGRATION_DISCOVERY}, data={"legacy_entry_id": source.entry_id}
+            )
+        )
+
+    with probe_reply(FAKE_SERIAL if during_login else OTHER):
+        card = await discover()
+    assert card["step_id"] == "takeover_credentials"
+    assert card["errors"] == {"base": "different_miniserver"}
+    assert device.revoked is during_login
+    duplicate = await discover()
+    assert duplicate["reason"] == "already_in_progress"
+    device.reported = FAKE_SERIAL
+    with patch.object(config_flow, "MiniserverClient", return_value=Device()):
+        corrected = await submit(hass, card["flow_id"], {CONF_USERNAME: FAKE_USERNAME})
     assert corrected["step_id"] == "takeover_confirm"
 
 
@@ -254,9 +299,9 @@ async def test_superseded_token_is_revoked(
     entry.add_to_hass(hass)
     start = {"reauth": entry.start_reauth_flow, "reconfigure": entry.start_reconfigure_flow}
     form = await start[flow](hass)
-    with patch.object(sessions, "MiniserverClient", return_value=old):
+    with patch.object(sessions, "TOKEN_ONLY_SESSION", return_value=old):
         result = await submit(hass, form["flow_id"], changes)
-        await hass.async_block_till_done()
+        await hass.async_block_till_done(wait_background_tasks=True)
     assert result["reason"] == f"{flow}_successful"
     assert old.revoked
     assert not device.revoked
@@ -312,3 +357,254 @@ async def test_swap_during_login_cannot_persist_project_or_token(hass: HomeAssis
     cache = StructureFileStore(hass, entry.entry_id)
     assert await cache.load() is None
     assert CONF_TOKEN not in entry.data
+
+
+@pytest.mark.parametrize("reason", ["entry_not_found", "already_configured"])
+async def test_aborted_repair_discards_login(hass: HomeAssistant, reason: str) -> None:
+    """Changing entry ownership during login discards the token before close."""
+    assert await async_setup_component(hass, DOMAIN, {})
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=FAKE_SERIAL, data=DATA)
+    entry.add_to_hass(hass)
+    issues.async_raise_miniserver_replaced(hass, entry, new_serial=OTHER)
+    assert await async_setup_component(hass, "repairs", {})
+    manager = repairs_flow_manager(hass)
+    assert manager
+    form = await manager.async_init(DOMAIN, context={"issue_id": f"{issues.ISSUE_KEY_REPLACED}_{entry.entry_id}"})
+
+    async def remove_entry() -> None:
+        await hass.config_entries.async_remove(entry.entry_id)
+
+    async def claim_serial() -> None:
+        MockConfigEntry(domain=DOMAIN, unique_id=OTHER, data=DATA).add_to_hass(hass)
+
+    class RacingDevice(Device):
+        reported = OTHER
+
+        @override
+        async def connect(self) -> None:
+            await super().connect()
+            await {"entry_not_found": remove_entry, "already_configured": claim_serial}[reason]()
+
+    login = RacingDevice()
+    with probe_reply(OTHER), patch.object(replaced, "MiniserverClient", return_value=login):
+        result = await manager.async_configure(form["flow_id"], {CONF_PASSWORD: FAKE_PASSWORD})
+    assert result["reason"] == reason
+    assert login.revoked
+    assert login.state is ConnectionState.CLOSED
+    assert entry.data == DATA
+    assert entry.unique_id == FAKE_SERIAL
+
+
+@pytest.mark.usefixtures("mock_setup_entry")
+@pytest.mark.parametrize("flow", ["reauth", "reconfigure", "remove"])
+async def test_refused_token_never_triggers_cleanup_login(hass: HomeAssistant, device: Device, flow: str) -> None:
+    """A refused, live-dated token cannot trigger password fallback or pollute the 401 ledger."""
+    assert await async_setup_component(hass, DOMAIN, {})
+    previous = replace(active_token(), token=device.token.token[::-1])
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=FAKE_SERIAL, data={**DATA, **previous.to_mapping()})
+    entry.add_to_hass(hass)
+    ledger = auth_failure_ledger(hass, entry.entry_id)
+    attempts: list[str] = []
+
+    class RefusingDevice(Device):
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            super().__init__()
+            self.options = kwargs
+
+        @override
+        async def connect(self) -> None:
+            assert self.options["token"] == previous
+            if "password" in self.options:
+                attempts.append("fallback")
+                if self.options.get("auth_failures") is ledger:
+                    ledger.record(0)
+                await super().connect()
+                return
+            assert "auth_failures" not in self.options
+            attempts.append("refused")
+            raise LoxoneAuthError
+
+    async def reauth() -> None:
+        form = await entry.start_reauth_flow(hass)
+        result = await submit(hass, form["flow_id"], {CONF_PASSWORD: FAKE_PASSWORD[::-1]})
+        assert result["reason"] == "reauth_successful"
+        assert entry.data[CONF_TOKEN] == device.token.token
+
+    async def reconfigure() -> None:
+        form = await entry.start_reconfigure_flow(hass)
+        result = await submit(hass, form["flow_id"], {CONF_HOST: HOST, CONF_PORT: 80, CONF_SSL: False})
+        assert result["reason"] == "reconfigure_successful"
+        assert entry.data[CONF_TOKEN] == device.token.token
+
+    async def remove() -> None:
+        await hass.config_entries.async_remove(entry.entry_id)
+        assert hass.config_entries.async_get_entry(entry.entry_id) is None
+
+    with (
+        patch.object(sessions, "MiniserverClient", RefusingDevice),
+        patch.object(sessions, "TOKEN_ONLY_SESSION", RefusingDevice, create=True),
+    ):
+        await {"reauth": reauth, "reconfigure": reconfigure, "remove": remove}[flow]()
+        await hass.async_block_till_done(wait_background_tasks=True)
+    assert attempts == ([] if flow == "reauth" else ["refused"])
+    assert ledger.failures == 0
+    assert not device.revoked
+
+
+async def test_removal_contains_factory_failure(
+    hass: HomeAssistant, device: Device, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A factory error after a successful probe must not escape to Home Assistant."""
+    assert await async_setup_component(hass, DOMAIN, {})
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=FAKE_SERIAL, data={**DATA, **device.token.to_mapping()})
+    entry.add_to_hass(hass)
+    failed = asyncio.Event()
+
+    def fail_session(*_args: Any, **_kwargs: Any) -> Device:
+        failed.set()
+        raise AssertionError
+
+    caplog.clear()
+    with patch.object(sessions, "TOKEN_ONLY_SESSION", fail_session):
+        await hass.config_entries.async_remove(entry.entry_id)
+    assert failed.is_set()
+    assert hass.config_entries.async_get_entry(entry.entry_id) is None
+    assert not any(record.levelno >= logging.WARNING for record in caplog.records)
+
+
+async def test_removal_timeout_also_bounds_close(
+    hass: HomeAssistant, device: Device, caplog: pytest.LogCaptureFixture
+) -> None:
+    """After a stalled login consumes the budget, a stalled close cannot hold removal."""
+    assert await async_setup_component(hass, DOMAIN, {})
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=FAKE_SERIAL, data={**DATA, **device.token.to_mapping()})
+    entry.add_to_hass(hass)
+    closing = asyncio.Event()
+
+    class StalledDevice(Device):
+        @override
+        async def connect(self) -> None:
+            await asyncio.Event().wait()
+
+        @override
+        async def close(self) -> None:
+            closing.set()
+            await asyncio.Event().wait()
+
+    caplog.clear()
+    with (
+        patch("custom_components.loxone_miniserver._core.KILL_TOKEN_TIMEOUT", 0.1),
+        patch.object(sessions, "TOKEN_ONLY_SESSION", return_value=StalledDevice()),
+    ):
+        async with asyncio.timeout(2):
+            await hass.config_entries.async_remove(entry.entry_id)
+    assert closing.is_set()
+    assert hass.config_entries.async_get_entry(entry.entry_id) is None
+    assert not any(record.levelno >= logging.WARNING for record in caplog.records)
+
+
+async def test_removal_revokes_current_cleanup_token(hass: HomeAssistant, device: Device) -> None:
+    """Removal discards even a token rotated during token-only authentication."""
+    assert await async_setup_component(hass, DOMAIN, {})
+    previous = replace(active_token(), token=device.token.token[::-1])
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=FAKE_SERIAL, data={**DATA, **previous.to_mapping()})
+    entry.add_to_hass(hass)
+    with patch.object(sessions, "TOKEN_ONLY_SESSION", return_value=device, create=True):
+        await hass.config_entries.async_remove(entry.entry_id)
+    assert device.revoked
+    assert device.state is ConnectionState.CLOSED
+
+
+@pytest.mark.usefixtures("mock_setup_entry")
+async def test_reconfigure_cleanup_uses_new_address(hass: HomeAssistant, device: Device) -> None:
+    """The form returns while revocation at the validated address is still pending."""
+    old = replace(active_token(), token=device.token.token[::-1])
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=FAKE_SERIAL, data={**DATA, **old.to_mapping()})
+    entry.add_to_hass(hass)
+    moved = "moved.example"
+    form = await entry.start_reconfigure_flow(hass)
+    started = asyncio.Event()
+    release = asyncio.Event()
+    destinations: list[tuple[str | None, str]] = []
+
+    class MovedDevice(Device):
+        issued = old
+
+        @override
+        async def connect(self) -> None:
+            started.set()
+            await release.wait()
+            await super().connect()
+
+    cleanup = MovedDevice()
+
+    def connect(_http: Any, url: str, **kwargs: Any) -> Device:
+        assert "password" not in kwargs
+        assert "auth_failures" not in kwargs
+        assert kwargs["token"] == old
+        destinations.append((URL(url).host, entry.data[CONF_HOST]))
+        return cleanup
+
+    probes: list[str] = []
+
+    async def identify(api: HttpApi) -> tuple[ApiKeyInfo, str]:
+        probes.append(api.target.host)
+        return ApiKeyInfo(serial=FAKE_SERIAL, version=FAKE_FIRMWARE_VERSION), f"http://{api.target.host}"
+
+    with (
+        patch.object(HttpApi, "probe_api_key", identify),
+        patch.object(sessions, "MiniserverClient", side_effect=connect),
+        patch.object(sessions, "TOKEN_ONLY_SESSION", side_effect=connect, create=True),
+    ):
+        try:
+            async with asyncio.timeout(2):
+                result = await submit(hass, form["flow_id"], {CONF_HOST: moved, CONF_PORT: 80, CONF_SSL: False})
+                await started.wait()
+            assert result["reason"] == "reconfigure_successful"
+            assert entry.data[CONF_TOKEN] == device.token.token
+            assert not cleanup.revoked
+            assert probes == [moved, moved]
+            assert destinations == [(moved, moved)]
+        finally:
+            release.set()
+            await hass.async_block_till_done(wait_background_tasks=True)
+    assert cleanup.revoked
+    assert not device.revoked
+
+
+async def test_removal_skips_password_only_client(hass: HomeAssistant, device: Device) -> None:
+    """The pinned library cannot disable password fallback on a new session."""
+    assert await async_setup_component(hass, DOMAIN, {})
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=FAKE_SERIAL, data={**DATA, **device.token.to_mapping()})
+    entry.add_to_hass(hass)
+    await hass.config_entries.async_remove(entry.entry_id)
+    assert device.probe is None
+    assert not device.revoked
+
+
+@pytest.mark.usefixtures("mock_setup_entry")
+@pytest.mark.parametrize(
+    ("previous", "connect"),
+    [
+        pytest.param(
+            replace(TokenData.from_mapping(STALE_TOKEN), token=Device.issued.token[::-1]), False, id="expired"
+        ),
+        pytest.param(Device.issued, False, id="unchanged"),
+        pytest.param(replace(Device.issued, token=Device.issued.token[::-1]), True, id="rotated"),
+    ],
+)
+async def test_cleanup_protects_retained_token(
+    hass: HomeAssistant, device: Device, previous: TokenData, *, connect: bool
+) -> None:
+    """Skip expired or retained tokens and spare a session rotated to the retained token."""
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=FAKE_SERIAL, data={**DATA, **previous.to_mapping()})
+    entry.add_to_hass(hass)
+    form = await entry.start_reconfigure_flow(hass)
+    cleanup = Device()
+    with patch.object(sessions, "TOKEN_ONLY_SESSION", return_value=cleanup):
+        result = await submit(hass, form["flow_id"], {CONF_HOST: HOST, CONF_PORT: 80, CONF_SSL: False})
+        await hass.async_block_till_done(wait_background_tasks=True)
+    assert result["reason"] == "reconfigure_successful"
+    assert (cleanup.probe is not None) is connect
+    assert not cleanup.revoked
+    assert entry.data[CONF_TOKEN] == device.token.token
