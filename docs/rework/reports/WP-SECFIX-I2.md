@@ -356,3 +356,12 @@ Non-vacuous: tests/config_flow/test_identity.py::test_removal_timeout_also_bound
 ```
 
 </details>
+
+## Round 3
+
+- Kept the request URL unchanged and removed only the inherited login for the origin comparison.
+- Added the same-origin relative `/image.jpg` case while retaining the other-host refusal.
+- Test first on `18b09a5`: `1 failed, 1 passed`; after the fix: `51 passed, 5 warnings` for `tests/platforms/test_camera.py`.
+- `uv run --frozen ruff check`: all checks passed. `uv run --frozen mypy`: no issues found in 246 source files.
+- `uv run --frozen python scripts/build_custom.py --check`: generated integration is current.
+- Non-vacuity: `tests/platforms/test_camera.py::test_v1_stream_with_credentials_keeps_its_origin` fails with the defect patch applied (`1 failed`) and passes without it (`2 passed`).

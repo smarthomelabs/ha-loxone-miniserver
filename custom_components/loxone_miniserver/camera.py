@@ -605,7 +605,7 @@ class LoxoneIntercomCamera(LoxoneEntity, Camera):
         try:
             stream = URL(base)
             url = stream.join(URL(details.alert_image))
-            if not same_origin(stream, url):
+            if not same_origin(stream, url.with_user(None)):
                 return None
         except ValueError:
             return None

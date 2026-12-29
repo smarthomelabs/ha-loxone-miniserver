@@ -35,6 +35,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import logging
+from contextlib import AbstractContextManager, nullcontext
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, Final, cast
 from unittest.mock import patch
@@ -303,6 +304,7 @@ class _IntercomVideo:
                 web.get("/jpg/empty.jpg", self.empty_still),
                 web.get("/jpg/truncated.jpg", self.truncated_still),
                 web.get("/alert.jpg", self.alert),
+                web.get("/image.jpg", self.alert),
                 web.get("/denied.jpg", self.alert_denied),
                 web.get("/gone", self.gone),
             ]
@@ -1474,26 +1476,49 @@ async def test_alert_must_share_stream_origin(
     assert [str(call[1]) for call in aioclient_mock.mock_calls] == [stream]
 
 
-async def test_v1_stream_with_credentials_keeps_its_origin(
+@pytest.mark.parametrize(
+    ("alert", "expected_image", "outcome", "expected_paths"),
+    [
+        pytest.param(
+            "/image.jpg",
+            ALERT_JPG,
+            nullcontext(),
+            ("/gone", "/image.jpg"),
+            id="same-origin-relative",
+        ),
+        pytest.param(
+            "//elsewhere.example/image",
+            None,
+            pytest.raises(HomeAssistantError),
+            ("/gone",),
+            id="other-host-refused",
+        ),
+    ],
+)
+async def test_v1_stream_with_credentials_keeps_its_origin(  # noqa: PLR0913 - two alert-image origins
     hass: HomeAssistant,
-    aioclient_mock: AiohttpClientMocker,
+    intercom_video: _IntercomVideo,
     setup_integration: SetupIntegration,
     loxapp3_with: Loxapp3With,
+    alert: str,
+    expected_image: bytes | None,
+    outcome: AbstractContextManager[object],
+    expected_paths: tuple[str, ...],
 ) -> None:
     """An embedded login still resolves, without following a still to a second host."""
-    stream = f"http://{CAM_USER}:{CAM_PASS}@camera.example/live"
-    video = {"streamUrl": stream, "alertImage": "//elsewhere.example/image", "user": CAM_USER, "pass": CAM_PASS}
+    stream = f"http://{CAM_USER}:{CAM_PASS}@{intercom_video.host}/gone"
+    video = {"streamUrl": stream, "alertImage": alert, "user": CAM_USER, "pass": CAM_PASS}
     fake = FakeClient(serial=FAKE_SERIAL, structure=loxapp3_with("B.22"), secured_details={V1: {"videoInfo": video}})
     entry = MockConfigEntry(domain=DOMAIN, unique_id=FAKE_SERIAL, data=DATA)
     with probe_reply(FAKE_SERIAL), patch.object(sessions, "MiniserverClient", return_value=fake):
         await _set_up(hass, entry, setup_integration)
         await hass.async_block_till_done()
         assert _state(hass, V1).state == "idle"
-        aioclient_mock.get(stream, status=404)
-        aioclient_mock.get(urljoin(stream, video["alertImage"]), content=ALERT_JPG)
-        with pytest.raises(HomeAssistantError):
-            await async_get_image(hass, _entity_id(hass, V1))
-    assert [call[1].host for call in aioclient_mock.mock_calls] == ["camera.example"]
+        image = None
+        with outcome:
+            image = await async_get_image(hass, _entity_id(hass, V1))
+        assert (image.content if image is not None else None) == expected_image
+    assert tuple(intercom_video.paths) == expected_paths
 
 
 async def test_v2_address_validation(
