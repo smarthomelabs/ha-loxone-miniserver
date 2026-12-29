@@ -291,9 +291,15 @@ def _identity_mismatch(hass: HomeAssistant, entry: LoxoneConfigEntry, new_serial
     async_raise_miniserver_replaced(hass, entry, new_serial=new_serial)
 
 
+async def _async_forget_replaced(hass: HomeAssistant, entry_id: str) -> None:
+    """Drop the serial kept for a removed entry's form; Home Assistant deletes the card itself."""
+    hass.data.get(_REPLACED_BY, {}).pop(entry_id, None)
+
+
 #: The setup-failure cards join the identity check and the firmware refusal (``features.py``).
 FEATURE: Final = Feature(
     identity_confirmed=async_delete_miniserver_replaced,
     identity_mismatch=_identity_mismatch,
     firmware_refused=async_raise_firmware_unsupported,
+    remove_entry=_async_forget_replaced,
 )

@@ -137,6 +137,26 @@ async def test_the_serials_show_in_the_admin_form_and_never_in_the_listing(  # n
     assert form["description_placeholders"]["new_serial"] == NEW_SERIAL
 
 
+async def test_removing_the_entry_forgets_the_serial_that_answered(
+    hass: HomeAssistant,
+    loxone_harness: MiniserverHarness,
+    loxone_entry_factory: EntryFactory,
+) -> None:
+    """The other box's serial is kept in memory for the form only: no entry, no form, no serial."""
+    entry = loxone_entry_factory(loxone_harness)
+    entry.add_to_hass(hass)
+    loxone_harness.fake.config.serial = NEW_SERIAL
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert _card_stands(hass, entry.entry_id)
+    assert issues.async_replaced_serial(hass, entry) == NEW_SERIAL
+
+    await hass.config_entries.async_remove(entry.entry_id)
+
+    assert not _card_stands(hass, entry.entry_id)
+    assert issues.async_replaced_serial(hass, entry) == ""
+
+
 def _entry_state(entry: ConfigEntry) -> ConfigEntryState:
     """The entry's state read through a call, so a second check after a reload is not narrowed away."""
     return entry.state
