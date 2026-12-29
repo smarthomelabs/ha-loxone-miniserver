@@ -5,12 +5,18 @@ payload that carries library data is serialised through
 :func:`aioloxone.redaction.redacted_payload` (``to_jsonable(..., redact=True)``),
 whose single rule set (``PERSONAL_FIELDS`` plus the module-private secret
 table) is what keeps serial, Miniserver and project names, URLs, location,
-user names and room/control names out. The integration side then runs
-:func:`homeassistant.helpers.redact.async_redact_data` over the entry payload
-with **the integration's own key names** — the credential keys of ``const.py``,
-not a copy of the library's personal-field list — and rewrites the serial
-itself (``<serial>`` placeholder) wherever a *value* carries it, because the
-frozen hub ids embed it (``storage-layout.md`` §5).
+user names and room/control names out. ``entry.data`` never reaches the
+library, so it ships through an **allow-list** (:data:`_CONFIG_DATA_KEYS`): a
+key nobody listed stays home, whatever a later release or a wrapping build
+stores there. Device payloads additionally run through
+:func:`homeassistant.helpers.redact.async_redact_data` with the credential keys
+of ``const.py``. Last, every payload has the hardware addresses inside its
+strings replaced: the entry's own serial (``<serial>``), which the frozen hub
+ids embed (``storage-layout.md`` §5), and the address of any other Miniserver
+that a copied project's uuids carry.
+
+Home Assistant adds the domain's repair issues and the file name to the
+download itself; nothing here can redact those.
 
 NFC credential states are not redacted but **structurally absent**: the device
 payload reads only states whose uuid the library's credential index does not
@@ -36,14 +42,14 @@ import aioloxone
 from aioloxone.protocol.timebase import loxone_time_to_2009_epoch
 from aioloxone.redaction import redacted_payload
 from aioloxone.structure import software_version_string
-from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
+from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_SSL, CONF_USERNAME, CONF_VERIFY_SSL
 from homeassistant.const import __version__ as ha_version
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.redact import async_redact_data
 from homeassistant.loader import async_get_integration
 
-from . import health, unsupported
+from . import extension, health, unsupported
 from .const import (
     ATTR_DEVICE_TYPE,
     ATTR_STATE_UUID,
@@ -56,9 +62,10 @@ from .const import (
 )
 from .devices import hub_model
 from .entity import static_attributes_of
+from .hardware_ids import UUID_HARDWARE_BLOCK
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Callable, Mapping, Sequence
 
     from aioloxone.controls.system import SysInfoNode
     from aioloxone.structure import Control, Structure
@@ -70,13 +77,18 @@ _LOGGER = logging.getLogger(__name__)
 
 #: The integration-owned keys ``async_redact_data`` strips: the credential
 #: names of ``const.py`` themselves, not a hand-copied list (``foundation.md``
-#: §10). The library hook covers library data; this covers ``entry.data``,
-#: which the library never sees. ``valid_until`` is in too: the raw value is an
-#: absolute moment that dates the install — the token section ships the
-#: relative reading instead.
+#: §10). The library hook covers library data; this is the safety net under the
+#: device payload. ``valid_until`` is in too: the raw value is an absolute
+#: moment that dates the install — the token section ships the relative reading
+#: instead.
 _INTEGRATION_CREDENTIAL_KEYS: Final = frozenset(
     {CONF_HOST, CONF_PASSWORD, CONF_TOKEN, CONF_TOKEN_VALID_UNTIL, CONF_USERNAME}
 )
+
+#: The only ``entry.data`` keys that ship: how the entry connects, never where,
+#: as whom or from which install (``client_uuid``). The token's flags are in the
+#: token section.
+_CONFIG_DATA_KEYS: Final = (CONF_PORT, CONF_SSL, CONF_VERIFY_SSL)
 
 #: Stand-in for a whole serial inside an id: the shape of the id survives, the
 #: value does not (``storage-layout.md`` §5).
@@ -87,10 +99,10 @@ _SERIAL_PLACEHOLDER: Final = "<serial>"
 _TEXT_STATE_MARKER: Final = "<text>"
 
 
-def _redact_serial(value: Any, serial: str) -> Any:
-    """Replace **every spelling** of the entry's serial in every string key and value.
+def _redact_hardware_ids(value: Any, serial: str) -> Any:
+    """Replace **every spelling** of a hardware address in every string key and value.
 
-    ``async_redact_data`` redacts by key; the serial also rides *inside*
+    ``async_redact_data`` redacts by key; an address also rides *inside*
     values — ``<serial>-health_reboot_reason`` ids, the
     ``(loxone_miniserver, <serial>)`` identifier, ``serial_number`` — so this
     one walk rewrites them all, keeping shapes and every other character.
@@ -99,25 +111,28 @@ def _redact_serial(value: Any, serial: str) -> Any:
     way the **device** writes it inside the uuid, which on the live box
     differs in case from ``probe.serial`` — an exact-match-only replacement
     left the serial in the download.
+
+    A project created on another Miniserver keeps that box's address in its
+    uuids. Each such address gets one numbered stand-in for the whole
+    download, so two uuids of one origin still read as such.
     """
-    if not serial:  # pragma: no cover - the runtime serial is non-empty by contract
-        return value
-    return _scrub(value, re.compile(re.escape(serial), re.IGNORECASE))
+    stand_ins = {serial.lower(): _SERIAL_PLACEHOLDER}
+    pattern = re.compile(rf"{re.escape(serial)}|{UUID_HARDWARE_BLOCK}", re.IGNORECASE)
+
+    def stand_in(match: re.Match[str]) -> str:
+        return stand_ins.setdefault(match[0].lower(), f"<hardware-id-{len(stand_ins)}>")
+
+    return _scrub(value, lambda text: pattern.sub(stand_in, text))
 
 
-def _scrub(value: Any, serial: re.Pattern[str]) -> Any:
-    """One step of the walk: substitute in strings, descend dicts and lists."""
+def _scrub(value: Any, redact: Callable[[str], str]) -> Any:
+    """One step of the walk: rewrite strings, descend dicts and lists."""
     if isinstance(value, str):
-        return serial.sub(_SERIAL_PLACEHOLDER, value) if serial.search(value) else value
+        return redact(value)
     if isinstance(value, dict):
-        return {
-            (serial.sub(_SERIAL_PLACEHOLDER, key) if isinstance(key, str) and serial.search(key) else key): (
-                _scrub(item, serial)
-            )
-            for key, item in value.items()
-        }
+        return {(redact(key) if isinstance(key, str) else key): _scrub(item, redact) for key, item in value.items()}
     if isinstance(value, list):
-        return [_scrub(item, serial) for item in value]
+        return [_scrub(item, redact) for item in value]
     return value
 
 
@@ -249,16 +264,16 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: LoxoneC
             "type": hub_model(runtime.structure.ms_info.generation),
         },
         "config": {
-            # Key names from const.py, values from the store: the credential
-            # row is replaced wholesale (helpers.redact); the library hook
-            # never sees entry.data. Options hold only B.4's switches.
-            "data": async_redact_data(dict(entry.data), _INTEGRATION_CREDENTIAL_KEYS),
+            "data": {key: entry.data[key] for key in _CONFIG_DATA_KEYS if key in entry.data},
+            # Options hold only the entry's switches and the uuids of excluded rooms.
             "options": dict(entry.options),
+            # What a wrapping build knows about the entry, as facts and counts.
+            **extension.current().diagnostics(entry),
         },
         "structure": _structure_summary(runtime.structure),
         "health": _health_section(entry),
     }
-    redacted: Mapping[str, Any] = _redact_serial(payload, runtime.serial)
+    redacted: Mapping[str, Any] = _redact_hardware_ids(payload, runtime.serial)
     return redacted
 
 
@@ -284,7 +299,9 @@ async def async_get_device_diagnostics(
     payload: dict[str, Any] = {
         "device": {
             "id": device.id,
-            "identifiers": sorted(f"{domain}:{value}" for domain, value in device.identifiers),
+            # A taken-over device keeps the identifiers other integrations gave
+            # it; they are not ours to share.
+            "identifiers": sorted(f"{domain}:{value}" for domain, value in device.identifiers if domain == DOMAIN),
             "via_device_id": device.via_device_id,
         },
         "control": _redacted_control_payload(runtime.structure, control) if control is not None else None,
@@ -292,7 +309,7 @@ async def async_get_device_diagnostics(
         "entities": _device_entities(hass, entry, device),
     }
     keyed = async_redact_data(payload, _INTEGRATION_CREDENTIAL_KEYS)
-    redacted: Mapping[str, Any] = _redact_serial(keyed, runtime.serial)
+    redacted: Mapping[str, Any] = _redact_hardware_ids(keyed, runtime.serial)
     return redacted
 
 

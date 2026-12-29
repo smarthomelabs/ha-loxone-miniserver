@@ -8,6 +8,21 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ## Unreleased
 
+### Security
+
+- The entry diagnostics no longer show the entity ids of a taken-over
+  configuration. They listed every entity and group the takeover could not
+  continue, and those ids usually contain room and device names. The download
+  now carries only how far the takeover got and how many records are on each
+  list. If you attached entry diagnostics of a taken-over entry to a public
+  report, consider removing the file. The install's client id is gone from the
+  download too.
+- Both diagnostics downloads replace the hardware address of *any* Miniserver
+  inside a uuid, not only this one's. A project copied from another Miniserver
+  carries that box's address in its uuids.
+- Device diagnostics leave out identifiers that other integrations attached to a
+  taken-over device.
+
 ### Fixed
 
 - A Message Center warning with raw severity 2 no longer opens a repair issue:

@@ -567,3 +567,104 @@ async def test_the_serial_never_survives_in_any_spelling(  # noqa: PLR0913 - fix
     assert payload["health"]["message_entries"][0]["entry_uuid"] == "00000000-0000-0000-0000-ffff<serial>"
     assert_clean(payload, [FAKE_SERIAL, FAKE_SERIAL.lower()])
     assert FAKE_SERIAL.lower() not in json.dumps(payload).lower()  # the whole payload, case-insensitively
+
+
+# ------------------------------------------------------------------ SECFIX-I1: what an allow-list must keep out
+
+#: A taken-over entry's record as the adoption writes it (``compat/takeover/adopt.py``): every list names
+#: entity ids or group ids, which Home Assistant builds from room, device and control names (synthetic here).
+TAKEOVER_RECORD: Final[dict[str, Any]] = {
+    "legacy_entry_id": "zqx-legacy-entry",
+    "variant": "fork_v5",
+    "phase": "done",
+    "review_closed": True,
+    "adopted_at": "2026-12-01T10:00:00+00:00",
+    "ha_version": "2026.11.0",
+    "dropped_options": "",
+    "dropped_groups": {"group.loxone_zqxbedroom": ["light.zqxbedroom_anna", "light.zqxbedroom_bob"]},
+    "not_moved": ["light.zqxattic_anna: device has child devices"],
+    "collisions": ["light.zqxhall_anna: removed, the taken-over record continued in its place"],
+    "not_continued": ["sensor.zqxcellar_anna: no_plan_row"],
+}
+
+
+async def test_the_takeover_record_ships_as_counts_never_as_entity_ids(
+    hass: HomeAssistant,
+    hass_client: ClientSessionGenerator,
+    loaded_entry: MockConfigEntry,
+) -> None:
+    """SI-1: a taken-over entry's stored lists, and any key the allow-list does not know, stay home.
+
+    The review is closed in this record: submitting it keeps the lists in ``entry.data``.
+    """
+    hass.config_entries.async_update_entry(
+        loaded_entry,
+        data={**loaded_entry.data, "takeover": TAKEOVER_RECORD, "zqx_future_key": "zqx-future-value"},
+    )
+
+    payload = await get_diagnostics_for_config_entry(hass, hass_client, loaded_entry)
+
+    client_uuid = str(loaded_entry.data["client_uuid"])
+    assert_clean(payload, ["zqx", client_uuid])
+    assert set(payload["config"]["data"]) == {"port", "ssl"}  # verify_ssl ships too, when it is stored
+    assert payload["config"]["takeover"] == {
+        "phase": "done",
+        "variant": "fork_v5",
+        "review_closed": True,
+        "counts": {"collisions": 1, "dropped_groups": 1, "not_continued": 1, "not_moved": 1},
+    }
+
+
+#: The hardware address of the Miniserver a project was *created* on, in the tail of its uuids (synthetic).
+FOREIGN_MAC: Final = "504f94abcdef"
+OTHER_MAC: Final = "504f94fedcba"
+
+
+async def test_every_hardware_address_inside_a_uuid_is_replaced_consistently(
+    hass: HomeAssistant,
+    hass_client: ClientSessionGenerator,
+    loaded_entry: MockConfigEntry,
+) -> None:
+    """SI-3: a copied project's uuids carry another box's MAC; one stand-in per address, shape kept."""
+    rooms = [
+        f"1b2c3d4e-0001-0002-ffff{FOREIGN_MAC}",
+        f"1b2c3d4e-0001-0003-ffff{FOREIGN_MAC.upper()}",
+        f"1b2c3d4e-0001-0004-ffff{OTHER_MAC}",
+        f"1b2c3d4e-0001-0005-ffff{FAKE_SERIAL.lower()}",
+    ]
+    hass.config_entries.async_update_entry(loaded_entry, options={"excluded": {"rooms": rooms}})
+    await hass.async_block_till_done()
+
+    payload = await get_diagnostics_for_config_entry(hass, hass_client, loaded_entry)
+
+    assert payload["config"]["options"]["excluded"]["rooms"] == [
+        "1b2c3d4e-0001-0002-ffff<hardware-id-1>",
+        "1b2c3d4e-0001-0003-ffff<hardware-id-1>",
+        "1b2c3d4e-0001-0004-ffff<hardware-id-2>",
+        "1b2c3d4e-0001-0005-ffff<serial>",
+    ]
+    rendered = json.dumps(payload).lower()
+    assert FOREIGN_MAC not in rendered
+    assert OTHER_MAC not in rendered
+
+
+async def test_device_diagnostics_leave_foreign_identifiers_out(
+    hass: HomeAssistant,
+    hass_client: ClientSessionGenerator,
+    loaded_entry: MockConfigEntry,
+) -> None:
+    """NEW-5: a taken-over device keeps other domains' identifiers in the registry, not in the download."""
+    registry = dr.async_get(hass)
+    device = registry.async_get_device_by_identifier((DOMAIN, KEYPAD), loaded_entry.entry_id)
+    assert device is not None
+    foreign = ("zqxdomain", "zqx-foreign-account-7788")
+    device = registry.async_update_device(device.id, new_identifiers={*device.identifiers, foreign})
+    assert device is not None
+
+    payload = await get_diagnostics_for_device(hass, hass_client, loaded_entry, device)
+
+    assert payload["device"]["identifiers"] == [f"{DOMAIN}:{KEYPAD}"]
+    assert_clean(payload, ["zqx"])
+    kept = registry.async_get(device.id)
+    assert kept is not None
+    assert foreign in kept.identifiers  # the registry itself is untouched

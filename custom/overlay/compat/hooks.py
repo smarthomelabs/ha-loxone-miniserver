@@ -15,7 +15,9 @@ package (WP-P.20a fix round 2, ``tests/test_core_standalone.py``):
   ``async_setup_entry`` runs inside its error mapping (WP P.23a2, review M1):
   the takeover's "not continued" report before the first push update, and the
   compat start (scanner, takeover issues, alias re-check, legacy event
-  bridge, bridge card) after it.
+  bridge, bridge card) after it;
+* ``diagnostics`` - how far the takeover got, with the number of records on
+  each of its lists (the lists themselves name entity ids and stay home).
 
 The two steps live here, not in the overlay ``__init__.py``, because this
 module is what registers them; importing the takeover siblings at the top is
@@ -25,19 +27,31 @@ safe - the overlay ``__init__.py`` imports ``compat.takeover`` and
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Any, Final
 
 from custom_components.loxone_miniserver.extension import Extension
 
 from .bridge_issue import async_refresh_bridge_issue
 from .legacy_attributes import legacy_attributes_wanted
-from .takeover import adopt
+from .takeover import (
+    TAKEOVER_DATA_KEY,
+    TAKEOVER_KEY_COLLISIONS,
+    TAKEOVER_KEY_DROPPED_GROUPS,
+    TAKEOVER_KEY_NOT_CONTINUED,
+    TAKEOVER_KEY_NOT_MOVED,
+    TAKEOVER_KEY_PHASE,
+    TAKEOVER_KEY_REVIEW_CLOSED,
+    TAKEOVER_KEY_VARIANT,
+    adopt,
+)
 from .takeover import issues as takeover_issues
 from .takeover import scanner as takeover_scanner
 from .takeover.gate import takeover_review_open
 from .takeover.shims import async_note_legacy_entry, async_setup_legacy_event_bridge
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from custom_components.loxone_miniserver.runtime import LoxoneConfigEntry
     from homeassistant.core import HomeAssistant
 
@@ -75,6 +89,29 @@ async def _after_start(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
     async_refresh_bridge_issue(hass, entry)
 
 
+def _diagnostics(entry: LoxoneConfigEntry) -> Mapping[str, Any]:
+    """Return the takeover's phase, variant and list sizes; nothing on an entry that took nothing over."""
+    record = entry.data.get(TAKEOVER_DATA_KEY)
+    if not isinstance(record, dict):
+        return {}
+    return {
+        "takeover": {
+            "phase": record.get(TAKEOVER_KEY_PHASE),
+            "variant": record.get(TAKEOVER_KEY_VARIANT),
+            "review_closed": record.get(TAKEOVER_KEY_REVIEW_CLOSED) is True,
+            "counts": {
+                key: len(record.get(key) or ())
+                for key in (
+                    TAKEOVER_KEY_COLLISIONS,
+                    TAKEOVER_KEY_DROPPED_GROUPS,
+                    TAKEOVER_KEY_NOT_CONTINUED,
+                    TAKEOVER_KEY_NOT_MOVED,
+                )
+            },
+        }
+    }
+
+
 #: What the overlay ``__init__.py`` registers (module docstring).
 COMPAT_EXTENSION: Final = Extension(
     cleanup_held=takeover_review_open,
@@ -83,4 +120,5 @@ COMPAT_EXTENSION: Final = Extension(
     legacy_state_attributes=legacy_attributes_wanted,
     after_platforms=_after_platforms,
     after_start=_after_start,
+    diagnostics=_diagnostics,
 )

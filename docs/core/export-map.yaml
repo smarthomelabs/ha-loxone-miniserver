@@ -660,7 +660,7 @@ prs:
       docs-configuration-parameters: done
   21:
     title: diagnostics
-    files: [diagnostics.py]
+    files: [diagnostics.py, hardware_ids.py]
     tests:
       - test_switch_attributes.py
       - snapshots/test_switch_attributes.ambr

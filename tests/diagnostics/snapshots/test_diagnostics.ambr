@@ -135,17 +135,8 @@
   dict({
     'config': dict({
       'data': dict({
-        'client_uuid': '«volatile»',
-        'hash_alg': 'SHA256',
-        'host': '**REDACTED**',
-        'password': '**REDACTED**',
         'port': '«volatile»',
         'ssl': False,
-        'token': '**REDACTED**',
-        'token_rights': 4,
-        'unsecure_password': False,
-        'username': '**REDACTED**',
-        'valid_until': '**REDACTED**',
       }),
       'options': dict({
       }),
