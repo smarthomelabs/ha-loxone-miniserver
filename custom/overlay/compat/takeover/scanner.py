@@ -422,32 +422,26 @@ def _shared_area_of_members(hass: HomeAssistant, members: list[str]) -> str | No
     return area.name if area is not None else None
 
 
+def _dropped_groups(scan: list[Finding], entry: LoxoneConfigEntry) -> list[Finding]:
+    """Return the groups this review lists as dropped (install-wide and own ones)."""
+    return [
+        finding
+        for finding in scan
+        if finding.kind is FindingKind.GROUP
+        and finding.source is FindingSource.REGISTRY
+        and finding.entry_id in ("", entry.entry_id)
+    ]
+
+
 def _dropped_group_lines(
     hass: HomeAssistant, scan: list[Finding], entry: LoxoneConfigEntry, translations: Mapping[str, str]
 ) -> list[str]:
-    """One line per group this review lists as dropped: the id, plus its replacing area when one is derived."""
+    """One line per dropped group: the id, plus its replacing area when one is derived."""
     lines: list[str] = []
-    for finding in scan:
-        if finding.kind is not FindingKind.GROUP or finding.source is not FindingSource.REGISTRY:
-            continue
-        if finding.entry_id not in ("", entry.entry_id):
-            continue
+    for finding in _dropped_groups(scan, entry):
         area = _shared_area_of_members(hass, _group_members(hass, finding.detail))
         lines.append(_t(translations, "group_area", group=finding.detail, area=area) if area else finding.detail)
     return lines
-
-
-async def async_render_dropped_groups(hass: HomeAssistant, entry: LoxoneConfigEntry) -> str:
-    """Return the dropped-group text for the review's ``dropped_groups`` placeholder.
-
-    The one renderer behind every writer (adopt.py's C.3 writers included,
-    like :func:`async_render_findings`): scan, leftovers, areas, translated
-    shape - the writers pass this through and never format group lines
-    themselves.
-    """
-    scan = await async_scan(hass)
-    translations = await _async_report_texts(hass)
-    return ", ".join(_dropped_group_lines(hass, scan, entry, translations)) or _none(translations)
 
 
 async def async_count_findings(hass: HomeAssistant) -> int:
@@ -933,18 +927,31 @@ async def _async_apply_review_and_offer_finish(hass: HomeAssistant, entry: Loxon
     await async_refresh_takeover_issues(hass, entry)
 
 
-async def async_render_findings(hass: HomeAssistant, entry: LoxoneConfigEntry) -> str:
-    """Return the Markdown finding list this entry's review shows right now.
+async def async_review_details(hass: HomeAssistant, entry: LoxoneConfigEntry) -> dict[str, str]:
+    """Return the review's five lists as the repair form shows them right now.
 
-    The one renderer of the ``findings`` placeholder (review M5): the C.3
-    adoption and finish paths write the issue before the at-started scan has
-    run, and a bare count no longer fits the description - every writer of
-    the body passes through here, so the issue never shows the owner a
-    number where the list belongs.
+    For the fix flow only, never for the issue: Home Assistant lists an
+    issue's placeholders to every signed-in user, while these lines name
+    automations, entities, groups and areas. The form needs an administrator.
+    Every list is rebuilt from the scan, the registries and the takeover
+    record, so it reads the same after a restart.
     """
+    record = _takeover_record(entry) or {}
     scan = await async_scan(hass)
     translations = await _async_report_texts(hass)
-    return _render_findings(_open_findings(scan, entry), translations) or _none(translations)
+    lists = {
+        "findings": _render_findings(_open_findings(scan, entry), translations),
+        "dropped_options": _dropped_options(hass, entry),
+        "dropped_groups": ", ".join(_dropped_group_lines(hass, scan, entry, translations)),
+        "not_continued": ", ".join(_not_continued_lines(record)),
+        "not_moved": ", ".join(_live_not_moved_lines(hass, record)),
+    }
+    return {name: text or _t(translations, "none") for name, text in lists.items()}
+
+
+def _not_continued_lines(record: Mapping[str, Any]) -> list[str]:
+    """Return the "not continued" lines the takeover record holds."""
+    return [item for item in record.get(TAKEOVER_KEY_NOT_CONTINUED, []) if isinstance(item, str)]
 
 
 def _open_findings(scan: list[Finding], entry: LoxoneConfigEntry) -> list[Finding]:
@@ -1053,16 +1060,23 @@ async def _async_apply_review(
     accepted = accept_not_continued or record.get(TAKEOVER_KEY_REVIEW_CLOSED) is True
     scan = await async_scan(hass)
     open_items = _open_findings(scan, entry)
-    translations = await _async_report_texts(hass)
-    dropped_groups = _dropped_group_lines(hass, scan, entry, translations)
     not_moved = _live_not_moved_lines(hass, record)
-    not_continued = [item for item in record.get(TAKEOVER_KEY_NOT_CONTINUED, []) if isinstance(item, str)]
-    notices = bool(not_continued) or bool(dropped_groups)
+    notices = bool(_not_continued_lines(record) or _dropped_groups(scan, entry))
     if accept_not_continued and not open_items and not not_moved and notices:
         _mark_review_closed(hass, entry)
     if not open_items and not not_moved and (not notices or accepted):
         ir.async_delete_issue(hass, DOMAIN, _issue_id(entry.entry_id))
         return (0, len(not_moved))
+    async_create_review_issue(hass, entry)
+    return (len(open_items), len(not_moved))
+
+
+def async_create_review_issue(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
+    """Create or replace ``takeover_review``, bound to the new entry: the one call site.
+
+    Fixable, with the entry id in ``data`` for the fix flow. No placeholders:
+    what the review lists is in the form alone (:func:`async_review_details`).
+    """
     ir.async_create_issue(
         hass,
         DOMAIN,
@@ -1071,16 +1085,8 @@ async def _async_apply_review(
         is_fixable=True,
         severity=ir.IssueSeverity.WARNING,
         translation_key=ISSUE_KEY_REVIEW,
-        translation_placeholders={
-            "findings": _render_findings(open_items, translations) or _none(translations),
-            "dropped_options": _dropped_options(hass, entry) or _none(translations),
-            "dropped_groups": ", ".join(dropped_groups) or _none(translations),
-            "not_continued": ", ".join(not_continued) or _none(translations),
-            "not_moved": ", ".join(not_moved) or _none(translations),
-        },
         data={ISSUE_DATA_ENTRY_ID: entry.entry_id},
     )
-    return (len(open_items), len(not_moved))
 
 
 def _mark_review_closed(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
@@ -1094,10 +1100,8 @@ def _dropped_options(hass: HomeAssistant, entry: LoxoneConfigEntry) -> str:
     """Return the dropped stored options the review names (``storage-layout.md`` §1, as C.3 lists them).
 
     Recomputed from the legacy entry while it exists; afterwards the text the
-    adoption stored in the takeover record (review M4) is used - the issue's
-    own placeholders cannot be trusted, because core restores this
-    non-persistent issue after a restart with ``translation_placeholders=None``
-    (the same trap WP-B.7 review r4, finding A hit).
+    adoption stored in the takeover record (review M4) is used - the issue
+    itself names nothing (:func:`async_review_details`).
 
     An empty list returns ``""``; the caller renders the translated "none".
     A record from an earlier release may hold the English literal
@@ -1179,21 +1183,6 @@ def _source_file(finding: Finding, translations: Mapping[str, str]) -> str:
     if finding.kind is FindingKind.GROUP:
         return _t(translations, "source_groups")  # live group states: no registry, no file (review M6)
     return _t(translations, "source_registry")
-
-
-async def async_render_none(hass: HomeAssistant) -> str:
-    """Return the translated text the review shows for an empty list (``common.takeover_review_none``).
-
-    For the C.3 writers in :mod:`.adopt`, which fill the review before the
-    scanner owns it: every empty placeholder reads the same word in the
-    owner's language.
-    """
-    return _none(await _async_report_texts(hass))
-
-
-def _none(translations: Mapping[str, str]) -> str:
-    """Return the translated "none"; the English key is the safety net, as for every report text."""
-    return _t(translations, "none")
 
 
 #: The data-only shape of every report piece that interpolates a value: the
@@ -1278,7 +1267,7 @@ class TakeoverReviewFlow(RepairsFlow):
         return self.async_show_form(
             step_id="takeover_review",
             data_schema=probatio.Schema({}),
-            description_placeholders=issue.translation_placeholders,
+            description_placeholders=await async_review_details(self.hass, entry),
         )
 
 

@@ -33,10 +33,10 @@ from custom_components.loxone_miniserver.compat.takeover import (
 )
 from custom_components.loxone_miniserver.compat.takeover import issues as takeover_issues
 from custom_components.loxone_miniserver.compat.takeover.adopt import (
-    _replace_review_issue,
     async_finish_after_platforms,
 )
 from custom_components.loxone_miniserver.compat.takeover.legacy import LEGACY_DOMAIN
+from custom_components.loxone_miniserver.compat.takeover.scanner import async_create_review_issue
 from custom_components.loxone_miniserver.compat.takeover.store import (
     SNAPSHOT_VERSION,
     Snapshot,
@@ -83,6 +83,7 @@ from tests.takeover.customise import (
     UUID_TEMP,
     YAML_ENTITY_ID,
 )
+from tests.takeover.review_helpers import review_details
 from tests.takeover.test_steps import configure, flush_registry_cleanup, retarget, to_select
 
 if TYPE_CHECKING:
@@ -380,7 +381,7 @@ async def test_adoption_completes_the_takeover(
     assert review.config_entry_id == entry.entry_id
     assert review.is_fixable  # C.5 owns the review now: Submit re-scans and closes it
     assert review.severity is ir.IssueSeverity.WARNING
-    placeholders = review.translation_placeholders or {}
+    placeholders = await review_details(hass, entry)
     assert set(placeholders["not_continued"].split(", ")) == V5_NOT_CONTINUED
     assert placeholders["findings"] == "none"  # C.5 replaced the stub; this fixture house has no automations
     assert placeholders["dropped_options"] == "none"  # v5 stores neither dropped key
@@ -609,8 +610,7 @@ async def test_a_domain_change_names_the_new_entity_and_says_history_stops(
     assert serving is not None
     assert serving != "sensor.living_room_temperature"  # the old id belongs to the fan record
 
-    review = ir.async_get(hass).issues[(DOMAIN, f"takeover_review_{entry.entry_id}")]
-    entries = set((review.translation_placeholders or {})["not_continued"].split(", "))
+    entries = set((await review_details(hass, entry))["not_continued"].split(", "))
     row = next(item for item in entries if item.startswith("fan.living_room_temperature: domain_change"))
     assert f"served by {serving}" in row  # names the entity that now answers
     assert "history" in row  # and says the new one starts without it
@@ -669,12 +669,11 @@ async def test_the_review_names_what_the_takeover_dropped(
     entry = await _confirm_takeover(hass, loxone_harness, "legacy-upstream-v4")
     await _load(hass, entry)
 
-    review = ir.async_get(hass).issues[(DOMAIN, f"takeover_review_{entry.entry_id}")]
-    placeholders = review.translation_placeholders or {}
+    placeholders = await review_details(hass, entry)
     assert placeholders["dropped_options"] == DROPPED_V4_OPTIONS
     # the bare intercom output: the fake's Intercom is a V1, which builds no
     # output entity at all - no plan row claims the moved record (§3a).
-    assert set((review.translation_placeholders or {})["not_continued"].split(", ")) == V5_NOT_CONTINUED | {
+    assert set((await review_details(hass, entry))["not_continued"].split(", ")) == V5_NOT_CONTINUED | {
         f"{INTERCOM_OUTPUT_ENTITY}: no_plan_row",
     }
 
@@ -745,8 +744,7 @@ async def test_a_fresh_entity_duplicate_loses_to_the_moved_record(
         f"{fresh.entity_id}: removed, the taken-over record continued in its place"
     ]
     assert record[TAKEOVER_KEY_NOT_MOVED] == []
-    review = ir.async_get(hass).issues[(DOMAIN, f"takeover_review_{entry.entry_id}")]
-    assert fresh.entity_id in (review.translation_placeholders or {})["not_moved"]
+    assert fresh.entity_id in (await review_details(hass, entry))["not_moved"]
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
@@ -787,8 +785,7 @@ async def test_a_fresh_device_duplicate_loses_to_the_moved_device(
     assert record[TAKEOVER_KEY_COLLISIONS] == [
         f"{UUID_CONTACT}: fresh device removed, the taken-over device continued in its place"
     ]
-    review = ir.async_get(hass).issues[(DOMAIN, f"takeover_review_{entry.entry_id}")]
-    assert UUID_CONTACT in (review.translation_placeholders or {})["not_moved"]
+    assert UUID_CONTACT in (await review_details(hass, entry))["not_moved"]
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
@@ -967,8 +964,7 @@ async def test_devices_that_cannot_move_stay_and_are_reported(
         f"{UUID_DIMMER1}: device has child devices",
         f"light.dimmer_1: its device {UUID_DIMMER1} does not move (device has child devices)",
     ]
-    review = ir.async_get(hass).issues[(DOMAIN, f"takeover_review_{entry.entry_id}")]
-    assert record[TAKEOVER_KEY_NOT_MOVED][0] in (review.translation_placeholders or {})["not_moved"]
+    assert record[TAKEOVER_KEY_NOT_MOVED][0] in (await review_details(hass, entry))["not_moved"]
 
 
 @pytest.mark.parametrize("legacy_storage", [("legacy_v5", True)], indirect=True)
@@ -1158,8 +1154,7 @@ async def test_the_first_report_itself_opens_the_review_before_any_scan(
 
     review_key = (DOMAIN, f"takeover_review_{entry.entry_id}")
     assert review_key in ir.async_get(hass).issues  # opened by the report, not by a later scan
-    review = ir.async_get(hass).issues[review_key]
-    assert "intercom_mute" in (review.translation_placeholders or {})["not_continued"]
+    assert "intercom_mute" in (await review_details(hass, entry))["not_continued"]
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
@@ -1185,8 +1180,7 @@ async def test_a_corrupt_snapshot_finishes_best_effort_not_as_a_failed_setup(
     assert moved.platform == DOMAIN  # the moves themselves are committed registry state
     # the review the adoption itself created stays at its pre-finish content:
     # not_continued is computed from the snapshot, and the finish never completed
-    review = ir.async_get(hass).issues[(DOMAIN, f"takeover_review_{entry.entry_id}")]
-    assert (review.translation_placeholders or {})["not_continued"] == "none"
+    assert (await review_details(hass, entry))["not_continued"] == "none"
 
 
 @pytest.mark.parametrize("legacy_storage", ["two_miniservers"], indirect=True)
@@ -1306,12 +1300,11 @@ async def test_the_adopted_review_placeholder_is_fixable_with_the_entry_in_data(
     await boot(legacy_storage)
     entry = await _confirm_takeover(hass, loxone_harness, "legacy-v5")
     await _load(hass, entry)
-    placeholders = {"findings": "x", "dropped_options": "none", "dropped_groups": "none"}
-    _replace_review_issue(hass, cast("LoxoneConfigEntry", entry), dict(placeholders))
+    async_create_review_issue(hass, cast("LoxoneConfigEntry", entry))
     issue = ir.async_get(hass).issues[(DOMAIN, f"takeover_review_{entry.entry_id}")]
     assert issue.is_fixable
     assert issue.data == {ISSUE_DATA_ENTRY_ID: entry.entry_id}
-    assert issue.translation_placeholders == placeholders
+    assert issue.translation_placeholders is None  # the lists are in the form alone (NEW-6)
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)

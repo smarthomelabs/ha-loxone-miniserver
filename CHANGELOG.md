@@ -30,6 +30,9 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   only in its repair form, which needs an administrator. Home Assistant lets
   every signed-in user list repairs, and the listing carried both serials. The
   other repair texts now hide the hardware address inside a uuid.
+- The "Review the taken-over Loxone configuration" repair shows its lists of
+  automations, scripts, entities, groups and areas only in its repair form. The
+  listing that every signed-in user can read carried all of them.
 
 ### Fixed
 

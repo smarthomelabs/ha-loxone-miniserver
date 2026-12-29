@@ -29,6 +29,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from tests.conftest import FakeConfigFactory, Loxapp3With
+from tests.takeover.review_helpers import review_details
 from tests.takeover.test_adopt import NOTIFICATIONS_UID, _confirm_takeover, _load, _takeover_data
 from tests.takeover.test_steps import flush_registry_cleanup
 
@@ -135,8 +136,7 @@ async def test_an_owner_disabled_record_of_an_option_off_row_is_listed(
     assert survivor is not None  # the sweep waits for the review
     assert survivor.disabled_by is er.RegistryEntryDisabler.USER  # and the move keeps the owner's switch
     assert f"{CIRCUIT2_ENTITY_ID}: option_disabled" in _takeover_data(entry)[TAKEOVER_KEY_NOT_CONTINUED]
-    review = ir.async_get(hass).issues[(DOMAIN, f"takeover_review_{entry.entry_id}")]
-    assert CIRCUIT2_ENTITY_ID in (review.translation_placeholders or {})["not_continued"]
+    assert CIRCUIT2_ENTITY_ID in (await review_details(hass, entry))["not_continued"]
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
@@ -187,5 +187,4 @@ async def test_a_restarted_adoption_without_the_legacy_entry_still_reports_and_l
     assert survivor is not None  # the sweep waited: the report ran first
     assert f"{CIRCUIT_ENTITY_ID}: option_disabled" in _takeover_data(entry)[TAKEOVER_KEY_NOT_CONTINUED]
     assert _takeover_data(entry)[TAKEOVER_KEY_PHASE] == TAKEOVER_PHASE_DONE  # closed, but only through the report
-    review = ir.async_get(hass).issues[(DOMAIN, f"takeover_review_{entry.entry_id}")]
-    assert CIRCUIT_ENTITY_ID in (review.translation_placeholders or {})["not_continued"]
+    assert CIRCUIT_ENTITY_ID in (await review_details(hass, entry))["not_continued"]

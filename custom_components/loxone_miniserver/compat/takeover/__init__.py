@@ -47,9 +47,9 @@ TAKEOVER_KEY_COLLISIONS: Final = "collisions"
 TAKEOVER_KEY_REVIEW_CLOSED: Final = "review_closed"
 #: The stored options the takeover did not carry over (``storage-layout.md``
 #: §1), written once by the adoption while the legacy entry still exists so
-#: the review can still name them after the finish removed it and a restart
-#: cleared the issue's placeholders (WP-C.5 review M4; the late-line record
-#: of WP-B.7 review r5 is the same pattern).
+#: the review can still name them after the finish removed it
+#: (WP-C.5 review M4; the late-line record of WP-B.7 review r5 is the same
+#: pattern).
 TAKEOVER_KEY_DROPPED_OPTIONS: Final = "dropped_options"
 #: The lower-cased ``uuidAction`` of every lighting controller whose **first
 #: mood list after the takeover** the scene platform has judged (WP-C.5 review

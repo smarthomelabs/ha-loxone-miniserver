@@ -595,7 +595,7 @@ def _legacy_snapshot(config_dir: Path, legacy_entry_id: str) -> tuple[set[str], 
     return entities, devices
 
 
-def _print_report(
+async def _print_report(
     hass: HomeAssistantish,
     entry: Any,
     fake_serial: str,
@@ -603,6 +603,7 @@ def _print_report(
     snapshot: tuple[set[str], set[str]],
 ) -> None:
     """Print what the finished takeover reports - the same lists the UI shows."""
+    from custom_components.loxone_miniserver.compat.takeover.scanner import async_review_details  # noqa: PLC0415
     from homeassistant.helpers import device_registry as dr  # noqa: PLC0415
     from homeassistant.helpers import entity_registry as er  # noqa: PLC0415
     from homeassistant.helpers import issue_registry as ir  # noqa: PLC0415
@@ -630,8 +631,9 @@ def _print_report(
         print(f"{key} ({len(rows)}):")
         for row in sorted(map(str, rows)):
             print(f"  - {row}")
-    review = ir.async_get(hass).issues.get(("loxone_miniserver", f"takeover_review_{entry.entry_id}"))
-    findings = str((review.translation_placeholders or {}).get("findings")) if review else "(none)"
+    # the issue itself names nothing, so this prints what its repair form shows
+    review = ("loxone_miniserver", f"takeover_review_{entry.entry_id}") in ir.async_get(hass).issues
+    findings = (await async_review_details(hass, entry))["findings"] if review else "(none)"
     print(f"review findings:\n{findings}")
     # every other repair the takeover raised, above all yaml_config_present:
     # it is the answer to "does my configuration.yaml still carry legacy YAML"
@@ -780,7 +782,7 @@ async def _run(args: argparse.Namespace) -> int:
                 if entry is None:
                     return 1
                 await hass.async_block_till_done()  # CREATE_ENTRY already scheduled the real setup
-                _print_report(hass, entry, fake_config.serial, data.get("host"), snapshot)
+                await _print_report(hass, entry, fake_config.serial, data.get("host"), snapshot)
             finally:
                 # force=True flushes the stores first: a kept copy that still shows
                 # the pre-takeover storage shows nothing worth keeping (review L4)

@@ -37,6 +37,7 @@ from homeassistant.setup import async_setup_component
 from pytest_homeassistant.components.repairs import process_repair_fix_flow, start_repair_fix_flow
 from tests.conftest import FakeConfigFactory, Loxapp3With
 from tests.helpers import wait_until
+from tests.takeover.review_helpers import review_details
 from tests.takeover.test_adopt import (
     INTERCOM_MUTE_ENTITY,
     NOTIFICATIONS_UID,
@@ -209,8 +210,7 @@ async def test_an_adopted_mood_row_the_first_list_does_not_carry_joins_the_open_
 
     late = f"{gone_id}: no_plan_row"
     assert set(_takeover_data(entry)[TAKEOVER_KEY_NOT_CONTINUED]) == V5_NOT_CONTINUED | {late}
-    review = ir.async_get(hass).issues[(DOMAIN, f"takeover_review_{entry.entry_id}")]
-    placeholders = review.translation_placeholders or {}
+    placeholders = await review_details(hass, entry)
     assert set(placeholders["not_continued"].split(", ")) == V5_NOT_CONTINUED | {late}
     moved = er.async_get(hass).async_get(gone_id)
     assert moved is not None  # the row waits for the review like every other adopted surprise
@@ -227,8 +227,7 @@ async def test_an_adopted_mood_row_the_first_list_does_not_carry_joins_the_open_
     await wait_until(lambda: SCENE_ENTITY_ID in entity_sources(hass))
     await flush_registry_cleanup(hass)
     assert _takeover_data(entry)[TAKEOVER_KEY_NOT_CONTINUED].count(late) == 1
-    rebuilt = ir.async_get(hass).issues[(DOMAIN, f"takeover_review_{entry.entry_id}")]
-    assert (rebuilt.translation_placeholders or {})["not_continued"].split(", ").count(late) == 1
+    assert (await review_details(hass, entry))["not_continued"].split(", ").count(late) == 1
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
@@ -259,8 +258,7 @@ async def test_a_late_row_the_owner_disabled_stays_out_of_the_review(
     await flush_registry_cleanup(hass)
 
     assert set(_takeover_data(entry)[TAKEOVER_KEY_NOT_CONTINUED]) == V5_NOT_CONTINUED
-    review = ir.async_get(hass).issues[(DOMAIN, f"takeover_review_{entry.entry_id}")]
-    assert gone_id not in (review.translation_placeholders or {}).get("not_continued", "")
+    assert gone_id not in (await review_details(hass, entry)).get("not_continued", "")
     moved = er.async_get(hass).async_get(gone_id)
     assert moved is not None  # the owner's row waits like every other adopted surprise
     assert moved.disabled_by is er.RegistryEntryDisabler.USER
@@ -273,10 +271,10 @@ async def test_a_late_review_line_after_a_restart_rebuilds_the_whole_issue(
     legacy_storage: dict[str, Any],
     loxone_harness: MiniserverHarness,
 ) -> None:
-    """The review survives restarts; the late line then rebuilds every placeholder (r4 review, finding A).
+    """The review survives restarts; the late line then rebuilds every list (r4 review, finding A).
 
     ``takeover_review`` is not persistent, so core restores it after a
-    restart inactive and with ``translation_placeholders=None``
+    restart inactive and without its ``data``
     (``issue_registry.py:527-543``). Merging the new line into what the
     registry then holds would re-create the repair with ``not_continued``
     alone - ``findings``, ``dropped_options``, ``dropped_groups`` and
@@ -293,22 +291,20 @@ async def test_a_late_review_line_after_a_restart_rebuilds_the_whole_issue(
 
     issue_key = (DOMAIN, f"takeover_review_{entry.entry_id}")
     fresh = ir.async_get(hass).issues[issue_key]
-    assert fresh.translation_placeholders is not None  # the finish wrote all four
+    before = await review_details(hass, entry)
     # a restart has come and gone: core's restored form, verbatim in shape
-    ir.async_get(hass).issues[issue_key] = dataclasses.replace(fresh, active=False, translation_placeholders=None)
+    ir.async_get(hass).issues[issue_key] = dataclasses.replace(fresh, active=False, data=None)
 
     loxone_harness.push_text(KITCHEN_MOOD_LIST, MOODS)
     late = f"{gone_id}: no_plan_row"
     await wait_until(lambda: late in _takeover_data(entry)[TAKEOVER_KEY_NOT_CONTINUED])
     await flush_registry_cleanup(hass)
 
-    rebuilt = ir.async_get(hass).issues[issue_key]
-    placeholders = rebuilt.translation_placeholders
-    assert placeholders is not None
+    placeholders = await review_details(hass, entry)
     assert set(placeholders) == {"findings", "dropped_options", "dropped_groups", "not_continued", "not_moved"}
     # the four the owner must not lose, unchanged from before the restart
     for key in ("findings", "dropped_options", "dropped_groups", "not_moved"):
-        assert placeholders[key] == fresh.translation_placeholders[key]
+        assert placeholders[key] == before[key]
     assert set(placeholders["not_continued"].split(", ")) == V5_NOT_CONTINUED | {late}
 
 

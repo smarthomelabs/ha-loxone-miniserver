@@ -16,6 +16,7 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import hashlib
+import json
 from typing import TYPE_CHECKING, Any, cast
 
 import pytest
@@ -44,8 +45,6 @@ from custom_components.loxone_miniserver.compat.takeover.scanner import (
     _render_findings,
     _source_file,
     async_count_findings,
-    async_render_findings,
-    async_render_none,
     async_scan,
     async_schedule_review,
     scan_config,
@@ -65,6 +64,7 @@ from homeassistant.helpers.translation import async_get_translations
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant.components.repairs import process_repair_fix_flow, start_repair_fix_flow
 from tests.takeover.customise import UUID_DIMMER1, YAML_ENTITY_ID
+from tests.takeover.review_helpers import review_details
 from tests.takeover.test_adopt import (  # noqa: F401 - the fake-config override is a fixture this file needs
     V5_NOT_CONTINUED,
     _confirm_takeover,
@@ -763,14 +763,14 @@ async def test_dropped_groups_come_from_the_adoption_snapshot_and_submit_clears_
 
     snapshot = entry.data[TAKEOVER_DATA_KEY][TAKEOVER_KEY_DROPPED_GROUPS]
     assert snapshot == {"group.loxone_attic": ["switch.intercom_mute"]}
-    assert "group.loxone_attic" in _dropped(hass, entry)
+    assert "group.loxone_attic" in await _dropped(hass, entry)
 
     # the boot that served the group is over: the state dissolves exactly as
     # the restart would, and the review still names the group it dropped.
     hass.states.async_remove("group.loxone_attic")
     await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
-    assert "group.loxone_attic" in _dropped(hass, entry)
+    assert "group.loxone_attic" in await _dropped(hass, entry)
 
     assert await async_setup_component(hass, "repairs", {})
     client = await hass_client()
@@ -819,7 +819,7 @@ async def test_a_dropped_group_names_the_area_its_members_all_share_and_only_the
     hass.bus.async_fire("automation_reloaded")
     await hass.async_block_till_done()
 
-    dropped = _dropped(hass, entry)
+    dropped = await _dropped(hass, entry)
     assert "group.loxone_kitchen (area: Kitchen)" in dropped
     assert "group.loxone_mixed" in dropped
     assert "group.loxone_mixed (area" not in dropped
@@ -841,14 +841,9 @@ async def test_the_review_lists_the_findings_as_markdown_and_rebuilds_on_reload(
     assert await async_setup_component(hass, "automation", conf)
     await hass.async_block_till_done()
 
-    # nothing reloads when a component first loads: the review still says
-    # "none" until the next scan - and one reload is all it takes
-    body = _body(hass, entry)
-    assert body == "none"
-    await hass.services.async_call("automation", "reload", {}, blocking=True)
-    await hass.async_block_till_done()
-
-    body = _body(hass, entry)
+    # the form scans when it opens, so it names an automation that loaded
+    # after the last rebuild of the issue
+    body = await _body(hass, entry)
     assert "**Automations and scripts still calling the old integration (1)**" in body
     assert "[Old Alarm Watcher](/config/automation/edit/fixed-id-1)" in body
     assert "Replace the call with the new action named on the line." in body
@@ -860,7 +855,7 @@ async def test_the_review_lists_the_findings_as_markdown_and_rebuilds_on_reload(
     assert "**The old automatic groups (1)**" in body
     assert "Triggers reading event data keys the takeover does not replay (1)" in body
 
-    # fix the automation in its file and reload: the rebuilt issue no longer names it
+    # fix the automation in its file and reload: the review no longer names it
     (config_house / "automations.yaml").write_text(
         """\
 - id: fixed-id-1
@@ -877,7 +872,7 @@ async def test_the_review_lists_the_findings_as_markdown_and_rebuilds_on_reload(
     )
     await hass.services.async_call("automation", "reload", {}, blocking=True)
     await hass.async_block_till_done()
-    assert _body(hass, entry) == "none"
+    assert await _body(hass, entry) == "none"
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
@@ -984,7 +979,7 @@ async def test_a_late_not_continued_line_rebuilds_the_real_review(
     after = _review(hass, entry)
     assert after.is_fixable  # the Submit button survives the late line
     assert after.data == before.data
-    placeholders = after.translation_placeholders or {}
+    placeholders = await review_details(hass, entry)
     assert placeholders["findings"] == "none"  # the real scan, never "unknown"
     late = "scene.probe_mood: mood_gone"
     assert set(placeholders["not_continued"].split(", ")) == V5_NOT_CONTINUED | {late}
@@ -1025,7 +1020,7 @@ async def test_a_late_not_continued_line_after_submit_reopens_the_review(
     assert key in ir.async_get(hass).issues  # reopened with the new line
     assert entry.data[TAKEOVER_DATA_KEY][TAKEOVER_KEY_REVIEW_CLOSED] is not True
     late = "scene.probe_mood: mood_gone"
-    placeholders = ir.async_get(hass).issues[key].translation_placeholders or {}
+    placeholders = await review_details(hass, entry)
     assert set(placeholders["not_continued"].split(", ")) == V5_NOT_CONTINUED | {late}
 
 
@@ -1046,7 +1041,7 @@ async def test_the_fix_flow_lists_accepts_and_closes(
     entry = await _takeover_of(boot, hass, legacy_storage, loxone_harness)
     review = _review(hass, entry)
     assert review.is_fixable
-    placeholders = review.translation_placeholders or {}
+    placeholders = await review_details(hass, entry)
     assert placeholders["findings"] == "none"
     assert set(placeholders["not_continued"].split(", ")) == set(V5_NOT_CONTINUED)
 
@@ -1109,7 +1104,7 @@ async def test_a_script_reload_rebuilds_the_review(  # noqa: PLR0913 - the fixtu
     await _setup_automations_and_scripts(hass)
     await hass.services.async_call("automation", "reload", {}, blocking=True)
     await hass.async_block_till_done()
-    assert _body(hass, entry) == "none"
+    assert await _body(hass, entry) == "none"
 
     (config_house / "scripts.yaml").write_text(SCRIPT_YAML, encoding="utf-8")
     await hass.services.async_call("script", "reload", {}, blocking=True)
@@ -1119,7 +1114,7 @@ async def test_a_script_reload_rebuilds_the_review(  # noqa: PLR0913 - the fixtu
     await asyncio.sleep(0.05)
     await hass.async_block_till_done()
 
-    body = _body(hass, entry)
+    body = await _body(hass, entry)
     assert "loxone.updatetoversion10" in body  # the edited script is on the list now
     assert "[Old Scene](/config/script/edit/legacy_scene)" in body
 
@@ -1187,7 +1182,7 @@ async def test_only_script_reload_calls_schedule_a_rescan_and_one_debounce_serve
     assert scheduled == []  # nothing before the debounce: core fires call_service before the handler
     await _tick()
     assert scheduled == [entry.entry_id]  # and a burst of three reloads is still exactly one rebuild
-    assert "loxone.updatetoversion10" in _body(hass, entry)  # the rebuild saw the reloaded scripts
+    assert "loxone.updatetoversion10" in await _body(hass, entry)  # the rebuild saw the reloaded scripts
 
     await hass.services.async_call("script", "reload", {}, blocking=True)
     await hass.config_entries.async_unload(entry.entry_id)
@@ -1205,9 +1200,8 @@ async def test_dropped_options_are_read_from_the_record_once_the_legacy_entry_is
 ) -> None:
     """The dropped-options text lives in the takeover record, written at adoption (review M4).
 
-    Core restores a non-persistent issue after a restart with
-    ``translation_placeholders=None`` (``helpers/issue_registry.py``), and
-    ``takeover_finish`` removes the legacy entry, so after both there is
+    Core restores a non-persistent issue after a restart without its content
+    (``helpers/issue_registry.py``), and ``takeover_finish`` removes the legacy entry, so after both there is
     nothing left to recompute from. Adoption therefore stores the text it
     computed once into ``data.takeover`` and every rebuild reads it back
     (the same pattern WP-B.7 review r5 used for the late lines).
@@ -1221,18 +1215,15 @@ async def test_dropped_options_are_read_from_the_record_once_the_legacy_entry_is
 
     key = (DOMAIN, f"takeover_review_{entry.entry_id}")
     fresh = ir.async_get(hass).issues[key]
-    assert fresh.translation_placeholders is not None
-    assert fresh.translation_placeholders["dropped_options"] == "generate_groups"
+    assert (await review_details(hass, entry))["dropped_options"] == "generate_groups"
 
     # What takeover_finish and a restart together do to this issue.
     await hass.config_entries.async_remove("legacy-v5")
-    ir.async_get(hass).issues[key] = dataclasses.replace(fresh, active=False, translation_placeholders=None)
+    ir.async_get(hass).issues[key] = dataclasses.replace(fresh, active=False, data=None)
     async_schedule_review(hass, cast("LoxoneConfigEntry", entry))
     await hass.async_block_till_done()
 
-    rebuilt = ir.async_get(hass).issues[key]
-    assert rebuilt.translation_placeholders is not None
-    assert rebuilt.translation_placeholders["dropped_options"] == "generate_groups"
+    assert (await review_details(hass, entry))["dropped_options"] == "generate_groups"
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
@@ -1252,56 +1243,52 @@ async def test_an_empty_review_list_reads_none_in_the_owners_language_also_from_
 
     The adoption's own write is observed through the real flow (T.2c item 1):
     the setup runs the adoption, the issue registry fires its own event on the
-    create, and the callback copies the placeholders at that moment - before
-    the scanner rebuilds the issue. A writer that stops publishing therefore
-    leaves ``created`` empty (or holds the scanner's own create, which fills
-    ``not_continued`` from the record), and the assertions fail.
+    create, and the callback keeps the issue as it is at that moment - before
+    the scanner rebuilds it. It names nothing (NEW-6): the lists are in the
+    form alone.
     """
     monkeypatch.setattr(hass.config, "language", "nl")
     await boot(legacy_storage)
     entry = await _confirm_takeover(hass, loxone_harness, "legacy-v5")
     key = (DOMAIN, f"takeover_review_{entry.entry_id}")
-    created: list[dict[str, str]] = []
+    created: list[ir.IssueEntry] = []
 
     @callback
     def _capture(event: Event[Any]) -> None:
-        """Copy the placeholders of the review the moment it is created."""
+        """Keep the review as it is the moment it is created."""
         if event.data["action"] != "create" or event.data["issue_id"] != key[1]:
             return
-        created.append(dict(ir.async_get(hass).issues[key].translation_placeholders or {}))
+        created.append(ir.async_get(hass).issues[key])
 
     hass.bus.async_listen(ir.EVENT_REPAIRS_ISSUE_REGISTRY_UPDATED, _capture)
     await _load(hass, entry)  # the adoption runs inside this call
 
-    # All five lists, the empty ones included, in the owner's language. The
-    # adoption passes ``not_continued=()``, so "geen" here is what separates
-    # its write from the scan's, which fills that list from the record.
     assert len(created) == 1
-    for name in ("findings", "dropped_options", "dropped_groups", "not_continued", "not_moved"):
-        assert created[0][name] == "geen", name
+    assert created[0].is_fixable
+    assert created[0].translation_placeholders is None
 
     record = entry.data[TAKEOVER_DATA_KEY]
     assert record[TAKEOVER_KEY_DROPPED_OPTIONS] == ""  # v5 stores no dropped key: nothing language-bound is stored
     fresh = ir.async_get(hass).issues[key]
-    placeholders = fresh.translation_placeholders or {}
+    placeholders = await review_details(hass, entry)
     for name in ("findings", "dropped_options", "dropped_groups", "not_moved"):
-        assert placeholders[name] == "geen", name  # as the scanner rebuilt it after adoption
-    assert V5_NOT_CONTINUED  # the list the rebuild fills, the one the adoption leaves empty
+        assert placeholders[name] == "geen", name
+    assert V5_NOT_CONTINUED  # the one list that is not empty
     assert set(placeholders["not_continued"].split(", ")) == V5_NOT_CONTINUED
 
     # An earlier release stored the English literal; then the legacy entry
-    # goes (takeover_finish) and a restart drops the issue's placeholders.
+    # goes (takeover_finish) and a restart drops the issue's content.
     hass.config_entries.async_update_entry(
         entry, data={**entry.data, TAKEOVER_DATA_KEY: {**record, TAKEOVER_KEY_DROPPED_OPTIONS: "none"}}
     )
     await hass.config_entries.async_remove("legacy-v5")
-    ir.async_get(hass).issues[key] = dataclasses.replace(fresh, active=False, translation_placeholders=None)
+    ir.async_get(hass).issues[key] = dataclasses.replace(fresh, active=False, data=None)
     async_schedule_review(hass, cast("LoxoneConfigEntry", entry))
     await hass.async_block_till_done()
 
-    rebuilt = ir.async_get(hass).issues[key].translation_placeholders or {}
+    rebuilt = await review_details(hass, entry)
     for name in ("findings", "dropped_options", "dropped_groups", "not_moved"):
-        assert rebuilt[name] == "geen", name  # the scanner writer, reading the old record
+        assert rebuilt[name] == "geen", name  # read from the old record
     assert entry.data[TAKEOVER_DATA_KEY][TAKEOVER_KEY_DROPPED_OPTIONS] == "none"  # user data left as it was
 
 
@@ -1327,53 +1314,20 @@ async def test_the_confirm_dry_run_counts_only_automation_and_script_references(
     assert await async_count_findings(hass) == 0
 
 
-@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
-async def test_the_adoption_writes_the_rendered_findings_text_never_a_bare_count(
-    boot: Callable[[dict[str, Any]], Awaitable[None]],
-    hass: HomeAssistant,
-    legacy_storage: dict[str, Any],
-    loxone_harness: MiniserverHarness,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """One owner of the issue body: C.3's adoption writes the scanner's render (review M5).
-
-    The description puts ``{findings}`` in its own paragraph under "What
-    still needs doing"; the adoption used to write the dry-run *count* there,
-    so until the at-started scan replaced it the owner saw a bare "0". Every
-    write of the placeholder passes through the scanner's renderer.
-    """
-    await boot(legacy_storage)
-    entry = await _confirm_takeover(hass, loxone_harness, "legacy-v5")
-    captured: list[dict[str, str]] = []
-    real = adopt._replace_review_issue  # noqa: SLF001 - the spy proves every write site's shape
-
-    def spy(hass_: HomeAssistant, entry_: ConfigEntry, placeholders: dict[str, str]) -> None:
-        captured.append(placeholders)
-        real(hass_, entry_, placeholders)
-
-    monkeypatch.setattr(adopt, "_replace_review_issue", spy)
-    await _load(hass, entry)
-    assert captured  # the adoption and the finish each wrote the review
-    for placeholders in captured:
-        findings = placeholders["findings"]
-        assert not findings.isdigit(), f"bare count in the findings paragraph: {findings!r}"
-        assert findings != "unknown"
-
-
 def _review(hass: HomeAssistant, entry: ConfigEntry) -> ir.IssueEntry:
     """The live review issue of *entry*."""
     return ir.async_get(hass).issues[(DOMAIN, f"takeover_review_{entry.entry_id}")]
 
 
-def _body(hass: HomeAssistant, entry: ConfigEntry) -> str:
+async def _body(hass: HomeAssistant, entry: ConfigEntry) -> str:
     """The rendered findings list of *entry*'s review issue."""
-    placeholders = _review(hass, entry).translation_placeholders or {}
+    placeholders = await review_details(hass, entry)
     return str(placeholders["findings"])
 
 
-def _dropped(hass: HomeAssistant, entry: ConfigEntry) -> str:
+async def _dropped(hass: HomeAssistant, entry: ConfigEntry) -> str:
     """The dropped-groups text of *entry*'s review issue (the snapshot the review lists from)."""
-    placeholders = _review(hass, entry).translation_placeholders or {}
+    placeholders = await review_details(hass, entry)
     return str(placeholders["dropped_groups"])
 
 
@@ -1420,7 +1374,7 @@ async def test_refusals_leave_the_review_when_the_owner_removes_the_legacy_entry
     key = (DOMAIN, f"takeover_review_{entry.entry_id}")
     assert _takeover_data(entry)[TAKEOVER_KEY_NOT_MOVED]  # the refused parent and its entity
     assert key in ir.async_get(hass).issues
-    placeholders = _review(hass, entry).translation_placeholders or {}
+    placeholders = await review_details(hass, entry)
     assert "light.dimmer_1" in placeholders["not_moved"]
     assert takeover_review_open(hass, cast("LoxoneConfigEntry", entry))
 
@@ -1430,7 +1384,7 @@ async def test_refusals_leave_the_review_when_the_owner_removes_the_legacy_entry
     hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
     await hass.async_block_till_done()
 
-    assert (_review(hass, entry).translation_placeholders or {})["not_moved"] == "none"  # lines die with records
+    assert (await review_details(hass, entry))["not_moved"] == "none"  # lines die with records
     assert await async_setup_component(hass, "repairs", {})
     client = await hass_client()
     result = await start_repair_fix_flow(client, DOMAIN, f"takeover_review_{entry.entry_id}")
@@ -1474,7 +1428,7 @@ async def test_collisions_leave_the_review_when_the_owner_removes_the_legacy_ent
     await flush_registry_cleanup(hass)
     key = (DOMAIN, f"takeover_review_{entry.entry_id}")
     assert _takeover_data(entry)[TAKEOVER_KEY_COLLISIONS]  # the adoption settled the fresh duplicate (§4)
-    assert fresh.entity_id in (_review(hass, entry).translation_placeholders or {})["not_moved"]
+    assert fresh.entity_id in (await review_details(hass, entry))["not_moved"]
     assert takeover_review_open(hass, cast("LoxoneConfigEntry", entry))  # while the old entry stands
 
     await hass.config_entries.async_remove("legacy-v5")  # the owner follows the review's own advice
@@ -1483,7 +1437,7 @@ async def test_collisions_leave_the_review_when_the_owner_removes_the_legacy_ent
     hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
     await hass.async_block_till_done()
 
-    assert (_review(hass, entry).translation_placeholders or {})["not_moved"] == "none"  # lines die with the entry
+    assert (await review_details(hass, entry))["not_moved"] == "none"  # lines die with the entry
     assert await async_setup_component(hass, "repairs", {})
     client = await hass_client()
     result = await start_repair_fix_flow(client, DOMAIN, f"takeover_review_{entry.entry_id}")
@@ -1572,7 +1526,7 @@ async def test_the_review_surface_renders_the_pinned_digest_in_english_and_germa
 
     issue = _review(hass, entry)
     assert issue.is_fixable
-    placeholders = issue.translation_placeholders or {}
+    placeholders = await review_details(hass, entry)
     translations = await async_get_translations(hass, language, "issues", {DOMAIN})
     prefix = f"component.{DOMAIN}.issues.takeover_review"
     rendered = "\n".join(
@@ -1783,9 +1737,9 @@ async def test_every_populated_review_line_speaks_the_owners_language(  # noqa: 
     token the lines report is still there.
     """
     entry = await _locale_house(boot, hass, legacy_storage, loxone_harness, config_house, language)
-    body = await async_render_findings(hass, entry)
+    body = (await review_details(hass, entry))["findings"]
 
-    assert body != await async_render_none(hass)  # the house really lists something
+    assert body != "none"  # the house really lists something
     for fragment in LOCALE_WORDING[language]:
         assert fragment in body, f"{language}: {fragment!r} missing from {body!r}"
     surviving = [marker for marker in ENGLISH_IN_LINES if marker in body]
@@ -1809,12 +1763,48 @@ async def test_the_english_body_shows_the_very_fragments_the_other_languages_mus
     the catalog (T.2d), so it has to still say it.
     """
     entry = await _locale_house(boot, hass, legacy_storage, loxone_harness, config_house, "en")
-    body = await async_render_findings(hass, entry)
+    body = (await review_details(hass, entry))["findings"]
 
     for fragment in LOCALE_WORDING["en"]:
         assert fragment in body, f"en: {fragment!r} missing from {body!r}"
     for marker in ENGLISH_IN_LINES:
         assert marker in body, f"en: {marker!r} missing from {body!r}"
+
+
+@pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
+async def test_the_listing_every_user_reads_names_nothing_the_review_lists(  # noqa: PLR0913 - the fixture set of one booted-house test
+    boot: Callable[[dict[str, Any]], Awaitable[None]],
+    hass: HomeAssistant,
+    hass_ws_client: Any,
+    hass_read_only_access_token: str,
+    legacy_storage: dict[str, Any],
+    loxone_harness: MiniserverHarness,
+    config_house: Any,
+) -> None:
+    """NEW-6: any signed-in user can list repairs and read an issue's data; the lists are in the admin's form.
+
+    The same names are looked for in both places, so the test cannot pass on a review that lists nothing.
+    """
+    entry = await _locale_house(boot, hass, legacy_storage, loxone_harness, config_house, "en")
+    names = [
+        "select.sun_automation",
+        "sensor.custom_loxone_value",
+        "/config/automation/edit/",
+        *(line.split(": ", 1)[0] for line in V5_NOT_CONTINUED),
+    ]
+    form = "\n".join((await review_details(hass, entry)).values())
+    assert [name for name in names if name not in form] == []
+
+    reader = await hass_ws_client(hass, hass_read_only_access_token)
+    issue_id = f"takeover_review_{entry.entry_id}"
+    await reader.send_json_auto_id({"type": "repairs/list_issues"})
+    listing = await reader.receive_json()
+    await reader.send_json_auto_id({"type": "repairs/get_issue_data", "domain": DOMAIN, "issue_id": issue_id})
+    data = await reader.receive_json()
+
+    readable = json.dumps([listing, data])
+    assert issue_id in readable  # the card itself is listed for them
+    assert [name for name in names if name in readable] == []
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
@@ -1841,7 +1831,7 @@ async def test_a_catalog_that_failed_to_load_keeps_the_path_the_domain_and_the_v
         return {}
 
     monkeypatch.setattr(sc, "_async_report_texts", _no_catalog)
-    body = await async_render_findings(hass, entry)
+    body = (await review_details(hass, entry))["findings"]
 
     assert "$.actions[0].action" in body  # the path of the action survives
     yaml_line = next(line for line in body.splitlines() if "**sensor.custom_loxone_value**" in line)
@@ -1883,8 +1873,7 @@ async def test_the_review_body_lists_every_list_and_says_what_is_removed_when(
     await hass.services.async_call("automation", "reload", {}, blocking=True)
     await hass.async_block_till_done()
 
-    issue = _review(hass, entry)
-    placeholders = issue.translation_placeholders or {}
+    placeholders = await review_details(hass, entry)
     assert set(placeholders) >= {
         "findings",
         "dropped_options",
