@@ -15,6 +15,8 @@ closed carries its dated result instead. Each entry names the work package (`WP-
 that will resolve it. Results hold only for the Miniserver
 generation and firmware pair recorded with them.
 
+The open checks are sorted into owner sessions in [docs/live-checks/session-plan.md](docs/live-checks/session-plan.md).
+
 Debug logging while observing (never while guessing — observe first):
 
 ```yaml
