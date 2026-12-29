@@ -131,7 +131,12 @@ class DuplicateUuidFixFlow(RepairsFlow):
         return self.async_show_menu(step_id="init", menu_options=["ignore"], description_placeholders=details)
 
     async def async_step_ignore(self, user_input: None = None) -> RepairsFlowResult:  # noqa: ARG002 - the flow step signature
-        """Ignore the card; ending the flow with an abort keeps it in the registry."""
+        """Ignore the card, unless its clash cleared while the menu was open."""
+        if (
+            ir.async_get(self.hass).async_get_issue(DOMAIN, self.issue_id) is None
+            or clash_details(self.hass, self.issue_id) is None
+        ):
+            return self.async_abort(reason="clash_gone")
         ir.async_ignore_issue(self.hass, DOMAIN, self.issue_id, ignore=True)
         return self.async_abort(reason="issue_ignored")
 

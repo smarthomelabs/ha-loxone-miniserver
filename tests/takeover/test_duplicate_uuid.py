@@ -370,7 +370,16 @@ async def test_two_clashes_are_ignored_and_cleared_one_by_one(  # noqa: PLR0913 
     issues = ir.async_get(hass).issues
     assert ignored != shown
 
-    ir.async_ignore_issue(hass, DOMAIN, ignored[1], ignore=True)
+    assert await async_setup_component(hass, "repairs", {})
+    manager = repairs_flow_manager(hass)
+    assert manager is not None
+    first_form = await manager.async_init(DOMAIN, context={"issue_id": ignored[1]})
+    second_form = await manager.async_init(DOMAIN, context={"issue_id": shown[1]})
+    assert first_form["type"] is FlowResultType.MENU
+    assert second_form["type"] is FlowResultType.MENU
+    ignored_result = await manager.async_configure(first_form["flow_id"], {"next_step_id": "ignore"})
+    assert ignored_result["type"] is FlowResultType.ABORT
+    assert ignored_result["reason"] == "issue_ignored"
     assert issues[shown].dismissed_version is None
 
     registry = er.async_get(hass)
@@ -380,6 +389,11 @@ async def test_two_clashes_are_ignored_and_cleared_one_by_one(  # noqa: PLR0913 
     await hass.config_entries.async_reload(entry_b.entry_id)
     await hass.async_block_till_done()
     assert shown not in issues
+    assert issues[ignored].dismissed_version is not None
+
+    gone = await manager.async_configure(second_form["flow_id"], {"next_step_id": "ignore"})
+    assert gone["type"] is FlowResultType.ABORT
+    assert gone["reason"] == "clash_gone"
     assert issues[ignored].dismissed_version is not None
 
     # a restart reads the same private key back, so the same uuid gets the same id
