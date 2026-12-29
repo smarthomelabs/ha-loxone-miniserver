@@ -33,6 +33,12 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 - The "Review the taken-over Loxone configuration" repair shows its lists of
   automations, scripts, entities, groups and areas only in its repair form. The
   listing that every signed-in user can read carried all of them.
+- The documentation promised more than this integration can keep for the code of
+  a secured alarm. Home Assistant puts the code on its event bus and, by
+  default, in the recorder database. The guide now says so and shows how to
+  exclude action calls from the recorder. It also says what to remove from a
+  diagnostics download before you share it: the file name of a device download
+  contains the device's name.
 
 ### Fixed
 
