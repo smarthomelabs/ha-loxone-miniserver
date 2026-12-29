@@ -8,67 +8,14 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ## Unreleased
 
-### Fixed
+## 0.3.0 - 2026-12-29
 
-- A Message Center warning with raw severity 2 no longer opens a repair issue:
-  repair issues now follow aioloxone's severity class, so only errors and
-  critical entries mirror.
-
-- Use Home Assistant's suggested values to refill connection forms.
-
-- A ventilation without an indoor sensor no longer gets an indoor temperature
-  sensor that stays *unknown*: the sensor appears once the block reports a real
-  reading. Once it exists (or an earlier version created it) it stays, with its
-  entity id and history: a `-99` from the block shows *unknown* instead of
-  removing it. A block removed from the Loxone program before its first reading
-  gets no indoor sensor afterwards.
-
-- A device that has no entities can now be deleted from its device page even
-  while its block is still in the Loxone program, instead of Home Assistant
-  answering that the integration rejected it; such devices are also removed
-  automatically at startup. Neither path removes a device that still carries an
-  entity, that another device (of any integration) is listed under, that has
-  a child device, or that
-  Home Assistant split from a device shared with another integration, and
-  neither removes anything while a takeover review is open. The automatic
-  cleanup of a device whose block left the Loxone program follows the same
-  rule: it keeps a device that an entity or another device still uses.
-
-- Device cleanup no longer uses a Home Assistant device-registry option that is
-  deprecated for 2027.8, so Home Assistant 2026.12 logs no warning for it.
-
-- A weather entity no longer stays *unknown* for good on a Miniserver that
-  sends no weather data. After a restart or reload it appears with the first
-  weather table, under the same entity id and with its history; until then
-  Home Assistant lists it as no longer provided, and you can delete it on a
-  Miniserver that never sends weather data. A weather entity is removed
-  automatically once the Loxone program no longer has a weather service.
-  A weather table that arrives before the weather platform is ready is no
-  longer dropped: the entity appears with it instead of waiting for the next.
-
-- The **Miniserver replaced** repair shows **Failed to connect** and stays open
-  when the Miniserver reports no serial, instead of ending with an
-  untranslated error.
-
-- The English setup form now uses Home Assistant's **Failed to connect**,
-  **Invalid authentication**, and **Unexpected error** messages. The
-  troubleshooting hints are in the integration guide.
-
-- Shorten the host and HTTPS field descriptions for setup and reconfiguration.
-
-- Align the staged Home Assistant Core exports with the platform and planner
-  features, translations, and quality claims that each pull request ships.
-
-- Simplify the Core setup planner and session event dispatch.
-
-- Remove unreachable fallbacks from Core exports and the custom build.
-
-- Home Assistant no longer logs the warning
-  `The deprecated alias UNDEFINED was used from loxone_miniserver …` at startup.
-
-- Explain the Miniserver's MAC connection in the first Core export, use the
-  device registry's default for unset area suggestions, and simplify the Core
-  connection form and setup logic.
+Home Assistant now shows a repair card when a different Miniserver answers at
+the saved address, instead of silently adopting the new box. This release also
+ships the new brand artwork, so Home Assistant shows a new icon and logo after
+the update, and it requires aioloxone 0.3.0 from PyPI. Message Center warnings
+no longer open repair issues, and a weather entity no longer stays *unknown*
+for good on a Miniserver that sends no weather data.
 
 ### Added
 
@@ -224,6 +171,10 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   file passes 2/2 on row 28's).
 
 ### Changed
+
+- The integration now requires **aioloxone 0.3.0** (on PyPI): Home Assistant
+  installs that library version with this release, and `manifest.json` pins
+  `aioloxone==0.3.0`.
 
 - Use aioloxone’s `ErrorReason` for library error mappings (requires aioloxone 0.3.0).
 
@@ -474,6 +425,66 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   export went 4332 to 3768 lines.
 
 ### Fixed
+
+- A Message Center warning with raw severity 2 no longer opens a repair issue:
+  repair issues now follow aioloxone's severity class, so only errors and
+  critical entries mirror.
+
+- Use Home Assistant's suggested values to refill connection forms.
+
+- A ventilation without an indoor sensor no longer gets an indoor temperature
+  sensor that stays *unknown*: the sensor appears once the block reports a real
+  reading. Once it exists (or an earlier version created it) it stays, with its
+  entity id and history: a `-99` from the block shows *unknown* instead of
+  removing it. A block removed from the Loxone program before its first reading
+  gets no indoor sensor afterwards.
+
+- A device that has no entities can now be deleted from its device page even
+  while its block is still in the Loxone program, instead of Home Assistant
+  answering that the integration rejected it; such devices are also removed
+  automatically at startup. Neither path removes a device that still carries an
+  entity, that another device (of any integration) is listed under, that has
+  a child device, or that
+  Home Assistant split from a device shared with another integration, and
+  neither removes anything while a takeover review is open. The automatic
+  cleanup of a device whose block left the Loxone program follows the same
+  rule: it keeps a device that an entity or another device still uses.
+
+- Device cleanup no longer uses a Home Assistant device-registry option that is
+  deprecated for 2027.8, so Home Assistant 2026.12 logs no warning for it.
+
+- A weather entity no longer stays *unknown* for good on a Miniserver that
+  sends no weather data. After a restart or reload it appears with the first
+  weather table, under the same entity id and with its history; until then
+  Home Assistant lists it as no longer provided, and you can delete it on a
+  Miniserver that never sends weather data. A weather entity is removed
+  automatically once the Loxone program no longer has a weather service.
+  A weather table that arrives before the weather platform is ready is no
+  longer dropped: the entity appears with it instead of waiting for the next.
+
+- The **Miniserver replaced** repair shows **Failed to connect** and stays open
+  when the Miniserver reports no serial, instead of ending with an
+  untranslated error.
+
+- The English setup form now uses Home Assistant's **Failed to connect**,
+  **Invalid authentication**, and **Unexpected error** messages. The
+  troubleshooting hints are in the integration guide.
+
+- Shorten the host and HTTPS field descriptions for setup and reconfiguration.
+
+- Align the staged Home Assistant Core exports with the platform and planner
+  features, translations, and quality claims that each pull request ships.
+
+- Simplify the Core setup planner and session event dispatch.
+
+- Remove unreachable fallbacks from Core exports and the custom build.
+
+- Home Assistant no longer logs the warning
+  `The deprecated alias UNDEFINED was used from loxone_miniserver …` at startup.
+
+- Explain the Miniserver's MAC connection in the first Core export, use the
+  device registry's default for unset area suggestions, and simplify the Core
+  connection form and setup logic.
 
 - A ventilation timer profile that states no interval is no longer an internal
   error: the fan still offers it as a preset, and selecting it is refused with
