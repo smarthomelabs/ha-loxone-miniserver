@@ -1,6 +1,6 @@
 # WP-REL-030 round 1 — integration 0.3.0 release preparation (release engineer)
 
-Branch `wp/REL-030` (round-0 head `bde8cc9`; three commits added this round).
+Branch `wp/REL-030` (round-0 head `bde8cc9`; four commits added this round).
 Owner-approved fix round of 2026-12-29 against review WP-REL-r1 (blocker 1,
 majors 2-3, minors 4-5) with the owner's answers to Q1 and Q2. The CHANGELOG
 rename stays an owner patch — the `protected-files` hook refuses an agent
@@ -29,7 +29,8 @@ commit (round-0 verdict, exit 1) — delivered as
    merged, groups ordered Added, Changed, Fixed.
 3. **Major 3 — `README.md`:** the "`0.3.0` is a beta release" sentence replaced
    by "> 0.x releases are early work, so expect rough edges."; the release is
-   published as a pre-release (commands below).
+   published as a full GitHub release (commands below; the HA Marketplace catalog
+   needs one, owner decision 2026-12-29).
 4. **Minors 4-5:** scanned range endpoint named below; narrative dropped.
 
 ## The owner patch (re-cut)
@@ -62,7 +63,8 @@ Round 0 scanned `v0.1.0-beta.1..9907c8e` without naming the endpoint. Named:
 re-checked over `v0.1.0-beta.1..bde8cc9` — 329 commits, endpoint `bde8cc9`.
 Every user-visible commit maps to an entry in the 0.3.0 section; the round-0
 commits (`9907c8e`, `bde8cc9`) and this round's commits are test/docs-only and
-need no entry. One spot check is disputed (open question 1).
+need no entry. `c4184d6` needs none either: both implementations skip cleanup
+when probing fails before the session exists and close it once it does.
 
 ## Gates (real output, this session)
 
@@ -75,8 +77,7 @@ $ uv run --frozen pytest -q -p no:cacheprovider tests/docs tests/test_bootstrap.
 24 passed, 5 warnings in 2.94s
 ```
 
-Full prek, all files (fast-pytest hook took ~13 min under machine load from a
-sibling worktree's suite):
+Full prek, all files:
 
 ```
 $ uv run --frozen prek run --all-files
@@ -99,24 +100,29 @@ APPLY-CHECK-OK exit=0
 
 ## Owner commands
 
+Start from a clean `main` that contains this branch's merge (the orchestrator merges
+`wp/REL-030` first). The script `~/github/wt/OP/release-int-0.3.0.sh` runs these steps with checks:
+
 1. Apply the patch and commit it (the guard's documented owner flow; an agent
    must not run this):
 
    ```bash
+   git switch main && git pull --ff-only
    git apply docs/provenance/proposed-patches/REL-030-changelog-0.3.0.patch
    git add CHANGELOG.md
    ALLOW_PROTECTED_EDIT=1 git commit -m "changelog: release 0.3.0"
    ```
 
-2. Tag and push: `git tag -s v0.3.0` then `git push origin main v0.3.0`.
-3. Extract the COMMITTED 0.3.0 section as the release notes:
+2. Tag and push: `git tag -s v0.3.0 -m "Loxone Miniserver 0.3.0"` then `git push origin main v0.3.0`.
+3. Extract the 0.3.0 section from the TAGGED changelog as the release notes:
 
    ```bash
-   awk '/^## 0\.3\.0 - 2026-12-29$/{f=1} /^## 0\.1\.0-beta\.1/{f=0} f' CHANGELOG.md \
+   git show v0.3.0:CHANGELOG.md \
+     | awk '/^## 0\.3\.0 - 2026-12-29$/{f=1} /^## 0\.1\.0-beta\.1/{f=0} f' \
      > /tmp/ha-loxone-miniserver-0.3.0.md
    ```
 
-4. Publish as a full release (the HA Marketplace catalog needs one; owner decision 2026-12-29):
+4. Publish as a full release (the HA Marketplace catalog needs one):
 
    ```bash
    gh release create v0.3.0 --verify-tag \
@@ -129,18 +135,10 @@ APPLY-CHECK-OK exit=0
 
 ## Open questions
 
-1. `c4184d6` (config flow: close the login session only once it exists): round
-   0's spot check repeated its commit message ("removes a dead branch"); review
-   WP-REL-r1 minor 4 says the condition was reachable when probing failed. If it
-   was a behaviour fix it may need a changelog entry before the release — owner
-   call; not changed this round.
-2. The `README.md` badge row still reads version `0.1.0-beta.1` and
-   `status-beta` while the note now says 0.x early work and the release goes out
-   as a pre-release. Update the badges at publication time? Not touched this
-   round (owner call).
-3. Owner checks I cannot see and did not claim: aioloxone 0.3.0 on PyPI (the
-   brief states it is published), the CI matrix green on the release branch, and
-   the release workflow run attaching the zip.
+1. Owner checks I cannot see and did not claim: aioloxone 0.3.0 on PyPI, the CI
+   matrix green on `main`, and the release workflow run attaching the zip.
+
+The README badges now read version 0.3.0 and status "early work".
 
 No network was used, no Miniserver or Home Assistant was contacted, no MCP tool
 was called, no live check was run or drafted, no protected file was edited, and

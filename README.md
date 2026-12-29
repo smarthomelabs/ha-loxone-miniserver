@@ -9,9 +9,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/smarthomelabs/ha-loxone-miniserver/releases"><img alt="Version" src="https://img.shields.io/badge/version-0.1.0--beta.1-177A53?labelColor=1F2D3D"></a>
+  <a href="https://github.com/smarthomelabs/ha-loxone-miniserver/releases"><img alt="Version" src="https://img.shields.io/badge/version-0.3.0-177A53?labelColor=1F2D3D"></a>
   <a href="https://www.home-assistant.io/"><img alt="Home Assistant" src="https://img.shields.io/badge/Home%20Assistant-2026.11.0%2B-5B6672?labelColor=1F2D3D"></a>
-  <a href="LIVE-CHECKS.md"><img alt="Status: beta" src="https://img.shields.io/badge/status-beta-9A5B0E?labelColor=1F2D3D"></a>
+  <a href="LIVE-CHECKS.md"><img alt="Status: early work" src="https://img.shields.io/badge/status-early%20work-9A5B0E?labelColor=1F2D3D"></a>
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-Apache--2.0-5B6672?labelColor=1F2D3D"></a>
 </p>
 
