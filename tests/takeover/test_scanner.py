@@ -855,7 +855,10 @@ async def test_the_review_lists_the_findings_as_markdown_and_rebuilds_on_reload(
     assert "**The old automatic groups (1)**" in body
     assert "Triggers reading event data keys the takeover does not replay (1)" in body
 
-    # fix the automation in its file and reload: the review no longer names it
+    # fix the automation in its file and reload: the review closes. Its notices are accepted here, so
+    # only the finding holds it open, and the registry shows the rebuild before any form scans again.
+    _accept_notices(hass, entry)
+    assert _review_is_open(hass, entry)
     (config_house / "automations.yaml").write_text(
         """\
 - id: fixed-id-1
@@ -872,7 +875,7 @@ async def test_the_review_lists_the_findings_as_markdown_and_rebuilds_on_reload(
     )
     await hass.services.async_call("automation", "reload", {}, blocking=True)
     await hass.async_block_till_done()
-    assert await _body(hass, entry) == "none"
+    assert not _review_is_open(hass, entry)
 
 
 @pytest.mark.parametrize("legacy_storage", ["legacy_v5"], indirect=True)
@@ -1102,9 +1105,10 @@ async def test_a_script_reload_rebuilds_the_review(  # noqa: PLR0913 - the fixtu
     )
     entry = await _takeover_of(boot, hass, legacy_storage, loxone_harness)
     await _setup_automations_and_scripts(hass)
+    _accept_notices(hass, entry)
     await hass.services.async_call("automation", "reload", {}, blocking=True)
     await hass.async_block_till_done()
-    assert await _body(hass, entry) == "none"
+    assert not _review_is_open(hass, entry)
 
     (config_house / "scripts.yaml").write_text(SCRIPT_YAML, encoding="utf-8")
     await hass.services.async_call("script", "reload", {}, blocking=True)
@@ -1114,6 +1118,7 @@ async def test_a_script_reload_rebuilds_the_review(  # noqa: PLR0913 - the fixtu
     await asyncio.sleep(0.05)
     await hass.async_block_till_done()
 
+    assert _review_is_open(hass, entry)  # by the reload: the form below scans by itself
     body = await _body(hass, entry)
     assert "loxone.updatetoversion10" in body  # the edited script is on the list now
     assert "[Old Scene](/config/script/edit/legacy_scene)" in body
@@ -1152,8 +1157,10 @@ async def test_only_script_reload_calls_schedule_a_rescan_and_one_debounce_serve
     (config_house / "scripts.yaml").write_text(QUIET_SCRIPT_YAML, encoding="utf-8")
     entry = await _takeover_of(boot, hass, legacy_storage, loxone_harness)
     await _setup_automations_and_scripts(hass)
+    _accept_notices(hass, entry)
     await hass.services.async_call("automation", "reload", {}, blocking=True)
     await hass.async_block_till_done()
+    assert not _review_is_open(hass, entry)
 
     scheduled: list[str] = []
     real_schedule = sc.async_schedule_review
@@ -1182,6 +1189,7 @@ async def test_only_script_reload_calls_schedule_a_rescan_and_one_debounce_serve
     assert scheduled == []  # nothing before the debounce: core fires call_service before the handler
     await _tick()
     assert scheduled == [entry.entry_id]  # and a burst of three reloads is still exactly one rebuild
+    assert _review_is_open(hass, entry)  # the rebuild ran, before the form below scans by itself
     assert "loxone.updatetoversion10" in await _body(hass, entry)  # the rebuild saw the reloaded scripts
 
     await hass.services.async_call("script", "reload", {}, blocking=True)
@@ -1223,6 +1231,7 @@ async def test_dropped_options_are_read_from_the_record_once_the_legacy_entry_is
     async_schedule_review(hass, cast("LoxoneConfigEntry", entry))
     await hass.async_block_till_done()
 
+    assert ir.async_get(hass).issues[key].active  # rebuilt, before the form below does the same
     assert (await review_details(hass, entry))["dropped_options"] == "generate_groups"
 
 
@@ -1317,6 +1326,18 @@ async def test_the_confirm_dry_run_counts_only_automation_and_script_references(
 def _review(hass: HomeAssistant, entry: ConfigEntry) -> ir.IssueEntry:
     """The live review issue of *entry*."""
     return ir.async_get(hass).issues[(DOMAIN, f"takeover_review_{entry.entry_id}")]
+
+
+def _review_is_open(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Whether the review stands in the registry; opening its form would rebuild it first."""
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, f"takeover_review_{entry.entry_id}")
+    return issue is not None and issue.active
+
+
+def _accept_notices(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Accept the "not continued" notices as Submit does: from here on a finding alone holds the review open."""
+    record = {**entry.data[TAKEOVER_DATA_KEY], TAKEOVER_KEY_REVIEW_CLOSED: True}
+    hass.config_entries.async_update_entry(entry, data={**entry.data, TAKEOVER_DATA_KEY: record})
 
 
 async def _body(hass: HomeAssistant, entry: ConfigEntry) -> str:
@@ -1802,8 +1823,13 @@ async def test_the_listing_every_user_reads_names_nothing_the_review_lists(  # n
     await reader.send_json_auto_id({"type": "repairs/get_issue_data", "domain": DOMAIN, "issue_id": issue_id})
     data = await reader.receive_json()
 
+    assert listing["success"]
+    assert [issue["issue_id"] for issue in listing["result"]["issues"] if issue["domain"] == DOMAIN].count(
+        issue_id
+    ) == 1
+    assert data["success"]  # an error would echo the id and name nothing either
+    assert data["result"] == {"issue_data": {"entry_id": entry.entry_id}}
     readable = json.dumps([listing, data])
-    assert issue_id in readable  # the card itself is listed for them
     assert [name for name in names if name in readable] == []
 
 
