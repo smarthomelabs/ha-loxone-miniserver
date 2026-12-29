@@ -8,12 +8,15 @@ table) is what keeps serial, Miniserver and project names, URLs, location,
 user names and room/control names out. ``entry.data`` never reaches the
 library, so it ships through an **allow-list** (:data:`_CONFIG_DATA_KEYS`): a
 key nobody listed stays home, whatever a later release or a wrapping build
-stores there. Device payloads additionally run through
+stores there. The options have one too (:data:`_OPTION_KEYS`), with the excluded
+rooms, types and controls as counts; of an entity's own options, which any
+integration can write to, only their number ships. Device payloads additionally run through
 :func:`homeassistant.helpers.redact.async_redact_data` with the credential keys
 of ``const.py``. Last, every payload has the hardware addresses inside its
 strings replaced: the entry's own serial (``<serial>``), which the frozen hub
-ids embed (``storage-layout.md`` §5), and the address of any other Miniserver
-that a copied project's uuids carry.
+ids embed (``storage-layout.md`` §5), and the address of any other Miniserver:
+a copied project's uuids carry one, and so do the hub ids a takeover kept from
+a box that was replaced before it.
 
 Home Assistant adds the domain's repair issues and the file name to the
 download itself; nothing here can redact those.
@@ -54,6 +57,12 @@ from .const import (
     ATTR_DEVICE_TYPE,
     ATTR_STATE_UUID,
     ATTR_UUID,
+    CONF_ALARM_CODE_FORMAT,
+    CONF_CLIMATE_AUTO_MODE,
+    CONF_CREATE_AREAS,
+    CONF_FAN_OVERRIDE_DURATION,
+    CONF_GENERATE_LIGHTCONTROLLER_SUBCONTROLS,
+    CONF_GENERATE_SCENES,
     CONF_TOKEN,
     CONF_TOKEN_RIGHTS,
     CONF_TOKEN_UNSECURE_PASSWORD,
@@ -62,7 +71,9 @@ from .const import (
 )
 from .devices import hub_model
 from .entity import static_attributes_of
-from .hardware_ids import UUID_HARDWARE_BLOCK
+from .hardware_ids import HARDWARE_ID
+from .selective import stored_parts
+from .serial import normalise_serial
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
@@ -90,6 +101,16 @@ _INTEGRATION_CREDENTIAL_KEYS: Final = frozenset(
 #: token section.
 _CONFIG_DATA_KEYS: Final = (CONF_PORT, CONF_SSL, CONF_VERIFY_SSL)
 
+#: The entry options that ship: switches and numbers this integration's own form offers.
+_OPTION_KEYS: Final = (
+    CONF_ALARM_CODE_FORMAT,
+    CONF_CLIMATE_AUTO_MODE,
+    CONF_CREATE_AREAS,
+    CONF_FAN_OVERRIDE_DURATION,
+    CONF_GENERATE_LIGHTCONTROLLER_SUBCONTROLS,
+    CONF_GENERATE_SCENES,
+)
+
 #: Stand-in for a whole serial inside an id: the shape of the id survives, the
 #: value does not (``storage-layout.md`` §5).
 _SERIAL_PLACEHOLDER: Final = "<serial>"
@@ -113,14 +134,15 @@ def _redact_hardware_ids(value: Any, serial: str) -> Any:
     left the serial in the download.
 
     A project created on another Miniserver keeps that box's address in its
-    uuids. Each such address gets one numbered stand-in for the whole
+    uuids, and a hub that was replaced leaves its serial in the ids of its
+    registry rows. Each such address gets one numbered stand-in for the whole
     download, so two uuids of one origin still read as such.
     """
-    stand_ins = {serial.lower(): _SERIAL_PLACEHOLDER}
-    pattern = re.compile(rf"{re.escape(serial)}|{UUID_HARDWARE_BLOCK}", re.IGNORECASE)
+    stand_ins = {normalise_serial(serial): _SERIAL_PLACEHOLDER}
+    pattern = re.compile(rf"{re.escape(serial)}|{HARDWARE_ID}", re.IGNORECASE)
 
     def stand_in(match: re.Match[str]) -> str:
-        return stand_ins.setdefault(match[0].lower(), f"<hardware-id-{len(stand_ins)}>")
+        return stand_ins.setdefault(normalise_serial(match[0]), f"<hardware-id-{len(stand_ins)}>")
 
     return _scrub(value, lambda text: pattern.sub(stand_in, text))
 
@@ -150,6 +172,15 @@ def _redacted_control_payload(structure: Structure, control: Control) -> dict[st
     payload = cast("dict[str, Any]", redacted_payload(structure))
     entry: dict[str, Any] = payload["all_controls"][control.uuid]
     return entry
+
+
+def _options_section(entry: LoxoneConfigEntry) -> dict[str, Any]:
+    """Return the known options, and how much is excluded instead of what."""
+    options = entry.options
+    return {
+        **{key: options[key] for key in _OPTION_KEYS if key in options},
+        "excluded": {part: len(keys) for part, keys in stored_parts(options).items()},
+    }
 
 
 def _token_section(entry: LoxoneConfigEntry) -> dict[str, Any]:
@@ -265,8 +296,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: LoxoneC
         },
         "config": {
             "data": {key: entry.data[key] for key in _CONFIG_DATA_KEYS if key in entry.data},
-            # Options hold only the entry's switches and the uuids of excluded rooms.
-            "options": dict(entry.options),
+            "options": _options_section(entry),
             # What a wrapping build knows about the entry, as facts and counts.
             **extension.current().diagnostics(entry),
         },
@@ -341,7 +371,7 @@ def _device_states(runtime: LoxoneRuntime, control: Control | None) -> dict[str,
 
 
 def _device_entities(hass: HomeAssistant, entry: LoxoneConfigEntry, device: dr.DeviceEntry) -> list[dict[str, Any]]:
-    """Registry rows of the device: ids, options and the technical static attributes; no names.
+    """Registry rows of the device: ids, the number of options and the technical static attributes; no names.
 
     Owner decision D-4 (audit M3): the five static §8 attributes left the
     entity state and are looked up here instead — through the entry's plan, so
@@ -364,7 +394,7 @@ def _device_entities(hass: HomeAssistant, entry: LoxoneConfigEntry, device: dr.D
             "translation_key": row.translation_key,
             "disabled_by": None if row.disabled_by is None else row.disabled_by.value,
             "entity_category": None if row.entity_category is None else row.entity_category.value,
-            "options": dict(row.options),
+            "option_count": len(row.options),
         }
         # the unique id is the entry-domain key of the registry and of the plan alike
         if (item := planned.get(str(row.unique_id))) is not None:

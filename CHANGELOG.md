@@ -19,7 +19,11 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   download too.
 - Both diagnostics downloads replace the hardware address of *any* Miniserver
   inside a uuid, not only this one's. A project copied from another Miniserver
-  carries that box's address in its uuids.
+  carries that box's address in its uuids, and a taken-over configuration can
+  keep the serial of a Miniserver that was replaced earlier.
+- Both diagnostics downloads list only the options this integration knows. The
+  excluded rooms, types and controls are counts now, and of an entity's options
+  only their number is shown: any integration can store its own there.
 - Device diagnostics leave out identifiers that other integrations attached to a
   taken-over device.
 - The repair for a control that another Miniserver entry already serves no longer

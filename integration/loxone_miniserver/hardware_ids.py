@@ -11,10 +11,10 @@ instead (``storage-layout.md`` §5).
 import re
 from typing import Final
 
-#: The hardware block of a Loxone uuid; what comes before it names the object.
-UUID_HARDWARE_BLOCK: Final = r"(?<=-ffff)[0-9a-f]{12}(?![0-9a-f])"
+#: The hardware block of a Loxone uuid, or an address that stands on its own, with or without colons.
+HARDWARE_ID: Final = r"(?:(?<=-ffff)|(?<![0-9a-z]))(?:[0-9a-f]{12}|[0-9a-f]{2}(?::[0-9a-f]{2}){5})(?![0-9a-z])"
 
-_HARDWARE_ID: Final = re.compile(rf"{UUID_HARDWARE_BLOCK}|^[0-9a-f]{{12}}(?=-)", re.IGNORECASE)
+_HARDWARE_ID: Final = re.compile(HARDWARE_ID, re.IGNORECASE)
 
 
 def mask_hardware_ids(value: str) -> str:

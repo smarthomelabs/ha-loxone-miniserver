@@ -34,6 +34,7 @@ from custom_components.loxone_miniserver.extension import Extension
 from .bridge_issue import async_refresh_bridge_issue
 from .legacy_attributes import legacy_attributes_wanted
 from .takeover import (
+    CONF_LEGACY_COMPAT,
     TAKEOVER_DATA_KEY,
     TAKEOVER_KEY_COLLISIONS,
     TAKEOVER_KEY_DROPPED_GROUPS,
@@ -90,7 +91,7 @@ async def _after_start(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
 
 
 def _diagnostics(entry: LoxoneConfigEntry) -> Mapping[str, Any]:
-    """Return the takeover's phase, variant and list sizes; nothing on an entry that took nothing over."""
+    """Return the takeover's phase, variant, compatibility switch and list sizes, if the entry took anything over."""
     record = entry.data.get(TAKEOVER_DATA_KEY)
     if not isinstance(record, dict):
         return {}
@@ -99,6 +100,7 @@ def _diagnostics(entry: LoxoneConfigEntry) -> Mapping[str, Any]:
             "phase": record.get(TAKEOVER_KEY_PHASE),
             "variant": record.get(TAKEOVER_KEY_VARIANT),
             "review_closed": record.get(TAKEOVER_KEY_REVIEW_CLOSED) is True,
+            "legacy_compat": bool(entry.options.get(CONF_LEGACY_COMPAT, True)),
             "counts": {
                 key: len(record.get(key) or ())
                 for key in (

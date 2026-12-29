@@ -60,8 +60,7 @@
         }),
         'disabled_by': None,
         'entity_category': None,
-        'options': dict({
-        }),
+        'option_count': 0,
         'platform': 'loxone_miniserver',
         'translation_key': None,
         'unique_id': '00000000-0000-0000-000000000000e201',
@@ -74,8 +73,7 @@
         }),
         'disabled_by': None,
         'entity_category': 'diagnostic',
-        'options': dict({
-        }),
+        'option_count': 0,
         'platform': 'loxone_miniserver',
         'translation_key': 'code_date',
         'unique_id': '00000000-0000-0000-000000000000e201-code_date',
@@ -88,8 +86,7 @@
         }),
         'disabled_by': 'integration',
         'entity_category': 'diagnostic',
-        'options': dict({
-        }),
+        'option_count': 0,
         'platform': 'loxone_miniserver',
         'translation_key': 'device_state',
         'unique_id': '00000000-0000-0000-000000000000e201-device_state',
@@ -102,8 +99,7 @@
         }),
         'disabled_by': None,
         'entity_category': 'diagnostic',
-        'options': dict({
-        }),
+        'option_count': 0,
         'platform': 'loxone_miniserver',
         'translation_key': 'history_date',
         'unique_id': '00000000-0000-0000-000000000000e201-history_date',
@@ -116,8 +112,7 @@
         }),
         'disabled_by': None,
         'entity_category': None,
-        'options': dict({
-        }),
+        'option_count': 0,
         'platform': 'loxone_miniserver',
         'translation_key': 'access',
         'unique_id': '00000000-0000-0000-000000000000e201/access',
@@ -139,6 +134,11 @@
         'ssl': False,
       }),
       'options': dict({
+        'excluded': dict({
+          'controls': 0,
+          'rooms': 0,
+          'types': 0,
+        }),
       }),
     }),
     'connection': dict({
