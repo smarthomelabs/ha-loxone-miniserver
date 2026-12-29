@@ -1476,6 +1476,28 @@ async def test_alert_must_share_stream_origin(
     assert [str(call[1]) for call in aioclient_mock.mock_calls] == [stream]
 
 
+async def test_v1_stream_with_credentials_keeps_its_origin(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    setup_integration: SetupIntegration,
+    loxapp3_with: Loxapp3With,
+) -> None:
+    """An embedded login still resolves, without following a still to a second host."""
+    stream = f"http://{CAM_USER}:{CAM_PASS}@camera.example/live"
+    video = {"streamUrl": stream, "alertImage": "//elsewhere.example/image", "user": CAM_USER, "pass": CAM_PASS}
+    fake = FakeClient(serial=FAKE_SERIAL, structure=loxapp3_with("B.22"), secured_details={V1: {"videoInfo": video}})
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=FAKE_SERIAL, data=DATA)
+    with probe_reply(FAKE_SERIAL), patch.object(sessions, "MiniserverClient", return_value=fake):
+        await _set_up(hass, entry, setup_integration)
+        await hass.async_block_till_done()
+        assert _state(hass, V1).state == "idle"
+        aioclient_mock.get(stream, status=404)
+        aioclient_mock.get(urljoin(stream, video["alertImage"]), content=ALERT_JPG)
+        with pytest.raises(HomeAssistantError):
+            await async_get_image(hass, _entity_id(hass, V1))
+    assert [call[1].host for call in aioclient_mock.mock_calls] == ["camera.example"]
+
+
 @pytest.mark.parametrize(
     ("alert", "expected_image", "outcome", "expected_paths"),
     [
@@ -1486,16 +1508,9 @@ async def test_alert_must_share_stream_origin(
             ("/gone", "/image.jpg"),
             id="same-origin-relative",
         ),
-        pytest.param(
-            "//elsewhere.example/image",
-            None,
-            pytest.raises(HomeAssistantError),
-            ("/gone",),
-            id="other-host-refused",
-        ),
     ],
 )
-async def test_v1_stream_with_credentials_keeps_its_origin(  # noqa: PLR0913 - two alert-image origins
+async def test_v1_stream_with_credentials_keeps_a_same_origin_alert(  # noqa: PLR0913 - fixtures and parameters
     hass: HomeAssistant,
     intercom_video: _IntercomVideo,
     setup_integration: SetupIntegration,
@@ -1505,7 +1520,7 @@ async def test_v1_stream_with_credentials_keeps_its_origin(  # noqa: PLR0913 - t
     outcome: AbstractContextManager[object],
     expected_paths: tuple[str, ...],
 ) -> None:
-    """An embedded login still resolves, without following a still to a second host."""
+    """A relative alert image on a stream URL with a login stays on the stream's origin and is fetched."""
     stream = f"http://{CAM_USER}:{CAM_PASS}@{intercom_video.host}/gone"
     video = {"streamUrl": stream, "alertImage": alert, "user": CAM_USER, "pass": CAM_PASS}
     fake = FakeClient(serial=FAKE_SERIAL, structure=loxapp3_with("B.22"), secured_details={V1: {"videoInfo": video}})
