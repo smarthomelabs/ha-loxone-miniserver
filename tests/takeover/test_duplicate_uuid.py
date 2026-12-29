@@ -417,29 +417,42 @@ async def test_a_store_of_a_newer_release_starts_over(hass: HomeAssistant, hass_
 
 async def test_the_names_are_in_the_admin_form_and_never_in_the_listing(  # noqa: PLR0913 - two users, one card
     hass: HomeAssistant,
+    hass_client: ClientSessionGenerator,
     hass_ws_client: Any,
     hass_read_only_access_token: str,
-    loxone_harness: MiniserverHarness,
+    loxapp3: dict[str, Any],
     loxone_harness_factory: HarnessFactory,
     loxone_fake_config_factory: FakeConfigFactory,
     loxone_entry_factory: EntryFactory,
     setup_integration: SetupIntegration,
 ) -> None:
     """Any signed-in user can list repairs; an entry without a Miniserver name is even titled with its host."""
-    entry_a = loxone_entry_factory(loxone_harness)
+    document = _with_hardware_dimmer(loxapp3)
+    entry_a = loxone_entry_factory(await loxone_harness_factory(loxone_fake_config_factory(document)))
     await setup_integration(hass, entry_a, platforms=[Platform.LIGHT])
     host = str(entry_a.data[CONF_HOST])
     hass.config_entries.async_update_entry(entry_a, title=host)
-    entry_b = await _copied_entry(hass, loxone_harness_factory, loxone_fake_config_factory, loxone_entry_factory)
+    entry_b = loxone_entry_factory(
+        await loxone_harness_factory(loxone_fake_config_factory(document, serial=SECOND_SERIAL))
+    )
     await setup_integration(hass, entry_b, platforms=[Platform.LIGHT])
-    issue_id = duplicate_issue_id(hass, entry_b.entry_id, LIVING_DIMMER)
-    held = er.async_get(hass).async_get_entity_id(Platform.LIGHT, DOMAIN, LIVING_DIMMER)
+    issue_id = duplicate_issue_id(hass, entry_b.entry_id, HARDWARE_DIMMER)
+    held = er.async_get(hass).async_get_entity_id(Platform.LIGHT, DOMAIN, HARDWARE_DIMMER)
     assert held is not None
     er.async_get(hass).async_update_entity(held, name="Zqx Bedroom Anna")
     await hass.config_entries.async_reload(entry_b.entry_id)  # raises the card again, with the name now set
     await hass.async_block_till_done()
 
+    issues = ir.async_get(hass).issues
+    card = issues[(DOMAIN, issue_id)]
+    assert (card.translation_placeholders or {})["unique_id"] == "1b2c3d4e-0001-0002-ffff…"
+    assert [key for key in issues if ORIGIN_MAC in key[1]] == []
+
     assert await async_setup_component(hass, "repairs", {})
+    assert await async_setup_component(hass, "diagnostics", {})
+    client = await hass_client()
+    device = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, HARDWARE_DIMMER), entry_a.entry_id)
+    assert device is not None
     reader = await hass_ws_client(hass, hass_read_only_access_token)
     await reader.send_json_auto_id({"type": "repairs/list_issues"})
     listing = await reader.receive_json()
@@ -448,8 +461,22 @@ async def test_the_names_are_in_the_admin_form_and_never_in_the_listing(  # noqa
     assert listing["success"]
     assert data["success"]
     assert issue_id in [issue["issue_id"] for issue in listing["result"]["issues"]]
-    for secret in ("Zqx Bedroom Anna", held, host, entry_a.entry_id):
+    for secret in (
+        "Zqx Bedroom Anna",
+        held,
+        host,
+        entry_a.entry_id,
+        HARDWARE_DIMMER,
+        ORIGIN_MAC,
+    ):
         assert secret not in json.dumps([listing, data])
+
+    for body in (
+        await _download(client, f"config_entry/{entry_b.entry_id}"),
+        await _download(client, f"config_entry/{entry_a.entry_id}/device/{device.id}"),
+    ):
+        assert issue_id in body  # the active issue really is part of both downloads
+        assert ORIGIN_MAC not in body.lower()
 
     manager = repairs_flow_manager(hass)
     assert manager is not None
@@ -457,7 +484,7 @@ async def test_the_names_are_in_the_admin_form_and_never_in_the_listing(  # noqa
     assert form["type"] is FlowResultType.MENU
     assert form["description_placeholders"] == {
         "control": "Zqx Bedroom Anna",
-        "unique_id": LIVING_DIMMER,
+        "unique_id": "1b2c3d4e-0001-0002-ffff…",
         "other_entry": host,
     }
 
