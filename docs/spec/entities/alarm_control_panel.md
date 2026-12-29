@@ -140,9 +140,13 @@ sits in front of it [D] (`LIB security`):
   (**open**) is the check that settles it on the owner's alarm: `number` would
   reject a correct password with a letter in it in the UI, before it ever
   reaches the Miniserver.
-* The code travels only in the secured command request. It is never stored on
-  the entity, never logged, never in an event or diagnostics
-  (`foundation.md` §10). The secured request itself carries credentials
+* This integration sends the code only in the secured command request. It never
+  stores it on the entity, logs it, fires it in an event of its own or puts it
+  in diagnostics (`foundation.md` §10). It **cannot** promise that for Home
+  Assistant: core fires `call_service` with the original service data before it
+  invokes the handler [D core, `core.py` `ServiceRegistry.async_call`
+  (2026.11.0)], so the code is on the bus and, with the recorder's defaults, in
+  the database. The user docs say so and name the recorder exclusion. The secured request itself carries credentials
   (`camera.md` §3), so it is excluded from every capture path too.
   *Dependency*: the per-command secured write is `secured_command(cmd, code)` —
   the member already on `MiniserverSession` in the interface snapshot, whose

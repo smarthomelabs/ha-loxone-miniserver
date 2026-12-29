@@ -293,9 +293,24 @@ picture is diagnostics content, never an issue; if `LC-I.G10-1` comes back
 undecodable, the key is dropped rather than guessed at. The message-centre mirror's
 issue ids come from the library's own helper (`message_center_issue_id`,
 aioloxone, a frozen public name at its main) — this integration does not
-invent an id format for message entries. A repair never contains a credential,
-a serial beyond what the owner already sees on the device page, or a stack
-trace.
+invent an id format for message entries. A repair never contains a credential
+or a stack trace.
+
+**Who reads a repair.** Every signed-in user can list the active issues with
+their placeholders and can read an issue's `data`; only the fix flow needs an
+administrator [D core, `components/repairs/websocket_api.py` (2026.11.0)]. And
+core adds every issue **id** of the domain to every diagnostics download [D
+core, `components/diagnostics/__init__.py` (2026.11.0)]. So an id, a
+placeholder and `data` carry no serial, no hardware address inside a uuid
+(`hardware_ids.py`) and no list of the owner's automations, entities or groups;
+the fix flow's form shows those. The `duplicate_uuid_across_miniservers` id ends
+in a keyed digest of the uuid (`duplicate_ids.py`); the key is random per install
+and stays in `.storage`, and the ids of 0.3.0 are retired for the whole domain in
+`async_setup`, before any entry can offer a download. Its listing carries the
+masked uuid only: the control's name and the other entry's title, which can be a
+host, are in the form. Open exception: the Message Center mirror's id
+is the library's and ends in the entry uuid, which can end in the serial; it
+changes with a library release.
 
 ## 5. Legacy object ids that YAML may still reference
 

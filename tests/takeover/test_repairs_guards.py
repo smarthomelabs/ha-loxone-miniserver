@@ -22,7 +22,6 @@ from custom_components.loxone_miniserver.compat.takeover import (
     TAKEOVER_PHASE_DONE,
     TAKEOVER_PHASE_FINISHED,
 )
-from custom_components.loxone_miniserver.compat.takeover.adopt import _replace_review_issue
 from custom_components.loxone_miniserver.compat.takeover.issues import (
     ISSUE_KEY_FINISH,
     ISSUE_KEY_ROLLBACK,
@@ -37,6 +36,7 @@ from custom_components.loxone_miniserver.compat.takeover.rollback import (
     _move_device_back,
     _move_entity_back,
 )
+from custom_components.loxone_miniserver.compat.takeover.scanner import async_create_review_issue
 from custom_components.loxone_miniserver.compat.takeover.store import SNAPSHOT_VERSION, snapshot_key
 from custom_components.loxone_miniserver.const import DOMAIN
 from custom_components.loxone_miniserver.issues import ISSUE_DATA_ENTRY_ID
@@ -462,17 +462,7 @@ async def test_the_finish_confirm_refuses_when_the_review_reopened_under_it(  # 
     assert flow["type"] == "form"
 
     # the review's real creator stands the report up again while the dialog is open
-    _replace_review_issue(
-        hass,
-        cast("LoxoneConfigEntry", entry),
-        {
-            "findings": "x",
-            "dropped_options": "none",
-            "dropped_groups": "none",
-            "not_continued": "none",
-            "not_moved": "none",
-        },
-    )
+    async_create_review_issue(hass, cast("LoxoneConfigEntry", entry))
     final = dict(await process_repair_fix_flow(client, flow["flow_id"], {}))
     assert final["type"] == "abort"
     assert final["reason"] == "review_open"

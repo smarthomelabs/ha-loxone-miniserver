@@ -15,6 +15,7 @@ import pytest
 from aioloxone.structure import Structure, parse_structure
 from custom_components.loxone_miniserver import binary_sensor, light, platform_setup, registry, switch
 from custom_components.loxone_miniserver.const import DOMAIN
+from custom_components.loxone_miniserver.duplicate_ids import async_prepare_ids
 from custom_components.loxone_miniserver.platform_setup import Unplanned, plan_entities, plan_entry
 from homeassistant.core import callback
 from homeassistant.helpers import device_registry as dr
@@ -412,6 +413,7 @@ async def test_a_control_that_is_not_visualised_is_never_unmatched(
     document = loxapp3_with({hidden: {"name": "Hidden", "type": "", "uuidAction": hidden, "states": {}}})
     structure = parse_structure(json.dumps(document).encode())
     mock_config_entry.add_to_hass(hass)
+    await async_prepare_ids(hass)  # the domain's own setup comes before any plan
 
     plan = plan_entry(structure, [dummy.SWITCH_ROW], claim_hass=hass, config_entry=mock_config_entry)
 

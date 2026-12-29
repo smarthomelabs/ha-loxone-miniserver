@@ -64,10 +64,20 @@ rules:
   devices: done
   diagnostics:
     status: done
-    comment: "Entry and device diagnostics through the one library redaction
-      path (redacted_payload + async_redact_data with const.py keys); leak test
-      against PERSONAL_FIELDS; NFC credential states structurally absent; 100
-      % coverage."
+    comment: "Two downloads, each with its own rules. The entry download is
+      built field by field: entry.data and the options go through allow-lists,
+      the excluded rooms, types and controls and the takeover's lists are
+      counts. The device download takes the control from the library's
+      redaction (redacted_payload), then async_redact_data removes the
+      credential keys of const.py; it has this domain's identifiers only and
+      the number of an entity's options, never their content; NFC credential
+      states are structurally absent. Both end in one pass that replaces every
+      hardware address in a string: the entry's serial, that of a replaced hub
+      and the one inside a uuid. Leak test against PERSONAL_FIELDS, 100 %
+      coverage. Home Assistant adds the domain's issue ids and the file name
+      itself; the ids are kept free of addresses where they are made
+      (duplicate_ids.py), except the Message Center id, which is the
+      library's."
 
   discovery-update-info: done
   discovery: done
@@ -99,8 +109,11 @@ rules:
       retires the auth-failed card of the foreign legacy loxone domain whose
       entry this integration took over, and entry setup
       (issues.async_delete_miniserver_replaced) retires the miniserver_replaced
-      card once the entry's own serial answers again). None of them sweeps a
-      list of cards by hand."
+      card once the entry's own serial answers again). One exception, a
+      migration: duplicate_ids.async_prepare_ids loops over the clash cards of
+      release 0.3.0, whose ids ended in a control's uuid, and deletes them for
+      the whole domain in async_setup. Nothing creates such an id any more, so
+      after the first start it finds none."
 
   stale-devices: done
 

@@ -1025,8 +1025,22 @@
       "title": "HTTPS certifikát Miniserveru vypršel ({entry_id})"
     },
     "duplicate_uuid_across_miniservers": {
-      "description": "Prvek „{control}“ (unikátní ID {unique_id}) již obsluhuje položka {other_entry}, tato položka jej proto přeskočí: dva Miniservery hlásí stejné UUID prvku, k čemuž dochází, když je projekt Loxone zkopírován na druhý Miniserver. Položka, která ID zaregistrovala jako první, jej obsluhuje; tato položka pro něj nevytvoří žádnou entitu ani zařízení. Dejte druhému Miniserveru vlastní projekt (nahrajte jej z Loxone Configu), tím toto ukončíte.",
-      "title": "Prvek tohoto Miniserveru již obsluhuje jiná položka"
+      "fix_flow": {
+        "abort": {
+          "clash_gone": "Druhá položka tento prvek již neobsluhuje. Načtěte tuto položku znovu: vytvoří pak entitu prvku a tato oprava zmizí.",
+          "issue_ignored": "Tato oprava je nyní ignorována. Prvek nadále obsluhuje druhá položka."
+        },
+        "step": {
+          "init": {
+            "description": "Prvek „{control}“ (unikátní ID {unique_id}) již obsluhuje položka {other_entry}, tato položka jej proto přeskočí: dva Miniservery hlásí stejné UUID prvku, k čemuž dochází, když je projekt Loxone zkopírován na druhý Miniserver. Položka, která ID zaregistrovala jako první, jej obsluhuje; tato položka pro něj nevytvoří žádnou entitu ani zařízení. Dejte druhému Miniserveru vlastní projekt (nahrajte jej z Loxone Configu), tím toto ukončíte.",
+            "menu_options": {
+              "ignore": "Ignorovat tuto opravu"
+            },
+            "title": "Prvek tohoto Miniserveru již obsluhuje jiná položka"
+          }
+        }
+      },
+      "title": "Prvek tohoto Miniserveru již obsluhuje jiná položka ({unique_id})"
     },
     "event_slots_exhausted": {
       "description": "Miniserver uzavřel spojení událostí, protože všechny jeho sloty událostí jsou obsazené — obsluhuje nejvýše 31 klientů vizualizace. Tato integrace nedostává žádné aktualizace stavů, dokud se nějaký slot neuvolní; obnoví spojení sama.\n\nUzavřete klienty vizualizace, kteří již nejsou potřeba.\n\nPoložka: `{entry_id}`",

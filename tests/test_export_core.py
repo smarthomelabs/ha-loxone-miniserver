@@ -975,7 +975,7 @@ def _registrations(text: str) -> dict[str, list[str]]:
 
 
 def test_const_keeps_one_line_per_exported_module() -> None:
-    """Part A1: PR 1 registers the switch and no feature; the last row registers all 17 and 11, uncut."""
+    """Part A1: PR 1 registers the switch and no feature; the last row registers all 17 and 12, uncut."""
     one = exporter.build_export(REPO_ROOT, 1)
     const = one.component["const.py"].decode()
     # FEATURES ships with row 8, its first reader (review P.23a M2): gone wholesale, not emptied.
@@ -1015,6 +1015,7 @@ def test_const_keeps_one_line_per_exported_module() -> None:
         "FEATURES": [
             "structure_cache",
             "issues",
+            "duplicate_ids",
             "selective",
             "dynamic",
             "value_links",

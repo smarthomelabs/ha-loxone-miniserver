@@ -101,6 +101,7 @@ from tests.conftest import FakeConfigFactory, Loxapp3With
 from tests.helpers import wait_until
 from tests.services.conftest import writes
 from tests.takeover.customise import DEVICE_AREA_ID, DEVICE_LABELS, DEVICE_NAME_BY_USER, YAML_ENTITY_ID
+from tests.takeover.review_helpers import review_details
 from tests.takeover.test_adopt import (
     DROPPED_V4_OPTIONS,
     NOTIFICATIONS_UID,
@@ -316,8 +317,7 @@ async def test_end_to_end_per_variant(
     assert [key for key in ir.async_get(hass).issues if key[0] == LEGACY_DOMAIN] == []  # no legacy-domain repair
 
     assert dict(entry.options) == expectation.options  # exactly the carried-over table (§1)
-    review = ir.async_get(hass).issues[(DOMAIN, f"takeover_review_{entry.entry_id}")]
-    placeholders = review.translation_placeholders or {}
+    placeholders = await review_details(hass, entry)
     assert placeholders["dropped_options"] == expectation.dropped_options  # the dropped keys are named (§1)
     assert placeholders["not_moved"] == "none"
 
@@ -710,8 +710,7 @@ async def test_the_review_names_the_legacy_yaml_set_after_every_takeover(  # noq
     await hass.services.async_call("automation", "reload", {}, blocking=True)  # one reload triggers the rescan
     await hass.async_block_till_done()
 
-    review = ir.async_get(hass).issues[(DOMAIN, f"takeover_review_{entry.entry_id}")]
-    findings = str((review.translation_placeholders or {})["findings"])
+    findings = str((await review_details(hass, entry))["findings"])
     assert "[Old Alarm Watcher](/config/automation/edit/fixed-id-1)" in findings
     assert "[Blueprinted](/config/automation/edit/bp-instance-1)" in findings
     assert "[Old Scene](/config/script/edit/legacy_scene)" in findings

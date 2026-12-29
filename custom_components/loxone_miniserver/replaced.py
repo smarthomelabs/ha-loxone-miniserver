@@ -60,7 +60,7 @@ from .config_flow import _FIRMWARE_PLACEHOLDER, _flow_error, _without_token
 from .const import DEFAULT_SSL, DEFAULT_VERIFY_SSL, DOMAIN
 from .devices import miniserver_url
 from .entry import async_discard_token, probe, schedule_token_cleanup
-from .issues import ISSUE_DATA_ENTRY_ID, ISSUE_KEY_REPLACED
+from .issues import ISSUE_DATA_ENTRY_ID, ISSUE_KEY_REPLACED, async_replaced_serial
 from .repairs import IssueData, register_fix_flow
 from .runtime import auth_failure_ledger
 from .serial import same_serial
@@ -145,7 +145,7 @@ class MiniserverReplacedFixFlow(RepairsFlow):
         entry = self._entry()
         if entry is None:
             return self.async_abort(reason="entry_not_found")
-        self._candidate = str((self.data or {}).get("new_serial", ""))
+        self._candidate = async_replaced_serial(self.hass, entry)
         return self._confirm_form(entry)
 
     def _confirm_form(self, entry: LoxoneConfigEntry, error: str | None = None) -> RepairsFlowResult:

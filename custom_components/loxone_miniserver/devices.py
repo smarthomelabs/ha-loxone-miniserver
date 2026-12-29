@@ -16,6 +16,8 @@ from homeassistant.util.hass_dict import HassKey
 from yarl import URL
 
 from .const import CONF_CREATE_AREAS, DEFAULT_CREATE_AREAS, DEFAULT_SSL, DOMAIN, MANUFACTURER
+from .duplicate_ids import ISSUE_KEY_DUPLICATE, duplicate_issue_id, note_clash
+from .hardware_ids import mask_hardware_ids
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
@@ -153,11 +155,6 @@ def contact_device_info(contact: NamedPart, runtime: LoxoneRuntime, *, monitor: 
 _DUPLICATE_LOGGED: HassKey[set[tuple[str, str]]] = HassKey(f"{DOMAIN}_duplicate_uuid_logged")
 
 
-def duplicate_issue_id(entry_id: str, uid: str) -> str:
-    """Return the issue id of one duplicate uuid on one entry (entry-scoped per ``services-and-events.md`` §4)."""
-    return f"duplicate_uuid_across_miniservers_{entry_id}_{uid}"
-
-
 def claim_unique_id(hass: HomeAssistant, platform: Platform, uid: str, entry_id: str) -> bool:
     """Answer the duplicate-uuid guard: may this entry build ``uid`` on ``platform``.
 
@@ -167,8 +164,8 @@ def claim_unique_id(hass: HomeAssistant, platform: Platform, uid: str, entry_id:
     ``(domain, loxone_miniserver, uid)`` is registered to **another** config
     entry, this entry skips the entity — and creates no device for it either,
     because the hook is asked during planning (:func:`.platform_setup.plan_entry`)
-    — and raises the ``duplicate_uuid_across_miniservers`` repair naming the
-    control and the other entry, once at warning in the log.
+    — and raises the ``duplicate_uuid_across_miniservers`` repair, whose form
+    names the control and the other entry, once at warning in the log.
 
     Skipping is the only safe direction (decision A, D16: ids stay verbatim,
     so nothing here may rename the id to escape the clash); registering it
@@ -191,26 +188,20 @@ def claim_unique_id(hass: HomeAssistant, platform: Platform, uid: str, entry_id:
     holder = registry.async_get(holder_id) if holder_id is not None else None
     owner_id = holder.config_entry_id if holder is not None else None
     if holder is not None and owner_id is not None and owner_id != entry_id:
-        other = hass.config_entries.async_get_entry(owner_id)
-        issue_key = duplicate_issue_id(entry_id, uid)
+        issue_key = note_clash(hass, entry_id, str(platform), uid)
         ir.async_create_issue(
             hass,
             DOMAIN,
             issue_key,
             config_entry_id=entry_id,
-            is_fixable=False,
+            is_fixable=True,
             is_persistent=False,
             issue_domain=DOMAIN,
             severity=ir.IssueSeverity.WARNING,
-            translation_key="duplicate_uuid_across_miniservers",
-            translation_placeholders={
-                # The control's name as the first Miniserver reports it: a
-                # copied project names the same control, so the taken record's
-                # own name is the name of the control this entry skips.
-                "control": holder.name or holder.original_name or holder.entity_id,
-                "unique_id": uid,
-                "other_entry": other.title if other is not None else owner_id,
-            },
+            translation_key=ISSUE_KEY_DUPLICATE,
+            # Every signed-in user can list this. The control's name and the
+            # other entry are in the repair form alone (:mod:`.repairs`).
+            translation_placeholders={"unique_id": mask_hardware_ids(uid)},
         )
         logged: set[tuple[str, str]] = hass.data.setdefault(_DUPLICATE_LOGGED, set())
         if (entry_id, uid) not in logged:
@@ -226,7 +217,7 @@ def claim_unique_id(hass: HomeAssistant, platform: Platform, uid: str, entry_id:
                 owner_id,
             )
         return False
-    issue_key = duplicate_issue_id(entry_id, uid)
+    issue_key = duplicate_issue_id(hass, entry_id, uid)
     if (DOMAIN, issue_key) in ir.async_get(hass).issues:
         ir.async_delete_issue(hass, DOMAIN, issue_key)  # the clash is gone: retire this package's card
     return True

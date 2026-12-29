@@ -332,7 +332,6 @@ members_from:
     # that shows its clash; the `_model_of` floor keeps PR 1's control device
     # model the plain control type until the sensor row brings the meter-aware
     # one, and the contact devices ride their binary_sensor row.
-    duplicate_issue_id: 25
     claim_unique_id: 25
     _DUPLICATE_LOGGED: 25
     NamedPart: 4
@@ -660,7 +659,7 @@ prs:
       docs-configuration-parameters: done
   21:
     title: diagnostics
-    files: [diagnostics.py]
+    files: [diagnostics.py, hardware_ids.py]
     tests:
       - test_switch_attributes.py
       - snapshots/test_switch_attributes.ambr
@@ -689,7 +688,7 @@ prs:
   25:
     title: Repairs and the miniserver_replaced flow
     tier: gold
-    files: [issues.py, repairs.py, replaced.py, unsupported.py]
+    files: [issues.py, duplicate_ids.py, repairs.py, replaced.py, unsupported.py]
     tests: []
     quality_scale:
       repair-issues: {status: done, files: [issues.py, repairs.py], tests: [test_repairs.py]}
