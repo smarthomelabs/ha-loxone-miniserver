@@ -308,3 +308,34 @@ so it is not from this round. Not changed here; it will hit CI on a slow runner.
 - Proposed patches: none. Questions: none.
 - Scratch files (defect patches, a clone for the race comparison) are in the
   session's temporary directory, outside the worktree.
+
+## Round 3
+
+- Finding 1: restored the hardware-bearing duplicate-UUID listing regression,
+  including the exact masked placeholder and the active issue id in both
+  diagnostics downloads (`e1dacceaee`).
+- Finding 2: recheck the issue and clash immediately before Ignore, returning
+  `clash_gone` for a stale menu; the two-menu ordering test also preserves the
+  other dismissal (`1f0cd4cfc3`).
+- Non-vacuity proofs with `UV_FROZEN=1` both reported failure with the defect
+  and success without it:
+
+  ```
+  Non-vacuous: tests/takeover/test_duplicate_uuid.py::test_the_names_are_in_the_admin_form_and_never_in_the_listing fails with .secfix-i1-devices-defect.patch applied (1 failed, 5 warnings in 0.63s), passes without it (1 passed, 5 warnings in 0.60s).
+  Non-vacuous: tests/takeover/test_duplicate_uuid.py::test_two_clashes_are_ignored_and_cleared_one_by_one fails with .secfix-i1-repairs-defect.patch applied (1 failed, 5 warnings in 0.57s), passes without it (1 passed, 5 warnings in 0.63s).
+  ```
+
+- Gates run in this round:
+
+  ```
+  $ uv run --frozen python scripts/build_custom.py
+  wrote repairs.py
+  $ uv run --frozen pytest -q -p no:cacheprovider tests/takeover tests/repairs
+  pytest: 543 passed, 5 warnings in 170.79s (0:02:50)
+  $ uv run --frozen ruff check
+  All checks passed!
+  $ uv run --frozen mypy
+  Success: no issues found in 247 source files
+  $ uv run --frozen python scripts/build_custom.py --check
+  custom_components/loxone_miniserver is current with integration/loxone_miniserver + custom/overlay
+  ```
