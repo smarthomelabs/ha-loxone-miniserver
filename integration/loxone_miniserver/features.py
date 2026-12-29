@@ -20,7 +20,7 @@ entry hooks without the features that later pull requests add.
 The order of ``const.FEATURES`` is the order in which features run inside one
 step; the step order is fixed here and in the callers:
 
-1. ``setup_domain`` from ``async_setup``;
+1. ``prepare_domain``, then ``setup_domain``, from ``async_setup``;
 2. ``structure_store`` when a session is built (the first one wins);
 3. ``identity_mismatch`` / ``identity_confirmed`` from the identity check;
 4. ``control_excluded`` while the entry is planned;
@@ -70,6 +70,8 @@ _PACKAGE = __name__.rpartition(".")[0]
 class Feature:
     """The steps one feature module takes part in (module docstring); every field is optional."""
 
+    #: What must be ready before any entry of the domain is set up.
+    prepare_domain: Callable[[HomeAssistant], Awaitable[None]] | None = None
     #: Domain-level setup from ``async_setup``: the actions (``action-setup``).
     setup_domain: Callable[[HomeAssistant], None] | None = None
     #: The structure cache a session of the entry reads and writes, built from the entry id.
@@ -120,6 +122,13 @@ def features() -> tuple[Feature, ...]:
 
 
 # One runner per step, so a caller makes one call and the order rule lives here.
+
+
+async def async_prepare_domain(hass: HomeAssistant) -> None:
+    """Run every feature's step that must be done before the first entry is set up."""
+    for feature in features():
+        if feature.prepare_domain is not None:
+            await feature.prepare_domain(hass)
 
 
 def setup_domain(hass: HomeAssistant) -> None:

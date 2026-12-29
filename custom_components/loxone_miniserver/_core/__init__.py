@@ -49,6 +49,7 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:  # noqa: ARG001
     """Set the domain up: the actions live here, every Miniserver is a config entry."""
+    await features.async_prepare_domain(hass)  # feature: features
     features.setup_domain(hass)  # feature: features
     return True
 

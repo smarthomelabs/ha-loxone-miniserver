@@ -15,6 +15,10 @@ fix flow starts it and hands the UI over (``services-and-events.md`` §4; the
 issue and its fix data never carry the password, the token or any other
 credential — only the entry id).
 
+``duplicate_uuid_across_miniservers`` has a form for another reason: nothing can
+be fixed from here, but only an administrator can open a repair form, so that is
+where the control and the other entry are named.
+
 Every other B.29 issue is not fixable from here: ``firmware_unsupported`` is
 fixed by updating the Miniserver in Loxone Config, ``certificate_expired`` by
 renewing the certificate, ``event_slots_exhausted`` by closing visualisation
@@ -29,8 +33,10 @@ from typing import TYPE_CHECKING, Final
 from homeassistant.components.repairs import RepairsFlow
 from homeassistant.components.repairs.const import FlowType
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigFlowContext, ConfigFlowResult
+from homeassistant.helpers import issue_registry as ir
 
 from .const import DOMAIN
+from .duplicate_ids import ISSUE_KEY_DUPLICATE, clash_details
 from .issues import ISSUE_DATA_ENTRY_ID
 
 if TYPE_CHECKING:
@@ -111,6 +117,25 @@ class WeakPasswordFixFlow(RepairsFlow):
         return started
 
 
+class DuplicateUuidFixFlow(RepairsFlow):
+    """Name the control two Miniservers share and the entry that serves it; offer to ignore the card.
+
+    Home Assistant shows no *Ignore* button on a card that opens a form, so the
+    form has it, as core's own ``integration_not_found`` repair does.
+    """
+
+    async def async_step_init(self, user_input: None = None) -> RepairsFlowResult:  # noqa: ARG002 - the flow step signature
+        """Show the names, or say that the clash is over."""
+        if (details := clash_details(self.hass, self.issue_id)) is None:
+            return self.async_abort(reason="clash_gone")
+        return self.async_show_menu(step_id="init", menu_options=["ignore"], description_placeholders=details)
+
+    async def async_step_ignore(self, user_input: None = None) -> RepairsFlowResult:  # noqa: ARG002 - the flow step signature
+        """Ignore the card; ending the flow with an abort keeps it in the registry."""
+        ir.async_ignore_issue(self.hass, DOMAIN, self.issue_id, ignore=True)
+        return self.async_abort(reason="issue_ignored")
+
+
 def _flow_entry_id(flow: ConfigFlowResult) -> str | None:
     """Return the config entry a progress row belongs to, from its context."""
     context: object = flow.get("context", {})
@@ -128,6 +153,14 @@ def _weak_password_flow(hass: HomeAssistant, issue_id: str, data: IssueData) -> 
 #: fixable: the owner resolves them in the Loxone Message Center.
 WEAK_PASSWORD_PREFIX: Final = "weak_password"  # noqa: S105 - an issue-id prefix, not a password
 register_fix_flow(WEAK_PASSWORD_PREFIX, _weak_password_flow)
+
+
+def _duplicate_flow(hass: HomeAssistant, issue_id: str, data: IssueData) -> RepairsFlow:  # noqa: ARG001 - the registry's factory shape
+    """Return the duplicate-uuid form; the manager supplies ``hass`` and the issue id."""
+    return DuplicateUuidFixFlow()
+
+
+register_fix_flow(ISSUE_KEY_DUPLICATE, _duplicate_flow)
 
 
 async def async_create_fix_flow(

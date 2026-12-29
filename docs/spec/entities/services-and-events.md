@@ -303,7 +303,12 @@ core adds every issue **id** of the domain to every diagnostics download [D
 core, `components/diagnostics/__init__.py` (2026.11.0)]. So an id, a
 placeholder and `data` carry no serial, no hardware address inside a uuid
 (`hardware_ids.py`) and no list of the owner's automations, entities or groups;
-the fix flow's form shows those. Open exception: the Message Center mirror's id
+the fix flow's form shows those. The `duplicate_uuid_across_miniservers` id ends
+in a keyed digest of the uuid (`duplicate_ids.py`); the key is random per install
+and stays in `.storage`, and the ids of 0.3.0 are retired for the whole domain in
+`async_setup`, before any entry can offer a download. Its listing carries the
+masked uuid only: the control's name and the other entry's title, which can be a
+host, are in the form. Open exception: the Message Center mirror's id
 is the library's and ends in the entry uuid, which can end in the serial; it
 changes with a library release.
 

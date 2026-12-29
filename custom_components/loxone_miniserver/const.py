@@ -85,6 +85,7 @@ PLATFORMS: Final[tuple[Platform, ...]] = (
 FEATURES: Final[tuple[str, ...]] = (
     "structure_cache",
     "issues",
+    "duplicate_ids",
     "selective",
     "dynamic",
     "value_links",

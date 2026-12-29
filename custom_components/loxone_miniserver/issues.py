@@ -48,7 +48,6 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.util.hass_dict import HassKey
 
 from .const import CONF_TOKEN_UNSECURE_PASSWORD, DOMAIN
-from .devices import duplicate_issue_id, duplicate_issue_prefix
 from .features import Feature
 from .hardware_ids import mask_hardware_ids
 
@@ -292,31 +291,9 @@ def _identity_mismatch(hass: HomeAssistant, entry: LoxoneConfigEntry, new_serial
     async_raise_miniserver_replaced(hass, entry, new_serial=new_serial)
 
 
-async def _async_retire_old_duplicate_ids(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
-    """Drop the duplicate-uuid cards whose id is the uuid itself, the format up to 0.3.0.
-
-    Home Assistant keeps the id of a non-persistent issue on disk, so the old
-    ones would stay in every diagnostics download. This runs after the plan has
-    raised the cards that still apply, so an ignored card stays ignored.
-    """
-    registry = ir.async_get(hass)
-    prefix = duplicate_issue_prefix(entry.entry_id)
-    old = [
-        issue
-        for issue in registry.issues.values()
-        if issue.domain == DOMAIN and issue.issue_id.startswith(prefix) and "-" in issue.issue_id[len(prefix) :]
-    ]
-    for issue in old:
-        current = duplicate_issue_id(entry.entry_id, issue.issue_id[len(prefix) :])
-        if issue.dismissed_version is not None and registry.async_get_issue(DOMAIN, current) is not None:
-            ir.async_ignore_issue(hass, DOMAIN, current, ignore=True)
-        ir.async_delete_issue(hass, DOMAIN, issue.issue_id)
-
-
 #: The setup-failure cards join the identity check and the firmware refusal (``features.py``).
 FEATURE: Final = Feature(
     identity_confirmed=async_delete_miniserver_replaced,
     identity_mismatch=_identity_mismatch,
     firmware_refused=async_raise_firmware_unsupported,
-    before_updates=_async_retire_old_duplicate_ids,
 )

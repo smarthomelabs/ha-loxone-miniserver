@@ -25,7 +25,12 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 - The repair for a control that another Miniserver entry already serves no longer
   has the control's uuid in its id. Home Assistant adds every repair id to every
   diagnostics download, and the uuid can end in a Miniserver's hardware address.
-  Old ids are removed at the first start; a repair you ignored stays ignored.
+  Old ids are removed at the first start, also those of an entry that is disabled
+  or cannot connect; a repair you ignored stays ignored.
+- That same repair names the control and the other entry only in its form, which
+  needs an administrator. The listing that every signed-in user can read carried
+  both, and an entry can be titled with its host. The form also has the option to
+  ignore the repair.
 - The serial numbers in the "A different Miniserver answered" repair are shown
   only in its repair form, which needs an administrator. Home Assistant lets
   every signed-in user list repairs, and the listing carried both serials. The

@@ -1025,8 +1025,22 @@
       "title": "Das HTTPS-Zertifikat des Miniservers ist abgelaufen ({entry_id})"
     },
     "duplicate_uuid_across_miniservers": {
-      "description": "Die Steuerung \"{control}\" (eindeutige ID {unique_id}) wird schon vom Eintrag {other_entry} bedient, dieser Eintrag lässt sie also aus: Zwei Miniserver melden dieselbe Steuerungs-UUID, das passiert, wenn ein Loxone-Projekt auf einen zweiten Miniserver kopiert wird. Welcher Eintrag die ID zuerst registriert hat, bedient sie; dieser Eintrag legt dafür keine Entität und kein Gerät an. Gib dem zweiten Miniserver ein eigenes Projekt (hochladen aus Loxone Config), um das zu beenden.",
-      "title": "Eine Steuerung dieses Miniservers wird schon von einem anderen Eintrag bedient"
+      "fix_flow": {
+        "abort": {
+          "clash_gone": "Der andere Eintrag bedient diese Steuerung nicht mehr. Lade diesen Eintrag neu: Er legt dann die Entität der Steuerung an und diese Reparatur verschwindet.",
+          "issue_ignored": "Diese Reparatur wird jetzt ignoriert. Die Steuerung wird weiterhin vom anderen Eintrag bedient."
+        },
+        "step": {
+          "init": {
+            "description": "Die Steuerung \"{control}\" (eindeutige ID {unique_id}) wird schon vom Eintrag {other_entry} bedient, dieser Eintrag lässt sie also aus: Zwei Miniserver melden dieselbe Steuerungs-UUID, das passiert, wenn ein Loxone-Projekt auf einen zweiten Miniserver kopiert wird. Welcher Eintrag die ID zuerst registriert hat, bedient sie; dieser Eintrag legt dafür keine Entität und kein Gerät an. Gib dem zweiten Miniserver ein eigenes Projekt (hochladen aus Loxone Config), um das zu beenden.",
+            "menu_options": {
+              "ignore": "Diese Reparatur ignorieren"
+            },
+            "title": "Eine Steuerung dieses Miniservers wird schon von einem anderen Eintrag bedient"
+          }
+        }
+      },
+      "title": "Eine Steuerung dieses Miniservers wird schon von einem anderen Eintrag bedient ({unique_id})"
     },
     "event_slots_exhausted": {
       "description": "Der Miniserver hat die Ereignisverbindung geschlossen, weil alle seine Ereignisplätze belegt sind — er bedient höchstens 31 Visualisierungs-Clients. Diese Integration erhält keine Zustandsaktualisierungen, bis ein Platz frei wird; sie verbindet sich von selbst neu.\n\nSchließe Visualisierungs-Clients, die nicht mehr gebraucht werden.\n\nEintrag: `{entry_id}`",

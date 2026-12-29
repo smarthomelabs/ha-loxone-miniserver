@@ -1025,8 +1025,22 @@
       "title": "Het HTTPS-certificaat van de Miniserver is verlopen ({entry_id})"
     },
     "duplicate_uuid_across_miniservers": {
-      "description": "De aansturing \"{control}\" (uniek ID {unique_id}) wordt al door item {other_entry} bediend, dus dit item laat hem over: twee Miniservers melden dezelfde aansturing-UUID, dat gebeurt als een Loxone-project naar een tweede Miniserver gekopieerd wordt. Welk item het ID als eerste registreerde, bedient het; dit item maakt ervoor geen entiteit en geen apparaat. Geef de tweede Miniserver een eigen project (upload het vanuit Loxone Config) om dit te beëindigen.",
-      "title": "Een aansturing van deze Miniserver wordt al door een ander item bediend"
+      "fix_flow": {
+        "abort": {
+          "clash_gone": "Het andere item bedient deze aansturing niet meer. Laad dit item opnieuw: het maakt dan de entiteit van de aansturing aan en deze reparatie verdwijnt.",
+          "issue_ignored": "Deze reparatie wordt nu genegeerd. De aansturing wordt nog steeds door het andere item bediend."
+        },
+        "step": {
+          "init": {
+            "description": "De aansturing \"{control}\" (uniek ID {unique_id}) wordt al door item {other_entry} bediend, dus dit item laat hem over: twee Miniservers melden dezelfde aansturing-UUID, dat gebeurt als een Loxone-project naar een tweede Miniserver gekopieerd wordt. Welk item het ID als eerste registreerde, bedient het; dit item maakt ervoor geen entiteit en geen apparaat. Geef de tweede Miniserver een eigen project (upload het vanuit Loxone Config) om dit te beëindigen.",
+            "menu_options": {
+              "ignore": "Deze reparatie negeren"
+            },
+            "title": "Een aansturing van deze Miniserver wordt al door een ander item bediend"
+          }
+        }
+      },
+      "title": "Een aansturing van deze Miniserver wordt al door een ander item bediend ({unique_id})"
     },
     "event_slots_exhausted": {
       "description": "De Miniserver sloot de eventverbinding omdat al zijn eventslots in gebruik zijn - hij bedient maximaal 31 visualisatie-clients. Deze integratie ontvangt geen toestandsupdates tot een slot vrijkomt; zij maakt zelf opnieuw verbinding.\n\nSluit visualisatie-clients die niet langer nodig zijn.\n\nItem: `{entry_id}`",
