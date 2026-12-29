@@ -30,8 +30,18 @@ PERSONAL_PATH: Final = re.compile(r"/Users/[^/\s]+|/home/[^/\s]+|~/")
 
 
 def _unreleased() -> str:
+    """The most recent CHANGELOG section that carries entries.
+
+    While ``## Unreleased`` holds entries it is that section; once a release
+    renames it and leaves a fresh empty ``## Unreleased`` above, the newest
+    release section is (the WP-P.20a compat-move entry now sits in 0.3.0).
+    """
     text = CHANGELOG.read_text(encoding="utf-8")
-    return text.split("## Unreleased", 1)[1].split("\n## ", 1)[0]
+    for section in text.split("\n## ")[1:]:
+        _title, _, body = section.partition("\n")
+        if body.strip():
+            return body
+    return ""
 
 
 @pytest.mark.parametrize("name", LOGGING_MODULES)
