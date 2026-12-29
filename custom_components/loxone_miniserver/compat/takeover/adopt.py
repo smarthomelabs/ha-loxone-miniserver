@@ -74,6 +74,7 @@ from typing import TYPE_CHECKING, Any, Final
 import yaml
 from custom_components.loxone_miniserver.const import DOMAIN
 from custom_components.loxone_miniserver.devices import async_seed_room_areas
+from custom_components.loxone_miniserver.hardware_ids import mask_hardware_ids
 from custom_components.loxone_miniserver.issues import ISSUE_DATA_ENTRY_ID
 from homeassistant.const import ATTR_ENTITY_ID, Platform
 from homeassistant.const import __version__ as ha_version
@@ -823,7 +824,7 @@ async def async_adopt_if_needed(hass: HomeAssistant, entry: LoxoneConfigEntry) -
     # other entry's history the moment a platform starts. Stop and name it.
     held = _conflicting_unique_ids(ent_reg, entry, old_id)
     if held:
-        named = ", ".join(held)
+        named = ", ".join(mask_hardware_ids(uid) for uid in held)
         ir.async_create_issue(
             hass,
             DOMAIN,

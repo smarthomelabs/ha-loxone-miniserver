@@ -13,21 +13,26 @@ to two Miniservers, which is what these tests do.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+import json
+from http import HTTPStatus
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from custom_components.loxone_miniserver.const import DOMAIN
 from custom_components.loxone_miniserver.devices import duplicate_issue_id
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.setup import async_setup_component
 from tests.conftest import EntryFactory, FakeConfigFactory, HarnessFactory, SetupIntegration
 from tests.takeover.test_steps import flush_registry_cleanup
 
 if TYPE_CHECKING:
     from aioloxone.testing import MiniserverHarness
     from pytest_homeassistant.common import MockConfigEntry
+    from pytest_homeassistant.typing import ClientSessionGenerator
 
 #: The second house is the first one copied: the same document, its own serial.
 #: The fixture house's living-room dimmer (the one light both fakes carry).
@@ -130,3 +135,83 @@ async def test_the_card_retires_when_the_clash_goes_away(  # noqa: PLR0913 - the
     assert record.config_entry_id == entry_b.entry_id  # the id is free now and this entry claims it
     assert (DOMAIN, duplicate_issue_id(entry_b.entry_id, LIVING_DIMMER)) not in ir.async_get(hass).issues
     await flush_registry_cleanup(hass)  # removing entry A arms the device-registry cleanup debouncer
+
+
+#: The address of the Miniserver the copied project was created on (synthetic), as a real uuid carries it.
+ORIGIN_MAC = "504f94abcdef"
+HARDWARE_DIMMER = f"1b2c3d4e-0001-0002-ffff{ORIGIN_MAC}"
+GONE_CONTROL = f"1b2c3d4e-0001-0009-ffff{ORIGIN_MAC}"
+
+
+def _old_issue_id(entry_id: str, uid: str) -> str:
+    """The id release 0.3.0 gave the card: the whole uuid, hardware address included."""
+    return f"duplicate_uuid_across_miniservers_{entry_id}_{uid}"
+
+
+async def _download(client: Any, path: str) -> str:
+    """The whole body of one diagnostics download, exactly as the owner saves it."""
+    response = await client.get(f"/api/diagnostics/{path}")
+    assert response.status == HTTPStatus.OK
+    return str(await response.text())
+
+
+async def test_the_card_never_carries_a_hardware_address_and_retires_the_ids_that_did(  # noqa: PLR0913 - the fixture set of one two-device test
+    hass: HomeAssistant,
+    hass_client: ClientSessionGenerator,
+    loxapp3: dict[str, Any],
+    loxone_harness_factory: HarnessFactory,
+    loxone_fake_config_factory: FakeConfigFactory,
+    loxone_entry_factory: EntryFactory,
+    setup_integration: SetupIntegration,
+) -> None:
+    """SI-2: Home Assistant puts every issue id of the domain in both downloads, of either entry.
+
+    The second entry starts with the cards 0.3.0 left in the issue registry:
+    one the owner ignored, and one for a control that is gone since. Both
+    leave, and the new card keeps the owner's choice.
+    """
+    document = json.loads(json.dumps(loxapp3).replace(LIVING_DIMMER, HARDWARE_DIMMER))
+    entry_a = loxone_entry_factory(await loxone_harness_factory(loxone_fake_config_factory(document)))
+    await setup_integration(hass, entry_a, platforms=[Platform.LIGHT])
+    entry_b = loxone_entry_factory(
+        await loxone_harness_factory(loxone_fake_config_factory(document, serial=SECOND_SERIAL))
+    )
+    entry_b.add_to_hass(hass)
+    for uid in (HARDWARE_DIMMER, GONE_CONTROL):
+        ir.async_create_issue(
+            hass,
+            DOMAIN,
+            _old_issue_id(entry_b.entry_id, uid),
+            config_entry_id=entry_b.entry_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="duplicate_uuid_across_miniservers",
+        )
+    ir.async_ignore_issue(hass, DOMAIN, _old_issue_id(entry_b.entry_id, HARDWARE_DIMMER), ignore=True)
+
+    await setup_integration(hass, entry_b, platforms=[Platform.LIGHT])
+
+    issues = ir.async_get(hass).issues
+    card = issues[(DOMAIN, duplicate_issue_id(entry_b.entry_id, HARDWARE_DIMMER))]
+    assert card.dismissed_version is not None  # ignored before, ignored still
+    assert (card.translation_placeholders or {})["unique_id"] == "1b2c3d4e-0001-0002-ffff…"
+    assert [key for key in issues if ORIGIN_MAC in key[1]] == []
+
+    assert await async_setup_component(hass, "diagnostics", {})
+    client = await hass_client()
+    device = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, HARDWARE_DIMMER), entry_a.entry_id)
+    assert device is not None
+    for body in (
+        await _download(client, f"config_entry/{entry_b.entry_id}"),
+        await _download(client, f"config_entry/{entry_a.entry_id}/device/{device.id}"),
+    ):
+        assert card.issue_id in body  # the issues really are part of the download
+        assert ORIGIN_MAC not in body.lower()
+
+
+def test_two_uuids_of_one_project_never_share_a_card() -> None:
+    """The id hides the address, not the object; and it does not depend on the address (no search target)."""
+    ids = {duplicate_issue_id("entry", uid) for uid in (HARDWARE_DIMMER, GONE_CONTROL, LIVING_DIMMER)}
+    assert len(ids) == 3
+    other_box = HARDWARE_DIMMER.replace(ORIGIN_MAC, "504f94fedcba")
+    assert duplicate_issue_id("entry", other_box) == duplicate_issue_id("entry", HARDWARE_DIMMER)

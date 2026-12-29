@@ -16,6 +16,7 @@ from homeassistant.util.hass_dict import HassKey
 from yarl import URL
 
 from .const import CONF_CREATE_AREAS, DEFAULT_CREATE_AREAS, DEFAULT_SSL, DOMAIN, MANUFACTURER
+from .hardware_ids import mask_hardware_ids, opaque_id
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
@@ -156,9 +157,19 @@ def contact_device_info(contact: NamedPart, runtime: LoxoneRuntime, *, monitor: 
 _DUPLICATE_LOGGED: HassKey[set[tuple[str, str]]] = HassKey(f"{DOMAIN}_duplicate_uuid_logged")
 
 
+def duplicate_issue_prefix(entry_id: str) -> str:
+    """Return what every duplicate-uuid issue id of one entry starts with (``services-and-events.md`` §4)."""
+    return f"duplicate_uuid_across_miniservers_{entry_id}_"
+
+
 def duplicate_issue_id(entry_id: str, uid: str) -> str:
-    """Return the issue id of one duplicate uuid on one entry (entry-scoped per ``services-and-events.md`` §4)."""
-    return f"duplicate_uuid_across_miniservers_{entry_id}_{uid}"
+    """Return the issue id of one duplicate uuid on one entry.
+
+    Home Assistant puts every issue id of the domain into every diagnostics
+    download, so the id carries a digest: the uuid itself can end in a
+    Miniserver's hardware address.
+    """
+    return f"{duplicate_issue_prefix(entry_id)}{opaque_id(uid)}"
 
 
 def claim_unique_id(hass: HomeAssistant, platform: Platform, uid: str, entry_id: str) -> bool:
@@ -211,7 +222,7 @@ def claim_unique_id(hass: HomeAssistant, platform: Platform, uid: str, entry_id:
                 # copied project names the same control, so the taken record's
                 # own name is the name of the control this entry skips.
                 "control": holder.name or holder.original_name or holder.entity_id,
-                "unique_id": uid,
+                "unique_id": mask_hardware_ids(uid),
                 "other_entry": other.title if other is not None else owner_id,
             },
         )

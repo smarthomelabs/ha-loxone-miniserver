@@ -22,6 +22,14 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   carries that box's address in its uuids.
 - Device diagnostics leave out identifiers that other integrations attached to a
   taken-over device.
+- The repair for a control that another Miniserver entry already serves no longer
+  has the control's uuid in its id. Home Assistant adds every repair id to every
+  diagnostics download, and the uuid can end in a Miniserver's hardware address.
+  Old ids are removed at the first start; a repair you ignored stays ignored.
+- The serial numbers in the "A different Miniserver answered" repair are shown
+  only in its repair form, which needs an administrator. Home Assistant lets
+  every signed-in user list repairs, and the listing carried both serials. The
+  other repair texts now hide the hardware address inside a uuid.
 
 ### Fixed
 

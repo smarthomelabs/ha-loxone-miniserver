@@ -813,6 +813,11 @@ async def test_a_unique_id_held_by_a_third_entry_blocks_the_whole_adoption(
     foreign = registry.async_get_or_create(
         Platform.LIGHT, DOMAIN, UUID_DIMMER1, config_entry=other, suggested_object_id="other_dimmer"
     )
+    # a real project's uuid carries the address of the box it was created on
+    hardware_uid = "1b2c3d4e-0001-0002-ffff504f94abcdef"
+    legacy = hass.config_entries.async_get_entry("legacy-v5")
+    registry.async_get_or_create(Platform.LIGHT, LEGACY_DOMAIN, hardware_uid, config_entry=legacy)
+    registry.async_get_or_create(Platform.LIGHT, DOMAIN, hardware_uid, config_entry=other)
 
     await entry.async_setup_locked(hass)
     await hass.async_block_till_done()
@@ -831,7 +836,9 @@ async def test_a_unique_id_held_by_a_third_entry_blocks_the_whole_adoption(
     )  # and no duplicate device appeared for the new entry
     conflict = ir.async_get(hass).issues[(DOMAIN, f"takeover_conflict_{entry.entry_id}")]
     assert conflict.config_entry_id == entry.entry_id
-    assert UUID_DIMMER1 in (conflict.translation_placeholders or {})["unique_id"]
+    named = (conflict.translation_placeholders or {})["unique_id"]
+    assert UUID_DIMMER1 in named
+    assert "1b2c3d4e-0001-0002-ffff…" in named  # the address stays out of a text every user can list (SI-14)
     assert _takeover_data(entry)[TAKEOVER_KEY_PHASE] == TAKEOVER_PHASE_PENDING  # retries once resolved
 
 

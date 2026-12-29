@@ -58,7 +58,7 @@ from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, Tex
 from .config_flow import _FIRMWARE_PLACEHOLDER, _flow_error, _without_token
 from .const import DEFAULT_SSL, DEFAULT_VERIFY_SSL, DOMAIN
 from .devices import miniserver_url
-from .issues import ISSUE_DATA_ENTRY_ID, ISSUE_KEY_REPLACED
+from .issues import ISSUE_DATA_ENTRY_ID, ISSUE_KEY_REPLACED, async_replaced_serial
 from .repairs import IssueData, register_fix_flow
 from .runtime import auth_failure_ledger
 from .serial import same_serial
@@ -134,7 +134,7 @@ class MiniserverReplacedFixFlow(RepairsFlow):
         return _FIRMWARE_PLACEHOLDER | {
             "username": str(entry.data.get(CONF_USERNAME, "")),
             "old_serial": str(entry.unique_id or ""),
-            "new_serial": str((self.data or {}).get("new_serial", "")),
+            "new_serial": async_replaced_serial(self.hass, entry),
         }
 
     async def async_step_init(self, user_input: None = None) -> RepairsFlowResult:  # noqa: ARG002 - the flow step signature

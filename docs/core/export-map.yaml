@@ -332,6 +332,7 @@ members_from:
     # that shows its clash; the `_model_of` floor keeps PR 1's control device
     # model the plain control type until the sensor row brings the meter-aware
     # one, and the contact devices ride their binary_sensor row.
+    duplicate_issue_prefix: 25
     duplicate_issue_id: 25
     claim_unique_id: 25
     _DUPLICATE_LOGGED: 25
