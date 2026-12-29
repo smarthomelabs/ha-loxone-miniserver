@@ -48,6 +48,7 @@ re-cut patch must also re-measure the verification its header claims).
 | `P.21-core-checks.patch` | `main@a224590` (`.github/workflows/core-checks.yml` only) | - (independent; needs `scripts/export_core.py` and `scripts/core_test.sh` from WP-P.21) | `8722fcc5b35d7aaeb873257a47b5c065344753c41bcfa9af4c59d7e5d392d569` |
 | `I.6-aioloxone-0.2.0-pin.patch` | `wp/I.6-adopt-0.2.0@c68f32a` (the branch's last code commit; `pyproject.toml` there is `main@3c45804`'s) | - (independent: one line of `pyproject.toml`, and no other patch here touches that file) | `f0313d8b4db2977af334e088d435c32e30dcb20ad0e2c18a7f9b12d3e88e2a05` |
 | `I.6-ci-aioloxone-ref-0.2.0.patch` | `wp/I.6-adopt-0.2.0` (`ci.yaml` there is `main@3c45804`'s) | `I.6-aioloxone-0.2.0-pin.patch`, both in the landing that pushes I.6 to main, once aioloxone `v0.2.0` is tagged | `4106f3a9af3837d5e7a89ee6dea4488b5c7bceaf0f6b0578ae666b3f671031eb` |
+| `REL-030-changelog-0.3.0.patch` | `wp/REL-030` (CHANGELOG.md blob `f274241`, unchanged since `a0a6e8f`; re-cut in round 1 after review WP-REL-r1) | - (independent; the owner commits it with `ALLOW_PROTECTED_EDIT=1`, see `docs/rework/reports/WP-REL.md`) | `8327f2999f970a7351ba2240d6c4c5a6ea2e1ef8a3313d19265f6534efde71e4` |
 
 The four `I.2-*` shas are the ones `docs/rework/reports/WP-I.2.md` §0.1
 records for the final-release re-cut; `I.3-ci-beta-newer-than-latest.patch`

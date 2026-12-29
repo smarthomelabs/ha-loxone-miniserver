@@ -29,9 +29,24 @@ LOGGING_MODULES: Final = ("adopt", "legacy", "repairs", "rollback", "shims")
 PERSONAL_PATH: Final = re.compile(r"/Users/[^/\s]+|/home/[^/\s]+|~/")
 
 
-def _unreleased() -> str:
+#: The WP-P.20a compat-move entry, the marker that identifies its section.
+COMPAT_MOVE_MARKER: Final = "moved to\n  `custom/overlay/compat/`"
+
+
+def _compat_move_section() -> str:
+    """The CHANGELOG section body that carries the WP-P.20a compat-move entry.
+
+    The entry sits in ``## Unreleased`` until the 0.3.0 release renames that
+    section, and the fresh ``## Unreleased`` above a release later collects
+    unrelated entries: select the section by the entry's own marker, not by
+    position, so an ordinary changelog update cannot steer this test.
+    """
     text = CHANGELOG.read_text(encoding="utf-8")
-    return text.split("## Unreleased", 1)[1].split("\n## ", 1)[0]
+    for section in text.split("\n## ")[1:]:
+        _title, _, body = section.partition("\n")
+        if COMPAT_MOVE_MARKER in body:
+            return body
+    return ""
 
 
 @pytest.mark.parametrize("name", LOGGING_MODULES)
@@ -45,9 +60,9 @@ def test_takeover_loggers_follow_their_module(name: str) -> None:
 
 def test_changelog_names_the_changed_logger_names() -> None:
     """The compat-move entry qualifies "nothing changes": it names the new logger path and the filter that works."""
-    unreleased = _unreleased()
-    move = unreleased.split("moved to\n  `custom/overlay/compat/`", 1)
-    assert len(move) == 2, "the WP-P.20a compat-move entry is in ## Unreleased"
+    section = _compat_move_section()
+    move = section.split(COMPAT_MOVE_MARKER, 1)
+    assert len(move) == 2, "the WP-P.20a compat-move entry is in ## Unreleased or the 0.3.0 section"
     entry = move[1].split("\n- ", 1)[0]
     assert "Nothing changes for users" not in entry
     assert "compat.takeover.<module>" in entry
