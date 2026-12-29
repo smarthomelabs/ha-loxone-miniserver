@@ -25,7 +25,7 @@ Controls from Loxone Config appear as devices and entities, and update live.
 It needs Home Assistant 2026.11.0 or later and uses the library [`aioloxone`](https://github.com/smarthomelabs/aioloxone) for the protocol.
 
 > [!NOTE]
-> `0.3.0` is a beta release, so expect rough edges.
+> 0.x releases are early work, so expect rough edges.
 > Back up Home Assistant before you install it, and certainly before you take over a PyLoxone setup.
 > [`LIVE-CHECKS.md`](LIVE-CHECKS.md) lists which control types were checked on real hardware.
 
