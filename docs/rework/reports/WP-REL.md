@@ -116,10 +116,10 @@ APPLY-CHECK-OK exit=0
      > /tmp/ha-loxone-miniserver-0.3.0.md
    ```
 
-4. Publish as a PRE-RELEASE:
+4. Publish as a full release (the HA Marketplace catalog needs one; owner decision 2026-12-29):
 
    ```bash
-   gh release create v0.3.0 --verify-tag --prerelease \
+   gh release create v0.3.0 --verify-tag \
      --title "Loxone Miniserver 0.3.0" \
      --notes-file /tmp/ha-loxone-miniserver-0.3.0.md
    ```
