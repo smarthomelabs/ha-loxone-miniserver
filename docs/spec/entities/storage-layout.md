@@ -453,9 +453,7 @@ Miniserver.** The token was never copied (§1), so this integration cannot
 revoke it, and revoking another integration's credential from here would be
 the wrong power to hold. The finish step therefore **names the leftover**:
 its text tells the owner the old token still exists and that Loxone Config
-is where stored visualisation tokens are listed and deleted. (The library's
-own kill policy reserves `killtoken` for the removal of *its* integration
-[D — library `auth.md` §4.8]; nothing here extends it.)
+is where stored visualisation tokens are listed and deleted.
 
 Rollback is available while the legacy entry exists: entities go back with the same
 calls in the other direction, using the snapshot as the source of truth.
@@ -463,6 +461,24 @@ calls in the other direction, using the snapshot as the source of truth.
 `tests/snapshots/entity_names.json` is the oracle for what entity **ids and names** a
 given structure must produce; a rename that would drop history fails that test, and an
 intentional rename changes it in a reviewed diff.
+
+### Revocation of this integration's tokens (SI-8)
+
+The integration extends the removal-only policy in library `auth.md` §4.8
+(D7). It requests revocation of unused validation tokens on the open
+session, including takeover previews and aborted replacement repairs.
+A normal reload keeps the token.
+
+Removal and replacement of a stored token require token-only login to
+the same Miniserver. Skip expired tokens, password changes and the token
+that the entry retains. Never use the entry's authentication failure
+ledger for cleanup. After a successful connection change, use the newly
+verified address in a background task with a five-second budget. On
+removal, discard the token held by the cleanup session even if it rotated.
+
+The pinned aioloxone 0.3.0 client can fall back to a password, so the
+integration skips these fresh cleanup connections. Stored tokens may
+remain valid until expiry or manual removal in Loxone Config.
 
 ## 5. Redaction guarantees for stored and displayed data
 

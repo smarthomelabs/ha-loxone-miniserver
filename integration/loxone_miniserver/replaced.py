@@ -8,8 +8,8 @@ and this module's card stands on the entry
 (:func:`.issues.async_raise_miniserver_replaced`).
 
 **Fix flow** (:class:`MiniserverReplacedFixFlow`, registered under the
-``miniserver_replaced`` issue prefix like B.29's other fix flows): one password
-form. Identity before login exactly as in the config flow — the API-key probe
+``miniserver_replaced`` issue prefix like B.29's other fix flows): a password
+form that requires fresh confirmation if the candidate changes. The API-key probe
 runs first and its serial decides:
 
 * a serial **another entry already owns**: abort ``already_configured``, no
@@ -46,9 +46,10 @@ import logging
 from typing import TYPE_CHECKING, Any, cast
 
 import probatio
-from aioloxone import MiniserverClient, probe
+from aioloxone import MiniserverClient
 from homeassistant.components.repairs import RepairsFlow
 from homeassistant.const import CONF_PASSWORD, CONF_SSL, CONF_USERNAME, CONF_VERIFY_SSL
+from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -58,13 +59,13 @@ from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, Tex
 from .config_flow import _FIRMWARE_PLACEHOLDER, _flow_error, _without_token
 from .const import DEFAULT_SSL, DEFAULT_VERIFY_SSL, DOMAIN
 from .devices import miniserver_url
+from .entry import async_discard_token, probe, schedule_token_cleanup
 from .issues import ISSUE_DATA_ENTRY_ID, ISSUE_KEY_REPLACED
 from .repairs import IssueData, register_fix_flow
 from .runtime import auth_failure_ledger
 from .serial import same_serial
 
 if TYPE_CHECKING:
-    from aioloxone import TokenData
     from homeassistant.components.repairs.models import RepairsFlowResult
     from homeassistant.core import HomeAssistant
 
@@ -117,6 +118,8 @@ def _entry_with_serial(hass: HomeAssistant, serial: str) -> LoxoneConfigEntry | 
 class MiniserverReplacedFixFlow(RepairsFlow):
     """Re-key the entry onto the Miniserver that answered in its place."""
 
+    _candidate: str = ""
+
     def _entry(self) -> LoxoneConfigEntry | None:
         """Return the entry the card is bound to, or ``None`` when it is gone."""
         entry_id = (self.data or {}).get(ISSUE_DATA_ENTRY_ID)
@@ -134,7 +137,7 @@ class MiniserverReplacedFixFlow(RepairsFlow):
         return _FIRMWARE_PLACEHOLDER | {
             "username": str(entry.data.get(CONF_USERNAME, "")),
             "old_serial": str(entry.unique_id or ""),
-            "new_serial": str((self.data or {}).get("new_serial", "")),
+            "new_serial": self._candidate,
         }
 
     async def async_step_init(self, user_input: None = None) -> RepairsFlowResult:  # noqa: ARG002 - the flow step signature
@@ -142,11 +145,17 @@ class MiniserverReplacedFixFlow(RepairsFlow):
         entry = self._entry()
         if entry is None:
             return self.async_abort(reason="entry_not_found")
+        self._candidate = str((self.data or {}).get("new_serial", ""))
+        return self._confirm_form(entry)
+
+    def _confirm_form(self, entry: LoxoneConfigEntry, error: str | None = None) -> RepairsFlowResult:
+        """Show the candidate the next submit will be allowed to adopt."""
         # The form is ``confirm``: core re-invokes the *shown* step on submit,
         # and the takeover's fix flows use the same init-shows-confirm shape.
         return self.async_show_form(
             step_id="confirm",
             data_schema=probatio.Schema({probatio.Required(CONF_PASSWORD): _PASSWORD}),
+            errors={"base": error} if error else {},
             description_placeholders=self._placeholders(entry),
         )
 
@@ -164,22 +173,19 @@ class MiniserverReplacedFixFlow(RepairsFlow):
         password = str(user_input[CONF_PASSWORD])
         data = {**_without_token(entry.data), CONF_PASSWORD: password}
         session: MiniserverClient | None = None
-        token: TokenData | None = None
         serial = ""
-        error: str | None = None
         try:
             use_tls = bool(data.get(CONF_SSL, DEFAULT_SSL))
             http = async_get_clientsession(self.hass, verify_ssl=bool(data.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL)))
             url = str(miniserver_url(data))
-            # The library's one-call probe: it parses the URL, dials the entry's
-            # own scheme and returns the ``ApiKeyInfo`` this fix reads the serial
-            # from (aioloxone 0.2.0). ``ssl`` is ``False`` for plain and ``None``
-            # for "the scheme decides" — an ``https`` URL is TLS either way.
             info = await probe(http, url, ssl=False if not use_tls else None)
             serial = info.serial
             if not same_serial(serial, entry.unique_id) and _entry_with_serial(self.hass, serial) is not None:
                 # A box configured elsewhere already: no login, no token (the flow's rule).
                 return self.async_abort(reason="already_configured", description_placeholders={"new_serial": serial})
+            if not same_serial(serial, entry.unique_id) and not same_serial(serial, self._candidate):
+                self._candidate = serial
+                return self._confirm_form(entry)
             session = MiniserverClient(
                 http,
                 url,
@@ -189,24 +195,38 @@ class MiniserverReplacedFixFlow(RepairsFlow):
                 auth_failures=auth_failure_ledger(self.hass, entry.entry_id),
             )
             await session.connect()
-            token = session.token
+            if session.probe is None or not same_serial(serial, session.probe.serial):
+                await async_discard_token(session)
+                return self._confirm_form(entry, "cannot_connect")
         except Exception as err:  # noqa: BLE001 - mapped (and the unexpected logged) by _flow_error
-            error = _flow_error(err)
+            return self._confirm_form(entry, _flow_error(err))
+        else:
+            result = await self._async_finish(entry, serial, data, session)
         finally:
             if session is not None:
                 await session.close()
-        if error is not None:
-            return self.async_show_form(
-                step_id="confirm",
-                data_schema=probatio.Schema({probatio.Required(CONF_PASSWORD): _PASSWORD}),
-                errors={"base": error},
-                description_placeholders=self._placeholders(entry),
-            )
-        if not same_serial(serial, entry.unique_id):
-            await async_adopt_serial(self.hass, entry, serial)
+        if result["type"] is FlowResultType.CREATE_ENTRY:
+            await self.hass.config_entries.async_reload(entry.entry_id)
+        return result
+
+    async def _async_finish(
+        self, entry: LoxoneConfigEntry, serial: str, data: dict[str, Any], session: MiniserverClient
+    ) -> RepairsFlowResult:
+        """Recheck ownership after login, before changing any registry."""
+        token = session.token
         mapping = token.to_mapping() if token is not None else {}
+        if self._entry() is not entry:
+            await async_discard_token(session)
+            return self.async_abort(reason="entry_not_found")
+        previous = entry.data if same_serial(serial, entry.unique_id) else None
+        if previous is None:
+            if _entry_with_serial(self.hass, serial) is not None:
+                await async_discard_token(session)
+                return self.async_abort(reason="already_configured", description_placeholders={"new_serial": serial})
+            await async_adopt_serial(self.hass, entry, serial)
         self.hass.config_entries.async_update_entry(entry, data={**data, **mapping})
-        await self.hass.config_entries.async_reload(entry.entry_id)
+        if previous is not None:
+            schedule_token_cleanup(self.hass, entry, previous)
         return self.async_create_entry(title="", data={})
 
 

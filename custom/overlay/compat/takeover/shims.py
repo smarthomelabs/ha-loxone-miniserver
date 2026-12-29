@@ -67,6 +67,7 @@ import logging
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final, cast
 
+import probatio
 from aioloxone import Command, LoxoneArgumentError, LoxoneError, validate_command_path
 from aioloxone.controls.security import NfcCodeTouch, nfc_timestamp
 from custom_components.loxone_miniserver.const import DOMAIN
@@ -100,6 +101,7 @@ from homeassistant.core import (
     callback,
 )
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers import service as service_helpers
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
@@ -459,12 +461,19 @@ def async_reassess_legacy_aliases(hass: HomeAssistant, *, unloading_entry_id: st
         if service in tracked or hass.services.has_service(LEGACY_DOMAIN, service):
             continue
         handler = _build_forwarder(service)
-        hass.services.async_register(
-            LEGACY_DOMAIN,
-            service,
-            handler,
-            supports_response=SupportsResponse.OPTIONAL if service == "sync_areas" else SupportsResponse.NONE,
-        )
+        if service == "sync_areas":
+            service_helpers.async_register_admin_service(
+                hass,
+                LEGACY_DOMAIN,
+                service,
+                handler,
+                schema=probatio.Schema({probatio.Optional("create_areas"): cv.boolean}),
+                supports_response=SupportsResponse.OPTIONAL,
+            )
+            # Track the wrapper Home Assistant installed so removal still checks ownership.
+            handler = hass.services.async_services_for_domain(LEGACY_DOMAIN)[service].job.target
+        else:
+            hass.services.async_register(LEGACY_DOMAIN, service, handler)
         service_helpers.async_set_service_schema(hass, LEGACY_DOMAIN, service, _ALIAS_DESCRIPTIONS[service])
         tracked[service] = handler
 

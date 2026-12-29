@@ -1,7 +1,5 @@
 """Integrate Loxone Miniserver with Home Assistant."""
 
-import asyncio
-import logging
 from typing import TYPE_CHECKING, cast
 
 from aioloxone import ErrorReason, LoxoneAuthError, LoxoneError, LoxoneUnsupportedError
@@ -17,6 +15,8 @@ from .devices import AREA_STORE_VERSION, area_store_key, async_setup_control_dev
 from .entry import (
     KILL_TOKEN_TIMEOUT,
     SessionEvents,
+    async_probe_entry,
+    async_revoke_stored,
     async_run_session,
     auth_failure_key,
     build_session,
@@ -40,8 +40,6 @@ if TYPE_CHECKING:
 
     from .runtime import LoxoneConfigEntry
 
-_LOGGER = logging.getLogger(__name__)
-
 #: Every Miniserver is configured through a config entry.
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -63,8 +61,6 @@ def _check_identity(
     if not same_serial(probe.serial, entry.unique_id):
         features.identity_mismatch(repair_hass, entry, probe.serial)  # feature: repair_hass
         raise MiniserverReplacedError from cause
-    if cause is None:  # feature: repair_hass
-        features.identity_confirmed(repair_hass, entry)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
@@ -74,12 +70,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
         entry,
         structure_store=features.structure_store(hass, entry.entry_id),  # feature: features
     )
-    events = SessionEvents(hass, entry)
+    events = SessionEvents(hass, entry, session)
     # Home Assistant also runs these callbacks if setup fails.
     entry.async_on_unload(session.close)
     entry.async_on_unload(session.subscribe_events(events.handle))
     forwarded = False
     try:
+        _check_identity(
+            entry,
+            await async_probe_entry(hass, entry.data),
+            repair_hass=hass,  # feature: repair_hass
+        )
         await session.connect()
         # Check the serial before registering devices or forwarding platforms.
         probe = cast("ApiKeyInfo", session.probe)
@@ -88,6 +89,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> No
             probe,
             repair_hass=hass,  # feature: repair_hass
         )
+        features.identity_confirmed(hass, entry)  # feature: features
         structure = session.structure
         schemas = await async_get_schemas(hass)
         hub = dr.async_get(hass).async_get_or_create_from_info(
@@ -180,15 +182,9 @@ async def async_remove_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> N
     if CONF_TOKEN not in entry.data:
         drop_auth_failure_ledger(hass, entry.entry_id)
         return
-    session = build_session(hass, entry)
     try:
-        async with asyncio.timeout(KILL_TOKEN_TIMEOUT):
-            await session.connect()
-            await session.kill_token()
-    except (LoxoneError, TimeoutError) as err:
-        _LOGGER.debug("The Miniserver token could not be revoked (%s); the entry is removed anyway", type(err).__name__)
+        await async_revoke_stored(hass, entry, budget=KILL_TOKEN_TIMEOUT)
     finally:
-        await session.close()
         drop_auth_failure_ledger(hass, entry.entry_id)
 
 

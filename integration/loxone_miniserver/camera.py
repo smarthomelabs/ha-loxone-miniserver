@@ -56,9 +56,9 @@ import asyncio
 import contextlib
 import ipaddress
 import logging
+import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final
-from urllib.parse import urljoin, urlsplit
 
 import aiohttp
 from aioloxone import LoxoneError, Target
@@ -73,10 +73,12 @@ from homeassistant.components.camera import Camera, CameraEntityDescription
 from homeassistant.const import Platform
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_aiohttp_proxy_web, async_get_clientsession
+from yarl import URL
 
 from . import platform_setup, unique_ids
 from .const import DOMAIN
 from .entity import LoxoneEntity, LoxoneEntityDescription
+from .entry import same_origin
 from .registry import ControlSchema
 
 if TYPE_CHECKING:
@@ -202,8 +204,11 @@ def resolved_stream_url(details: SecuredDetails | None, parts: StreamAddressPart
     if details is None or not details.stream_url:
         return None
     url = details.resolve_stream_url(parts)
-    address = urlsplit(url)
-    if address.scheme not in ("http", "https") or not address.hostname:
+    try:
+        address = URL(url)
+    except ValueError:
+        return None
+    if address.scheme not in ("http", "https") or not address.host:
         return None
     return url
 
@@ -299,6 +304,21 @@ def trust_address(control: Control) -> str | None:
     return raw.strip()
 
 
+def _v2_stream_url(address: str) -> str | None:
+    """Allow a host, optional port and plain path segments before the fixed v2 stream path."""
+    address = address.removesuffix("/")
+    authority, *prefix = address.split("/")
+    if not authority or any(char in authority for char in "?#@\\") or any(char.isspace() for char in authority):
+        return None
+    if any(part in {".", ".."} or not re.fullmatch(r"[A-Za-z0-9._~-]+", part) for part in prefix):
+        return None
+    try:
+        url = IntercomV2.stream_url_from_address(address)
+        return url if URL(url).host else None
+    except ValueError:
+        return None
+
+
 def _camera_id(control: Control) -> str:
     """Build the registered new id ``<uuidAction>-camera`` (``storage-layout.md`` §3, pre-registered by B.5)."""
     return unique_ids.new_id(control.uuid_action, "-camera", control.type)
@@ -358,11 +378,11 @@ class LoxoneIntercomCamera(LoxoneEntity, Camera):
             return self._stream_url
         trust = trust_address(self.control)
         if trust is not None:
-            return IntercomV2.stream_url_from_address(trust)  # §2: the trust address outranks the address state
+            return _v2_stream_url(trust)  # §2: the trust address outranks the address state
         raw = self.values.get(ADDRESS_STATE)
         if not isinstance(raw, str) or not raw.strip():
             return None  # 0.0 or "": no address is no source (v2 streams start as numbers)
-        return IntercomV2.stream_url_from_address(raw.strip())
+        return _v2_stream_url(raw.strip())
 
     def _availability_reason(self) -> str | None:
         """Which §3 condition holds (``None``: the camera has a source)."""
@@ -487,7 +507,7 @@ class LoxoneIntercomCamera(LoxoneEntity, Camera):
 
     # ------------------------------------------------------------- §4 live view
 
-    def _auth_header(self) -> dict[str, str] | None:
+    def _auth_header(self, url: str | URL) -> dict[str, str] | None:
         """Return the v1 video credentials as an outbound header — built per request, never stored (§3).
 
         ``encode_basic_auth`` into an ``Authorization`` header, not the
@@ -497,12 +517,18 @@ class LoxoneIntercomCamera(LoxoneEntity, Camera):
         details = self._details
         if details is None or not details.has_video_credentials:
             return None
+        # aiohttp already authenticates a stream with embedded credentials.
+        address = URL(url)
+        if address.user is not None or address.password is not None:
+            return None
         user, password = details.credential("video")
         return {"Authorization": aiohttp.encode_basic_auth(user, password)}
 
     async def _async_open_stream(self, url: str) -> aiohttp.ClientResponse:
         """Open the stream on Home Assistant's shared session; a 401 surfaces once and is no stream."""
-        response = await async_get_clientsession(self.hass).get(url, headers=self._auth_header())
+        response = await async_get_clientsession(self.hass).get(
+            url, allow_redirects=False, headers=self._auth_header(url)
+        )
         if response.status == _HTTP_UNAUTHORIZED:
             response.close()
             self._surface_auth_rejection()
@@ -536,7 +562,10 @@ class LoxoneIntercomCamera(LoxoneEntity, Camera):
         session = async_get_clientsession(self.hass)
         try:
             stream = await session.get(
-                url, headers=self._auth_header(), timeout=aiohttp.ClientTimeout(total=_IMAGE_TIMEOUT_SECONDS)
+                url,
+                allow_redirects=False,
+                headers=self._auth_header(url),
+                timeout=aiohttp.ClientTimeout(total=_IMAGE_TIMEOUT_SECONDS),
             )
         except aiohttp.ClientError:
             return None  # an unreachable device is "no image", decided silently
@@ -571,14 +600,21 @@ class LoxoneIntercomCamera(LoxoneEntity, Camera):
         if details is None or not details.alert_image:
             return None
         base = self._stream_url
-        if base is None and not details.alert_image.startswith(("http://", "https://")):
-            return None  # a relative path with no resolved host to resolve it against
-        url = urljoin(base, details.alert_image) if base is not None else details.alert_image
-        if not url.startswith(("http://", "https://")) or any(placeholder in url for placeholder in _PLACEHOLDERS):
+        if base is None or any(placeholder in details.alert_image for placeholder in _PLACEHOLDERS):
+            return None
+        try:
+            stream = URL(base)
+            url = stream.join(URL(details.alert_image))
+            if not same_origin(stream, url.with_user(None)):
+                return None
+        except ValueError:
             return None
         try:
             response = await async_get_clientsession(self.hass).get(
-                url, headers=self._auth_header(), timeout=aiohttp.ClientTimeout(total=_IMAGE_TIMEOUT_SECONDS)
+                url,
+                allow_redirects=False,
+                headers=self._auth_header(url),
+                timeout=aiohttp.ClientTimeout(total=_IMAGE_TIMEOUT_SECONDS),
             )
         except aiohttp.ClientError:
             return None

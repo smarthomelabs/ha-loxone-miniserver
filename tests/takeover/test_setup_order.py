@@ -59,6 +59,7 @@ from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant.common import MockConfigEntry
 from tests.config_flow.conftest import address
 from tests.conftest import FakeConfigFactory, HarnessFactory, Loxapp3With
+from tests.probe import probe_reply
 from tests.takeover.test_adopt import SERIAL, _confirm_takeover
 
 if TYPE_CHECKING:
@@ -274,7 +275,8 @@ async def test_an_error_from_the_last_step_maps_like_every_other_setup_error(
 
     monkeypatch.setattr(takeover_scanner, "async_setup_scanner", refuse)
 
-    await hass.config_entries.async_setup(entry.entry_id)
+    with probe_reply(SERIAL):
+        await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
 
     assert entry.state is ConfigEntryState.SETUP_RETRY

@@ -11,7 +11,10 @@ from typing import TYPE_CHECKING, Any, Final
 from unittest.mock import patch
 
 import pytest
+from aioloxone import ApiKeyInfo, LoxoneConnectionError
 from aioloxone.testing import Fault
+from aioloxone.testing.device import FAKE_FIRMWARE_VERSION
+from aioloxone.transport import HttpApi
 from custom_components.loxone_miniserver._core import config_flow
 from custom_components.loxone_miniserver.const import DOMAIN
 from homeassistant.config_entries import SOURCE_DHCP, SOURCE_IGNORE
@@ -20,6 +23,7 @@ from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 from pytest_homeassistant.common import MockConfigEntry
 from tests.config_flow.conftest import address, marker, submit
+from tests.probe import probe_reply
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -188,7 +192,8 @@ async def test_known_serial_with_a_new_ip_updates_the_host(hass: HomeAssistant, 
     entry = MockConfigEntry(domain=DOMAIN, unique_id=stored, data={CONF_HOST: "192.0.2.10", CONF_PORT: 80})
     entry.add_to_hass(hass)
 
-    result = await _discover(hass, "192.0.2.20")
+    with probe_reply(DHCP_MAC):
+        result = await _discover(hass, "192.0.2.20")
 
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"
@@ -216,7 +221,8 @@ async def test_a_registered_miniserver_outside_the_prefix_is_followed_to_its_new
     )
     entry.add_to_hass(hass)
 
-    result = await _discover(hass, "192.0.2.20", mac=foreign_serial)
+    with probe_reply(foreign_serial):
+        result = await _discover(hass, "192.0.2.20", mac=foreign_serial)
 
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"
@@ -291,3 +297,26 @@ async def test_an_ignored_miniserver_stays_ignored(hass: HomeAssistant) -> None:
 
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"
+
+
+@pytest.mark.parametrize("answer", [None, OTHER_SERIAL], ids=["unreachable", "wrong-serial"])
+async def test_advertisement_cannot_redirect_login(hass: HomeAssistant, answer: str | None) -> None:
+    """A matching advertisement cannot replace an IP without a matching probe."""
+    entry = MockConfigEntry(
+        domain=DOMAIN, unique_id=DHCP_MAC, data={CONF_HOST: "192.0.2.10", CONF_PORT: 443, CONF_SSL: True}
+    )
+    entry.add_to_hass(hass)
+    candidate = "192.0.2.20"
+
+    async def probe(api: HttpApi) -> tuple[ApiKeyInfo, str]:
+        assert api.target.tls
+        assert api.target.port == entry.data[CONF_PORT]
+        if answer is None:
+            message = "offline"
+            raise LoxoneConnectionError(message)
+        return ApiKeyInfo(serial=answer, version=FAKE_FIRMWARE_VERSION), f"https://{candidate}"
+
+    with patch.object(HttpApi, "probe_api_key", probe):
+        result = await _discover(hass, candidate)
+    assert entry.data[CONF_HOST] != candidate
+    assert result["type"] is FlowResultType.ABORT

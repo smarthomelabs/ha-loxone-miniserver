@@ -223,6 +223,7 @@ class TakeoverFlowMixin(_TakeoverFlowBase):
     _takeover_serial: str = ""
     _takeover_title: str = ""
     _takeover_merge_id: str | None = None
+    _takeover_merge_serial: str | None = None
 
     if TYPE_CHECKING:
         #: The validation errors the confirm step handed the credentials form.
@@ -231,7 +232,12 @@ class TakeoverFlowMixin(_TakeoverFlowBase):
         #: Provided by ``LoxoneConfigFlow`` (WP-B.4); declared for the
         #: stand-alone type check of this mixin.
         async def _async_validate(
-            self, data: Mapping[str, Any], *, ledger: AuthFailureLedger | None = None
+            self,
+            data: Mapping[str, Any],
+            *,
+            ledger: AuthFailureLedger | None = None,
+            expected_serial: str | None = None,
+            discard_token: bool = False,
         ) -> tuple[ValidatedMiniserver | None, dict[str, str]]: ...
 
         def _entry_with_serial(self, serial: str) -> ConfigEntry | None: ...
@@ -556,8 +562,14 @@ class TakeoverFlowMixin(_TakeoverFlowBase):
         card_id = self.unique_id if self.source == SOURCE_INTEGRATION_DISCOVERY else None
         self._takeover_merge_id = None
         try:
-            validated, errors = await self._async_validate(self._async_takeover_data(legacy))
+            validated, errors = await self._async_validate(
+                self._async_takeover_data(legacy), expected_serial=legacy.serial, discard_token=True
+            )
         except AbortFlow as err:
+            if err.reason == "unique_id_mismatch":
+                if card_id is not None:
+                    await self._async_takeover_restore_card_id(card_id)
+                return None, {"base": "different_miniserver"}, None
             if err.reason != "already_configured" or (
                 (existing := self._async_takeover_existing(legacy, str(self.unique_id or ""))) is None
             ):
@@ -582,6 +594,7 @@ class TakeoverFlowMixin(_TakeoverFlowBase):
         guard exists to prevent.
         """
         self._takeover_merge_id = existing.entry_id
+        self._takeover_merge_serial = existing.unique_id
         if existing.data.get(TAKEOVER_DATA_KEY) is not None:
             return self.async_abort(reason="already_configured")
         return await self._async_takeover_form("takeover_merge", legacy, existing)
@@ -589,17 +602,8 @@ class TakeoverFlowMixin(_TakeoverFlowBase):
     async def _async_takeover_choice(self, legacy: LegacyEntry, validated: ValidatedMiniserver) -> ConfigFlowResult:
         """Show ``takeover_confirm``, or the merge offer / abort when an entry claims the validated serial.
 
-        A Miniserver that answers with a serial **other** than the one the
-        legacy entry recorded (``legacy.serial``, resolved by C.1) is refused
-        here (review r2-2): the takeover would move that entry's entities onto
-        a different device and hand the answering host a login it was not for.
-        The credentials form is shown with ``different_miniserver`` so the
-        address can be corrected; nothing is created and the legacy entry is
-        not touched — this runs well before the submit's disable.
+        Validation already checked the legacy identity before claiming the serial.
         """
-        if legacy.serial is not None and not same_serial(validated.serial, legacy.serial):
-            self._takeover_errors = {"base": "different_miniserver"}
-            return await self.async_step_takeover_credentials()
         existing = self._async_takeover_existing(legacy, validated.serial)
         if existing is None:
             return await self._async_takeover_form("takeover_confirm", legacy, None)
@@ -620,6 +624,19 @@ class TakeoverFlowMixin(_TakeoverFlowBase):
         self._abort_if_unique_id_configured()
 
     # -------------------------------------------------------------------- submit
+
+    def _submit_conflict(self, legacy: LegacyEntry, target: ConfigEntry | None) -> str | None:
+        """Recheck both identities and ownership before mutating either entry."""
+        if self._async_takeover_entry_for(legacy.entry_id) is not None:
+            return "legacy_entry_loaded_elsewhere"
+        serial = self._takeover_serial if target is None else target.unique_id
+        if legacy.serial is not None and not same_serial(serial, legacy.serial):
+            return "already_configured"
+        if target is not None and (
+            target.data.get(TAKEOVER_DATA_KEY) is not None or not same_serial(serial, self._takeover_merge_serial)
+        ):
+            return "already_configured"
+        return None
 
     async def _async_submit_takeover(self) -> ConfigFlowResult:  # noqa: PLR0911 - one return per re-check outcome
         """Perform the takeover in the abort-safe order (R8 §2.1 "Disabling vs removing").
@@ -644,8 +661,8 @@ class TakeoverFlowMixin(_TakeoverFlowBase):
             # The merge target disappeared while its form was open: re-run the
             # whole validation and decision rather than act on stale state.
             return await self.async_step_takeover_confirm()
-        if self._async_takeover_entry_for(legacy.entry_id) is not None:
-            return self.async_abort(reason="legacy_entry_loaded_elsewhere")
+        if reason := self._submit_conflict(legacy, merge_entry):
+            return self.async_abort(reason=reason)
         if (
             merge_entry is None
             and (existing := self._async_takeover_existing(legacy, self._takeover_serial)) is not None

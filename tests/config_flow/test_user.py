@@ -325,4 +325,4 @@ async def test_a_different_serial_at_login_is_checked_again(
     result = await submit(hass, result["flow_id"], user_input(loxone_harness))
 
     assert result["type"] is FlowResultType.ABORT
-    assert result["reason"] == "already_configured"
+    assert result["reason"] == "unique_id_mismatch"
