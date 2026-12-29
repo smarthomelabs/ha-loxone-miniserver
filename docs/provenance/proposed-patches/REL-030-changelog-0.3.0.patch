@@ -1,0 +1,47 @@
+From: WP-REL-030 (docs/rework/reports/WP-REL.md)
+Subject: [PATCH] changelog: release 0.3.0 - rename ## Unreleased, open the section
+
+Why: the integration's version is 0.3.0 everywhere (manifest, pyproject,
+uv.lock, README; commit 64f22d7) and aioloxone 0.3.0 is on PyPI, but
+CHANGELOG.md still carries every 0.3.0 entry under "## Unreleased". The
+release needs the section renamed to "## 0.3.0 - 2026-12-29" with a fresh
+empty "## Unreleased" above it and one or two opening sentences on what a
+user notices.
+
+Why a patch: scripts/guard/check_protected.sh (the prek "protected-files"
+hook, always_run) refuses any staged CHANGELOG.md whose released portion -
+everything from the first versioned heading down - differs from HEAD, so an
+agent cannot commit this rename; the owner commits it with
+ALLOW_PROTECTED_EDIT=1. Measured on wp/REL-030@9907c8e with the change
+staged: "protected-files: CHANGELOG.md: released sections changed; only
+'## Unreleased' may change." (exit 1).
+
+What: inserts "## 0.3.0 - 2026-12-29" plus a two-sentence opening between
+the fresh empty "## Unreleased" and the first "### Fixed" group. No existing
+entry text changes; the patch is a pure insertion of 9 lines.
+
+Applies: git apply docs/provenance/proposed-patches/REL-030-changelog-0.3.0.patch
+from the repository root on wp/REL-030@9907c8e (touches CHANGELOG.md only;
+no other patch in this directory does). Verified with git apply --check
+against the clean head; sha256 recorded in this directory's README.md and in
+docs/rework/reports/WP-REL.md.
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index f274241..4dae212 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -8,6 +8,15 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
+
+ ## Unreleased
+
++## 0.3.0 - 2026-12-29
++
++This release ships the new brand artwork, so Home Assistant shows a new icon
++and logo after the update, and it runs on aioloxone 0.3.0. It also fixes what
++you notice day to day: Message Center warnings no longer open repair issues,
++weather and ventilation entities no longer stay unknown when the Miniserver
++sends no data, and a replaced Miniserver now gets a repair card instead of
++being silently adopted.
++
+ ### Fixed
+
+ - A Message Center warning with raw severity 2 no longer opens a repair issue:
