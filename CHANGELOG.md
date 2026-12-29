@@ -8,6 +8,21 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ## Unreleased
 
+### Security
+
+- A different Miniserver at a saved address now stops setup before login. A
+  mismatched reconnect leaves entities unavailable. A repair asks again if
+  the proposed replacement changes.
+- DHCP checks the serial at the configured port and TLS settings before
+  changing an address. Connection checks reject a probe that ends on a
+  different host, scheme or port.
+- Takeover checks a known legacy serial before login or a merge offer and
+  rechecks the target when you confirm. The integration tries to revoke
+  unused validation tokens and superseded login tokens.
+- Intercom snapshots skip alert images outside the video stream's origin.
+  Camera requests no longer follow redirects.
+- Only administrators can use the legacy `loxone.sync_areas` action to change areas and device assignments.
+
 ### Fixed
 
 - A Message Center warning with raw severity 2 no longer opens a repair issue:

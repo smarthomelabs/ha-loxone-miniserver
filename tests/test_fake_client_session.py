@@ -26,6 +26,7 @@ from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_SSL, C
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
+from tests.probe import probe_reply
 
 if TYPE_CHECKING:
     from tests.conftest import SetupIntegration
@@ -60,7 +61,7 @@ async def test_fake_client_carries_setup_and_push(
     # The setup path reaches ``build_session`` through the ``_core``
     # namespace: ``_core/__init__.py`` binds the symbol at import time, so
     # that is the attribute to patch, not the ``entry`` module's binding.
-    with patch("custom_components.loxone_miniserver._core.build_session", return_value=fake):
+    with probe_reply(FAKE_SERIAL), patch("custom_components.loxone_miniserver._core.build_session", return_value=fake):
         await setup_integration(hass, entry)
 
     assert entry.state is ConfigEntryState.LOADED

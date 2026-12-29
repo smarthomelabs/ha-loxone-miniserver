@@ -375,7 +375,7 @@ async def test_removing_the_entry_revokes_the_token(
     loxone_harness: MiniserverHarness,
     setup_integration: SetupIntegration,
 ) -> None:
-    """Removal - and only removal - sends ``killtoken`` for the stored token (auth §4.8, D7)."""
+    """Removing a reachable entry sends ``killtoken`` for the stored token (auth §4.8, D7)."""
     await setup_integration(hass, mock_config_entry)
     token = mock_config_entry.data[CONF_TOKEN]
 
@@ -804,7 +804,7 @@ async def test_token_change_drops_optional_keys_the_new_token_omits(
     """
     await setup_integration(hass, mock_config_entry)
     assert CONF_TOKEN_RIGHTS in mock_config_entry.data
-    handler = entry_module.SessionEvents(hass, mock_config_entry)
+    handler = entry_module.SessionEvents(hass, mock_config_entry, mock_config_entry.runtime_data.session)
     token = TokenData(token="synthetic-token", valid_until=1, hash_alg="SHA256")  # noqa: S106 - synthetic
 
     handler.handle(TokenChanged(token=token))

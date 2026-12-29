@@ -1,13 +1,17 @@
 """Build and supervise Miniserver sessions for config entries."""
 
+import asyncio
 import logging
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Final
 
 from aioloxone import (
+    ApiKeyInfo,
     AuthRequired,
     ConnectionChanged,
     ConnectionState,
     LoxoneAuthError,
+    LoxoneConnectionError,
     LoxoneError,
     LoxoneUserBlockedError,
     LoxoneUserDisabledError,
@@ -18,20 +22,25 @@ from aioloxone import (
     WeatherEvent,  # feature: weather_table
 )
 from aioloxone.controls.weather import WeatherServer  # feature: weather_table
+from aioloxone.protocol.timebase import loxone_time_to_2009_epoch
+from aioloxone.transport import DialTarget, HttpApi, parse_url
 from homeassistant.const import CONF_PASSWORD, CONF_SSL, CONF_USERNAME, CONF_VERIFY_SSL
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.dispatcher import async_dispatcher_send
+from yarl import URL
 
 from . import features  # feature: features
 from .const import CONF_TOKEN, DEFAULT_SSL, DEFAULT_VERIFY_SSL, DOMAIN, TOKEN_DATA_KEYS
 from .devices import miniserver_url
 from .runtime import LoxoneConfigEntry, LoxoneRuntime, auth_failure_ledger, signal_connection
+from .serial import same_serial
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Callable, Mapping
     from typing import Any
 
+    from aiohttp import ClientSession
     from aioloxone import SessionEvent, StructureStore
     from homeassistant.core import HomeAssistant
 
@@ -43,6 +52,49 @@ _LOGGER = logging.getLogger(__name__)
 KILL_TOKEN_TIMEOUT: Final = 30.0
 
 
+def same_origin(base: URL, candidate: URL) -> bool:
+    """Compare HTTP origins including effective ports, excluding embedded credentials."""
+    return candidate.user is None and (base.scheme, base.raw_host, base.port) == (
+        candidate.scheme,
+        candidate.raw_host,
+        candidate.port,
+    )
+
+
+async def probe(http: ClientSession, url: str, *, ssl: bool | None, discovery: bool = False) -> ApiKeyInfo:
+    """Check the final origin returned by the library before allowing a login or address update."""
+    origin = parse_url(url)
+    target = DialTarget(scheme=origin.scheme, host=origin.host, port=origin.port)
+    info, final = await HttpApi(
+        http, target, ssl=ssl is not False, sleep=asyncio.sleep, **({"tries": 1} if discovery else {})
+    ).probe_api_key()
+    if not same_origin(URL(url), URL(final)):
+        message = "The Miniserver probe changed origin"
+        raise LoxoneConnectionError(message)
+    return info
+
+
+async def async_probe_entry(hass: HomeAssistant, data: Mapping[str, Any]) -> ApiKeyInfo:
+    """Identify a configured endpoint without presenting credentials."""
+    http = async_get_clientsession(hass, verify_ssl=bool(data.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL)))
+    return await probe(http, str(miniserver_url(data)), ssl=None if data.get(CONF_SSL, DEFAULT_SSL) else False)
+
+
+class _IdentityStore:  # feature: structure_store
+    """Keep the entry's cache private to matching passes, including supervised reconnects."""
+
+    def __init__(self, store: StructureStore, matches: Callable[[], bool]) -> None:
+        self._store = store
+        self._matches = matches
+
+    async def load(self) -> tuple[bytes, str] | None:
+        return await self._store.load() if self._matches() else None
+
+    async def save(self, body: bytes, last_modified: str) -> None:
+        if self._matches():
+            await self._store.save(body, last_modified)
+
+
 def build_session(
     hass: HomeAssistant, entry: LoxoneConfigEntry, *, structure_store: StructureStore | None = None
 ) -> MiniserverClient:
@@ -51,7 +103,12 @@ def build_session(
     use_tls = bool(data.get(CONF_SSL, DEFAULT_SSL))
     # Home Assistant's HTTP connector controls certificate verification.
     http = async_get_clientsession(hass, verify_ssl=bool(data.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL)))
-    return MiniserverClient(
+
+    def matches() -> bool:  # feature: structure_store
+        return session.probe is not None and same_serial(session.probe.serial, entry.unique_id)
+
+    guarded = _IdentityStore(structure_store, matches) if structure_store else None  # feature: structure_store
+    session = MiniserverClient(
         http,
         str(miniserver_url(data)),
         user=str(data[CONF_USERNAME]),
@@ -59,8 +116,9 @@ def build_session(
         ssl=None if use_tls else False,
         token=_stored_token(data),
         auth_failures=auth_failure_ledger(hass, entry.entry_id),
-        structure_store=structure_store,  # feature: structure_store
+        structure_store=guarded,  # feature: structure_store
     )
+    return session
 
 
 def _stored_token(data: Mapping[str, Any]) -> TokenData | None:
@@ -72,6 +130,48 @@ def _stored_token(data: Mapping[str, Any]) -> TokenData | None:
     except TypeError, ValueError:
         _LOGGER.debug("The stored Miniserver token is unreadable; logging in with the password instead")
         return None
+
+
+async def async_discard_token(session: MiniserverClient) -> None:
+    """Best-effort cleanup of a validation login that no entry will retain."""
+    try:
+        async with asyncio.timeout(KILL_TOKEN_TIMEOUT):
+            await session.kill_token()
+    except LoxoneError, TimeoutError:
+        _LOGGER.debug("Could not revoke the unused Miniserver token")
+
+
+async def async_revoke_stored(
+    hass: HomeAssistant,
+    entry: LoxoneConfigEntry,
+    *,
+    replacement: Mapping[str, Any] | None = None,
+    budget: float = KILL_TOKEN_TIMEOUT,
+) -> None:
+    """Revoke only a live, superseded token, and only on the entry's own box."""
+    old = _stored_token(entry.data)
+    if old is None or old.valid_until <= loxone_time_to_2009_epoch(datetime.now(UTC)):
+        return
+    if replacement is not None and replacement.get(CONF_TOKEN) == old.token:
+        return
+    session = build_session(hass, entry)
+    try:
+        async with asyncio.timeout(budget):
+            identity = await async_probe_entry(hass, entry.data)
+            if not same_serial(identity.serial, entry.unique_id):
+                return
+            await session.connect()
+            if (
+                session.probe is not None
+                and same_serial(session.probe.serial, entry.unique_id)
+                and session.token is not None
+                and session.token.token == old.token
+            ):
+                await session.kill_token()
+    except (LoxoneError, TimeoutError) as err:
+        _LOGGER.debug("Could not revoke the stored Miniserver token (%s)", type(err).__name__)
+    finally:
+        await session.close()
 
 
 def auth_failure_key(err: LoxoneAuthError) -> AuthFailureKey:
@@ -94,10 +194,12 @@ async def async_run_session(session: MiniserverClient) -> None:
 class SessionEvents:
     """Convert Miniserver session events into config entry updates."""
 
-    def __init__(self, hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
+    def __init__(self, hass: HomeAssistant, entry: LoxoneConfigEntry, session: MiniserverClient) -> None:
         """Bind the event handler to the config entry."""
         self._hass = hass
         self._entry = entry
+        self._session = session
+        self._rejected = False
         self.runtime: LoxoneRuntime | None = None
         self._loss_logged = False
         self._reauth_started = False
@@ -105,7 +207,19 @@ class SessionEvents:
     @callback
     def handle(self, event: SessionEvent) -> None:
         """Dispatch a session event on the event loop."""
-        if isinstance(event, TokenChanged):
+        if self._rejected:
+            return
+        info = self._session.probe
+        if info is not None and not same_serial(info.serial, self._entry.unique_id):
+            # connect() delivers token changes before returning. During setup the
+            # caller raises the repair. A supervised retry has no such caller.
+            self._rejected = True
+            if (runtime := self.runtime) is not None:
+                self._connection_changed(runtime, ConnectionChanged(state=ConnectionState.CLOSED))
+                features.identity_mismatch(self._hass, self._entry, info.serial)  # feature: features
+                self._entry.async_create_task(self._hass, self._session.close(), name="Close mismatched Miniserver")
+            return
+        if isinstance(event, TokenChanged) and info is not None:
             self._token_changed(event)
         elif isinstance(event, AuthRequired):
             self._start_reauth()

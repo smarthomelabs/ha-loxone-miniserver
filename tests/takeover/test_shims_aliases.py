@@ -12,13 +12,19 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 from custom_components.loxone_miniserver import services
-from custom_components.loxone_miniserver.compat.takeover import CONF_LEGACY_COMPAT
-from custom_components.loxone_miniserver.compat.takeover.shims import LEGACY_SERVICE_MAP, async_remove_legacy_aliases
-from custom_components.loxone_miniserver.const import CONF_CREATE_AREAS
+from custom_components.loxone_miniserver.compat.takeover import CONF_LEGACY_COMPAT, TAKEOVER_DATA_KEY
+from custom_components.loxone_miniserver.compat.takeover.shims import (
+    LEGACY_SERVICE_MAP,
+    async_reassess_legacy_aliases,
+    async_remove_legacy_aliases,
+)
+from custom_components.loxone_miniserver.const import CONF_CREATE_AREAS, DOMAIN
 from homeassistant.config_entries import ConfigEntryDisabler, ConfigEntryState, UnknownEntry
 from homeassistant.const import ATTR_ENTITY_ID, EVENT_CALL_SERVICE, EVENT_HOMEASSISTANT_STARTED, Platform
 from homeassistant.core import Context, Event, HomeAssistant, ServiceCall, callback
+from homeassistant.exceptions import Unauthorized
 from homeassistant.helpers import area_registry as ar
+from homeassistant.helpers import device_registry as dr
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant.common import MockConfigEntry
 from tests.services.conftest import BLIND, VAULT, entity_id, writes
@@ -34,6 +40,7 @@ from tests.takeover.shims_helpers import (  # noqa: F401
 
 if TYPE_CHECKING:
     from aioloxone.testing import MiniserverHarness
+    from homeassistant.auth.models import User
     from tests.conftest import EntryFactory, SetupIntegration
 
 # The frozen alias names of spec §1, stated from the spec here, not read from the map.
@@ -565,3 +572,33 @@ async def test_a_reload_rides_the_alias_and_removal_leaves_none(
     assert "reload" not in hass.services.async_services().get("loxone", set())  # L5: no running entry, no window
     async_remove_legacy_aliases(hass)  # idempotent on top of the reassessment
     assert "reload" not in hass.services.async_services().get("loxone", set())
+
+
+async def test_sync_areas_requires_admin(hass: HomeAssistant, hass_read_only_user: User, hass_admin_user: User) -> None:
+    """Even with the compatibility aliases active a reader cannot run the area pass."""
+    MockConfigEntry(domain=DOMAIN, state=ConfigEntryState.SETUP_RETRY, data={TAKEOVER_DATA_KEY: {}}).add_to_hass(hass)
+    async_reassess_legacy_aliases(hass)
+    areas = ar.async_get(hass)
+    devices = dr.async_get(hass)
+    before = dict(areas.areas), list(devices.devices)
+    with pytest.raises(Unauthorized):
+        await hass.services.async_call(
+            "loxone",
+            "sync_areas",
+            {"create_areas": True},
+            blocking=True,
+            context=Context(user_id=hass_read_only_user.id),
+            return_response=True,
+        )
+    assert (dict(areas.areas), list(devices.devices)) == before
+    response = await hass.services.async_call(
+        "loxone",
+        "sync_areas",
+        {"create_areas": True},
+        blocking=True,
+        context=Context(user_id=hass_admin_user.id),
+        return_response=True,
+    )
+    assert response == {"devices_moved": 0, "areas_created": 0}
+    async_remove_legacy_aliases(hass)
+    assert not hass.services.has_service("loxone", "sync_areas")
