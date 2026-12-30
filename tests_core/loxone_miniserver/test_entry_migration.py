@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 from aioloxone.testing import FakeClient
 from homeassistant.components.loxone_miniserver.config_flow import LoxoneConfigFlow
-from homeassistant.components.loxone_miniserver.const import DOMAIN
+from homeassistant.components.loxone_miniserver.const import CONF_SHOW_NFC_USER_NAMES, DOMAIN
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.translation import async_get_translations
@@ -39,4 +39,5 @@ async def test_older_minor_version_is_migrated_and_loads(
     await setup_entry(hass, entry)
 
     assert entry.state is ConfigEntryState.LOADED
-    assert (entry.version, entry.minor_version) == (1, 1)
+    assert (entry.version, entry.minor_version) == (1, 2)
+    assert entry.options[CONF_SHOW_NFC_USER_NAMES] is True

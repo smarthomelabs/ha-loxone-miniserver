@@ -37,7 +37,7 @@ from custom_components.loxone_miniserver.compat.takeover.shims import (
     async_remove_legacy_event_bridge,
     legacy_event_bridge,
 )
-from custom_components.loxone_miniserver.const import DOMAIN
+from custom_components.loxone_miniserver.const import CONF_SHOW_NFC_USER_NAMES, DOMAIN
 from homeassistant import const as ha_const
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import Event, HomeAssistant
@@ -237,7 +237,9 @@ async def test_nfc_auth_carries_the_latest_user_and_falls_back_to_the_raw_stamp(
     setup_integration: SetupIntegration,
 ) -> None:
     """``user`` is the latest ``lastuser`` text; an unparseable stamp rides on as its raw string (§2)."""
-    await set_up(hass, loxone_harness, loxone_entry_factory, setup_integration)
+    await set_up(
+        hass, loxone_harness, loxone_entry_factory, setup_integration, options={CONF_SHOW_NFC_USER_NAMES: True}
+    )
     events = capture(hass, LEGACY_EVENT_NFC_AUTH)
     loxone_harness.push(LAST_USER, "Alice")
     loxone_harness.push(HISTORY_DATE, TAP_MS)

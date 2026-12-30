@@ -135,6 +135,9 @@ record, nothing else.
     event cannot name the unknown id either; asking the library to carry it is a
     library request, not an entity rule. [D] the type list, [I] which ids a given
     firmware emits → `LC-R.5a-10`.
+* With `show_nfc_user_names` off, omit `user` on new and restored events.
+  Keep the event type, timestamp and history deduplication rules unchanged.
+  With names on, Recorder can store the name with each access.
 * **The user comes from the history entry**: the event's `user` attribute is
   `NfcAccessEvent.user` — the name attached to *that* code or tag by the
   installer. `lastuser` (whose main sensor is the reader's) is **not** a

@@ -54,6 +54,7 @@ from homeassistant.components.event import (
     EventDeviceClass,
     EventEntity,
     EventEntityDescription,
+    EventExtraStoredData,
 )
 from homeassistant.const import Platform
 from homeassistant.core import callback
@@ -64,7 +65,7 @@ from . import platform_setup, unique_ids
 from .const import DOMAIN
 from .entity import LoxoneEntity, LoxoneEntityDescription, RawValue
 from .registry import ControlSchema
-from .runtime import signal_connection
+from .runtime import show_nfc_user_names, signal_connection
 
 if TYPE_CHECKING:
     import asyncio
@@ -422,6 +423,13 @@ class LoxoneNfcAccessEvent(LoxoneEventEntity):
         self._seed_ms: RawValue | None = None  # the ``historyDate`` the last baseline was taken at
         self._needs_seed = True
 
+    async def async_get_last_event_data(self) -> EventExtraStoredData | None:
+        """Keep the last event type across reloads without restoring a name after opt-out."""
+        data = await super().async_get_last_event_data()
+        if data is not None and not show_nfc_user_names(self._entry):
+            return EventExtraStoredData(data.last_event_type, None)
+        return data
+
     async def async_added_to_hass(self) -> None:
         """Seed through the base, then cut the first reply at the seeded ``historyDate``."""
         await super().async_added_to_hass()
@@ -495,7 +503,8 @@ class LoxoneNfcAccessEvent(LoxoneEventEntity):
             new = [entry for entry in entries if entry not in self._seen]
             self._seen.update(entries)
             for entry in sorted(new, key=_oldest_first):
-                attributes: dict[str, Any] = {} if entry.user is None else {ATTR_USER: entry.user}
+                user = entry.user if show_nfc_user_names(self._entry) else None
+                attributes: dict[str, Any] = {} if user is None else {ATTR_USER: user}
                 self._fire(nfc_access_event_type(entry), attributes)
             return
 

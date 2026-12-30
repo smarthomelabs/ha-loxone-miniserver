@@ -110,10 +110,10 @@ recorded payload.
   ordering guarantee 5 withholds only three of them at the pinned library,
   and `lastid` joins the contract's own withholding only when **CG-F12-8**
   lands (pending gate), so the shim may not lean on the contract's
-  three-name list: **it drops all five at its own boundary**. The legacy
-  payload did carry them, so this is the one place where the shim is
-  deliberately **not** faithful, and it is the reason the option exists at
-  all rather than as a permanent shim.
+  three-name list: **it drops all five at its own boundary**.
+* When `show_nfc_user_names` is off, exclude every reader's `lastuser` UUID
+  before subscription, case-insensitively, including readers without
+  `historyDate`. Do not seed or track the name for `loxone_nfc_auth` either.
 * Text-state values are ordinary value streams, so they fire like any other
   uuid — the legacy map carried them too (above). The whole-table pushes are
   the exception: the library delivers a weather or daytimer table as one
@@ -133,7 +133,7 @@ baseline value seen right after (re)connecting):
 |---|---|---|
 | `uuid` | string | the reader's action uuid |
 | `name` | string | the reader's control name |
-| `user` | string or null | the `lastuser` text (the who); null when no user was received yet |
+| `user` | string or null | the `lastuser` text when names are enabled, otherwise null. Also null before a name arrives |
 | `code_date` | string | the access/code-change instant as ISO-8601 UTC, falling back to the raw string when unparseable (epoch question open on the library's `LC-A.10-4`) |
 | `entry_id` | string | the **legacy** entry's id while `legacy_compat` is on, per the `loxone_event` row above (K-14); present when the firing entity has one |
 
@@ -154,6 +154,14 @@ integration listened to — they belong to the interface, unlike §3:
 |---|---|---|
 | `loxone_send` | `uuid` (string), `value` (string) | sends `value` as the command path to `uuid` through the normal command path; uuids not present in this Miniserver's structure are refused; no read-back is requested, so the result is honestly unverified — but a reply that reports failure raises, which the legacy fire-and-forget never did |
 | `loxone_send_secured` | `uuid`, `value`, `code` (string — the visualisation password: never logged, never echoed, never stored) | the same through the secured path |
+
+The two outgoing events and both caller-fired events reach the Home Assistant
+bus and can be recorded. A caller has already put the code on the bus before
+the listener runs. On a secured event with string fields routed to one entry,
+raise the entry-scoped warning `legacy_send_secured` before dispatch. Include
+no event data or placeholders. Direct the user to the admin action
+`loxone_miniserver.send_secured_command`, whose `call_service` event can also
+be recorded. Clear the warning on bridge teardown, including entry unload.
 
 **Gate, routing, validation (K-13):** the listeners exist **only while the
 entry's `legacy_compat` option is on** — the same switch that fires the

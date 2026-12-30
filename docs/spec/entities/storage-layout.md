@@ -122,8 +122,15 @@ and every field; other packages read and translate, never add a key):
 | `climate_override_duration` | `3600` seconds | how long the room-controller comfort-override switch requests; a policy default, not a Loxone claim — B.9's ADR may pin it as a constant instead | B.9 |
 | `fan_override_duration` | `3600` seconds | the interval argument of the ventilation `setTimer` speed override (`F#3` observed `setTimer/3600/…`); policy default with the same ADR freedom | B.10 |
 | `areas` (options step) | create missing areas: yes | "create areas for rooms that have none" (`foundation.md` §1.4, `services-and-events.md` §1) | B.4 |
+| `show_nfc_user_names` | off | publish NFC names on the main sensor, access events and compatibility events | SECFIX-I3 |
 | `legacy_compat` | on for taken-over entries; the option does not exist on fresh entries | keep firing `loxone_event` / `loxone_nfc_auth` (owner decision D11) | C.6 |
 | `excluded` | nothing excluded | selective import of rooms / types / controls | B.26 |
+
+The `loxone_miniserver` entry migrates from version 1.0 or 1.1 to 1.2 by
+setting `show_nfc_user_names` to true unless already set. Preserve every other
+option. The Entities step saves a boolean and reloads the entry. A new
+takeover creates a 1.2 entry, so it starts with names off even though
+`legacy_compat` defaults to on. The legacy entry version above is unchanged.
 
 ## 2. Devices
 

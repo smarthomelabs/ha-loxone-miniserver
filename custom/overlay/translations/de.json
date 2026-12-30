@@ -1058,6 +1058,10 @@
       "description": "Eine Automatisierung oder ein Skript rief eine Loxone-Miniserver-Aktion mit dem veralteten Feld `device` auf. Benenne es in `{new_field}` um; der alte Name funktioniert während des Kompatibilitätsfensters und wird mit ihm entfernt. Der Aufruf selbst ging weiterhin durch.",
       "title": "Eine Loxone-Miniserver-Aktion verwendete einen veralteten Feldnamen"
     },
+    "legacy_send_secured": {
+      "description": "Eine Automation oder ein Skript hat ein Visualisierungspasswort über den Ereignisbus von Home Assistant gesendet. Recorder kann es speichern.\n\n1. Suche in Automationen und Skripten nach loxone_send_secured.\n2. Ersetze die Aufrufe durch die Admin-Aktion loxone_miniserver.send_secured_command.\n3. Prüfe die Recorder-Ausschlüsse und Automationsspuren. Auch die Aktion sendet ihre Daten über den Bus.\n\nLade den Eintrag neu, um die Warnung zu löschen. Sie erscheint wieder, wenn das alte Ereignis erneut verwendet wird.",
+      "title": "Das Ereignis loxone_send_secured ersetzen"
+    },
     "message_center_entry": {
       "description": "Der Miniserver meldet einen offenen Message-Center-Eintrag der Schweregrade Fehler oder kritisch:\n\n`{message_uuid}`\n\nBehebe ihn im Message Center von Loxone Config oder der Loxone App — der zugehörige Sensor zeigt die Zählstände, und diese Meldung verschwindet, wenn der Eintrag nicht mehr als offen erscheint.\n\nEintrag: `{entry_id}`",
       "title": "Message-Center-Eintrag auf dem Miniserver ({entry_id})"
@@ -1221,14 +1225,16 @@
           "climate_auto_mode": "Betriebsart für „auto“",
           "fan_override_duration": "Dauer der Lüftungs-Übersteuerung",
           "generate_lightcontroller_subcontrols": "Ein Licht je Lichtkreis",
-          "generate_scenes": "Szenen für Lichtstimmungen"
+          "generate_scenes": "Szenen für Lichtstimmungen",
+          "show_nfc_user_names": "NFC-Benutzernamen anzeigen"
         },
         "data_description": {
           "alarm_code_format": "Wonach ein gesicherter Alarm beim Scharf- oder Unscharfschalten fragt: beliebiger Text oder nur Ziffern.",
           "climate_auto_mode": "Welche automatische Betriebsart ein Raumcontroller einnimmt, wenn du ihn in Home Assistant auf „auto“ setzt.",
           "fan_override_duration": "Wie lange eine aus Home Assistant gesetzte Lüftungsstufe hält, bevor die Lüftung in den Automatikbetrieb zurückkehrt, in Sekunden.",
           "generate_lightcontroller_subcontrols": "Für jeden Lichtkreis einer Lichtsteuerung ein Licht anlegen, zusätzlich zur Lichtsteuerung selbst.",
-          "generate_scenes": "Für jede Stimmung einer Lichtsteuerung eine Szene anlegen."
+          "generate_scenes": "Für jede Stimmung einer Lichtsteuerung eine Szene anlegen.",
+          "show_nfc_user_names": "Namen am Lesegerätesensor und in Zutrittsereignissen anzeigen. Home Assistant kann aufzeichnen, wer das Lesegerät wann verwendet hat."
         },
         "description": "Welche Entitäten der Miniserver anlegt und wie sich manche von ihnen verhalten. Eine Änderung lädt die Integration neu.",
         "title": "Entitäten"

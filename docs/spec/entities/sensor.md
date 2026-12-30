@@ -539,7 +539,7 @@ display name the library exposes deliberately [O] `F#21` (confirmed half).
 
 | Entity | Unique id | Category | Value |
 |---|---|---|---|
-| Last user | `<uuidAction>` | — | the `lastuser` text (who) |
+| Last user | `<uuidAction>` | — | `lastuser` text when `show_nfc_user_names` is on, otherwise `unknown` |
 | Code date | `<uuidAction>-code_date` | diagnostic | timestamp: the reader's `codeDate` — **"the codes were last changed"**, nothing else |
 | Last access | `<uuidAction>-history_date` | diagnostic | timestamp: `historyDate`; only created when that state exists |
 | Device state | `<uuidAction>-device_state` | diagnostic | see below — a **bitmap**, not a word |
@@ -568,9 +568,9 @@ display name the library exposes deliberately [O] `F#21` (confirmed half).
   `LC-I.F9-2`. (The *intercom's* `deviceState` is a different thing: a code
   table, `camera.md` §5.)
 * The last-user sensor is the **main** entity of the reader device (no name of
-  its own); its state is a "who", so it must never be recorded if it could
-  contain a code — it cannot, by construction, because it reads `lastuser`
-  only.
+  its own). When names are off, skip both the snapshot and the subscription
+  for `lastuser`. Keep the main sensor, its ID and all other reader states.
+  When names are on, Recorder can store the name as entity state.
 
 ## 7. Message centre and notifications
 

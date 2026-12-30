@@ -37,7 +37,7 @@ from aioloxone.controls.system import MessageCenter
 from aioloxone.structure import REDACTION
 from aioloxone.transport import MiniserverClient
 from custom_components.loxone_miniserver import sensor
-from custom_components.loxone_miniserver.const import DOMAIN
+from custom_components.loxone_miniserver.const import CONF_SHOW_NFC_USER_NAMES, DOMAIN
 from custom_components.loxone_miniserver.window_contacts import monitored_contacts
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
 from homeassistant.const import (
@@ -424,6 +424,8 @@ async def test_the_last_user_is_the_readers_main_entity(
     loxone_harness: MiniserverHarness,
 ) -> None:
     """``lastuser`` is a display name, not a credential: the reader device's unnamed main sensor (§6, ``F#21``)."""
+    mock_config_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(mock_config_entry, options={CONF_SHOW_NFC_USER_NAMES: True})
     await _set_up(hass, mock_config_entry, setup_integration)
 
     state = await _push(hass, loxone_harness, KEYPAD, LAST_USER, "Synthetic User")
@@ -447,6 +449,8 @@ async def test_nfc_credentials_reach_no_channel(
     caplog.set_level(logging.DEBUG)
     events: list[Event[Any]] = []
     hass.bus.async_listen(MATCH_ALL, appender(events))
+    mock_config_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(mock_config_entry, options={CONF_SHOW_NFC_USER_NAMES: True})
     await _set_up(hass, mock_config_entry, setup_integration)
 
     loxone_harness.push_text(LAST_CODE, SECRET_CODE)

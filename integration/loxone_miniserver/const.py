@@ -32,7 +32,7 @@ TOKEN_DATA_KEYS: Final = frozenset(
 )
 
 CONFIG_ENTRY_VERSION: Final = 1
-CONFIG_ENTRY_MINOR_VERSION: Final = 1
+CONFIG_ENTRY_MINOR_VERSION: Final = 2
 
 DEFAULT_PORT: Final = 80
 
@@ -57,6 +57,8 @@ DEFAULT_FAN_OVERRIDE_DURATION: Final = 3600
 #: The options form enforces these bounds and the fan clamps stored values to them.
 FAN_OVERRIDE_MIN: Final = 60
 FAN_OVERRIDE_MAX: Final = 86_400
+CONF_SHOW_NFC_USER_NAMES: Final = "show_nfc_user_names"
+DEFAULT_SHOW_NFC_USER_NAMES: Final = False
 CONF_CREATE_AREAS: Final = "create_areas"
 DEFAULT_CREATE_AREAS: Final = True
 CONF_EXCLUDED: Final = "excluded"

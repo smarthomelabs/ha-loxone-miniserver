@@ -94,6 +94,7 @@ Open the entry's **Configure** button. The options are split into pages; saving 
 | Option | Key | Default | Meaning |
 |---|---|---|---|
 | One light per lighting-controller circuit | `generate_lightcontroller_subcontrols` | off | Also create a light for every circuit of a lighting controller. Turning it off again removes those lights. A configuration taken over from the old integration keeps whatever it had: an entry migrated from the old version 1 stored `true` and keeps its circuit lights. |
+| Show NFC user names | `show_nfc_user_names` | off for new entries, on after upgrading an existing entry | Show the last user's name on the reader sensor and include names in access and legacy events. See [NFC access and privacy](#nfc-access-and-privacy). |
 | Scenes for lighting moods | `generate_scenes` | on | Create a scene for every mood of a lighting controller. Carried over by a takeover: you do not wake up with scenes you never asked for. |
 | Code format of secured alarms | `alarm_code_format` | `text` (any text) | What a secured alarm asks for: any text, or digits only. Carried over by a takeover: a stored `number` keeps asking for digits. |
 | Operating mode for "auto" | `climate_auto_mode` | `0` (Automatic, heating and cooling) | The automatic mode a room controller switches to when set to *auto* in Home Assistant. The old `hvac_auto_mode` is **not** re-interpreted: a takeover drops it and only names the old key on its review issue — set this option once yourself. |
@@ -142,11 +143,11 @@ takeover's review issue lists what was not carried over.
 | cover | Blinds, shutters and curtains (`Jalousie`: position, slats on blinds only, open/close/stop), gates and garage doors (`Gate`: open/close/stop; the position is shown but cannot be set until a live check confirms the gate's position command), and motorised windows (`Window`: position, open/close/stop). |
 | climate | Room controllers (`IRoomControllerV2`: the modes its configuration allows, *heat* and *cool* shown but not yet settable, the controller's timer modes and *Schedule* as presets, target temperature and the comfort range; the economy and building-protection temperatures are shown but not yet settable), the legacy room controller (`IRoomController`: shown read-only until a live check confirms its commands) and air-conditioning units (`AcControl`: power, the modes it publishes, target temperature, fan speed and airflow when the unit publishes those lists). *Auto* switches to the automatic mode chosen in the options. |
 | fan | Ventilation (`Ventilation`): the reported speed; setting a speed starts a timed override in the current airflow mode that returns to automatic after the ventilation override duration (options); presets "Automatic" plus the ventilation's own timer profiles from Loxone Config. No on/off until a live check confirms a durable stop; the presence input is a binary sensor and the readings are sensors, each dropped only when the block's own details name that feature and answer `false`. |
-| sensor | Virtual analog and text values (`InfoOnlyAnalog`, `InfoOnlyText`) with unit and class from the Loxone format, status blocks (`TextState`), room-controller comfort temperatures and override reason (`IRoomControllerV2`), the climate controller's demand (`ClimateController`), window positions and window-monitor counters (`WindowMonitor`), tracker entries (`Tracker`), ventilation readings (`Ventilation` — indoor/outdoor/target temperature (an indoor reading of exactly `-99` is a block with no indoor sensor and publishes nothing, confirmed by a live observation; the indoor temperature sensor itself appears only once the block reports a real reading, so a block without an indoor sensor gets no card that stays *unknown*; once it exists, or an earlier version created it, it keeps its entity id and history and a `-99` shows *unknown*), the frost protection, override end, ventilation reason, airflow mode and service message always, and the air-quality reading and its limit, indoor humidity, the humidity limit and the presence/absence limits dropped only when the block's own details name that feature and answer `false`: a card for a feature the block denies would read 0 rather than nothing, and a block that names no detail keeps its cards), the NFC reader's last user, code date, last access and device state (`NfcCodeTouch`), and the Miniserver's notification text, message-centre status, firmware and traffic. Energy blocks: meters (`Meter`: current power, total and export energy, a storage meter's level as a percentage of its configured capacity, plus the day, week, month and year totals, which start disabled), energy managers (`EnergyManager2`: grid, provided and consumed power, state of charge, and its minimum charge level and maximum power as disabled configuration readings), backup power units (`PowerUnit`: output power, one charge-power sensor per output the unit reports, battery level, and the moment the backup supply ends, with the fuse and device-state bits as attributes), and wallboxes (`Wallbox2` and its older spelling `Wallbox`: power, energy, the charge-power limit, the price per hour and per kWh, and the current charging session as an attribute). Where Loxone reports only power the sensor stays a power sensor and Home Assistant derives the energy figure itself — since 2026.11, adding such a device to the Energy dashboard offers to derive an energy sensor from it — because a total this integration computed would be a claim about metered energy that only the Miniserver may make. The first-generation energy manager (`EnergyManager`) and the energy flow monitor (`EnergyFlowMonitor`) add no sensors in 1.0: the flow monitor's per-node readings wait for a live check. Finally, every control whose *type* this integration does not model yet adds one diagnostic sensor, disabled by default (its Loxone type as the state, its state names as an attribute) — see *Unsupported devices* above and the generated [Supported controls](supported-controls.md) page. |
+| sensor | Virtual analog and text values (`InfoOnlyAnalog`, `InfoOnlyText`) with unit and class from the Loxone format, status blocks (`TextState`), room-controller comfort temperatures and override reason (`IRoomControllerV2`), the climate controller's demand (`ClimateController`), window positions and window-monitor counters (`WindowMonitor`), tracker entries (`Tracker`), ventilation readings (`Ventilation` — indoor/outdoor/target temperature (an indoor reading of exactly `-99` is a block with no indoor sensor and publishes nothing, confirmed by a live observation; the indoor temperature sensor itself appears only once the block reports a real reading, so a block without an indoor sensor gets no card that stays *unknown*; once it exists, or an earlier version created it, it keeps its entity id and history and a `-99` shows *unknown*), the frost protection, override end, ventilation reason, airflow mode and service message always, and the air-quality reading and its limit, indoor humidity, the humidity limit and the presence/absence limits dropped only when the block's own details name that feature and answer `false`: a card for a feature the block denies would read 0 rather than nothing, and a block that names no detail keeps its cards), the NFC reader's optional last user, code date, last access and device state (`NfcCodeTouch`), and the Miniserver's notification text, message-centre status, firmware and traffic. Energy blocks: meters (`Meter`: current power, total and export energy, a storage meter's level as a percentage of its configured capacity, plus the day, week, month and year totals, which start disabled), energy managers (`EnergyManager2`: grid, provided and consumed power, state of charge, and its minimum charge level and maximum power as disabled configuration readings), backup power units (`PowerUnit`: output power, one charge-power sensor per output the unit reports, battery level, and the moment the backup supply ends, with the fuse and device-state bits as attributes), and wallboxes (`Wallbox2` and its older spelling `Wallbox`: power, energy, the charge-power limit, the price per hour and per kWh, and the current charging session as an attribute). Where Loxone reports only power the sensor stays a power sensor and Home Assistant derives the energy figure itself — since 2026.11, adding such a device to the Energy dashboard offers to derive an energy sensor from it — because a total this integration computed would be a claim about metered energy that only the Miniserver may make. The first-generation energy manager (`EnergyManager`) and the energy flow monitor (`EnergyFlowMonitor`) add no sensors in 1.0: the flow monitor's per-node readings wait for a live check. Finally, every control whose *type* this integration does not model yet adds one diagnostic sensor, disabled by default (its Loxone type as the state, its state names as an attribute) — see *Unsupported devices* above and the generated [Supported controls](supported-controls.md) page. |
 | binary_sensor | Digital status values (`InfoOnlyDigital`: on/off through the shared decoder, so `"0"` is off, its device class taken from the block's own on/off texts or its category and no class at all when the wording is unknown), presence detectors (`PresenceDetector`: class *presence*), smoke detectors (`SmokeAlarm`: the level, a pre-alarm included as on, classed by the causes the block can report — *smoke*, *moisture*, *heat* or *problem* for one cause, *smoke* again for several or none — with the causes it reports now as an attribute, its own alarm states beside it (pre-alarm or main alarm as the raw level, plus acoustic alarm, test alarm, service mode and whether its alarm signals are off, each absent until the detector reports it), and one diagnostic sensor per cause it can report, off by default), a ventilation's presence input (`Ventilation`, when the block reports that state, dropped only when its `hasPresence` detail is named and `false`), and the contacts of a window monitor (`WindowMonitor`: on when tilted or open, unavailable when the monitor reports that contact offline, plus a *lock* sensor per contact once that contact has reported a lock bit). Every one of them is *unknown* until the Miniserver reports a value, and a lockable control's lock state stays an attribute of its own entities instead of becoming a sensor. |
 | switch | Switches (`Switch`), timed switches (`TimedSwitch`: a stairwell timer turns on with its impulse, a comfort timer permanently, the remaining and configured time as attributes), an intercom's mute (`IntercomV2`), and three configuration toggles: a room controller's comfort override (`IRoomControllerV2`), a lighting controller's presence detection (`LightControllerV2`) and an audio zone's presence simulation (`AudioZoneV2`, only when the zone allows presence). |
 | button | Plain push buttons (`Pushbutton`: a press sends the input's impulse; one of type 511 is delivered as a scene instead), a push button sitting under an intercom (`Intercom`, `IntercomV2`) — a door lock or similar output, pressed through its own uuid — beside an *Answer* button on the intercom that stops the bell, rocker inputs (`UpDownDigital`: *Up* and *Down*), a smoke detector's *Mute siren* and *Confirm alarm* buttons (`SmokeAlarm`, only when the block lists causes it can report), an alarm block's *Acknowledge* button (`Alarm`, only when the block asks for no code — a press cannot carry one), and a ventilation's *Acknowledge filter change* button. Buttons carry no state (always *unknown*), and a locked control refuses a press with a translated error. |
-| event | Events are edges, never levels: starting Home Assistant, a reconnect that replays the state tables and a structure redeploy all set a baseline and fire nothing. An intercom doorbell (`Intercom`, `IntercomV2`: `ring` on a new ringing edge of the bell; what a second press while the bell is still ringing does is still an open hardware check), NFC access (`NfcCodeTouch`: one history request per change of the access date, classified into `access_granted`, `access_denied` or `access_first_factor`, with one neutral `access` event when the keypad refuses the request; the user name is the only person-bearing attribute — codes, tags and the raw event list reach no state, attribute or event, and editing the codes fires nothing), an alarm block's level (`Alarm`: `alarm` carrying the level and `cleared` on unarmed; whether real firmware streams a level at all, and which values, is still an open hardware check), and the Miniserver's notifications on the hub device (one `notification` event per new notification with its title, message and level, the first list after a connect being a baseline). Two entities ship disabled because they are chatty: a tracker's entries (`Tracker`: one `entry` event per new line) and a push button's presses (`Pushbutton`, every one that is not a scene — intercom outputs included, beside their button: `press` on the press edge only — there is no `release` type until a hardware check settles one). |
+| event | Events are edges, never levels: starting Home Assistant, a reconnect that replays the state tables and a structure redeploy all set a baseline and fire nothing. An intercom doorbell (`Intercom`, `IntercomV2`: `ring` on a new ringing edge of the bell; what a second press while the bell is still ringing does is still an open hardware check), NFC access (`NfcCodeTouch`: one history request per change of the access date, classified into `access_granted`, `access_denied` or `access_first_factor`, with one neutral `access` event when the keypad refuses the request; the user name is optional — codes, tags and the raw event list reach no state, attribute or event, and editing the codes fires nothing), an alarm block's level (`Alarm`: `alarm` carrying the level and `cleared` on unarmed; whether real firmware streams a level at all, and which values, is still an open hardware check), and the Miniserver's notifications on the hub device (one `notification` event per new notification with its title, message and level, the first list after a connect being a baseline). Two entities ship disabled because they are chatty: a tracker's entries (`Tracker`: one `entry` event per new line) and a push button's presses (`Pushbutton`, every one that is not a scene — intercom outputs included, beside their button: `press` on the press edge only — there is no `release` type until a hardware check settles one). |
 | select | Dropdowns that say what the Miniserver chose. A radio-button block offers the outputs named in the project, ordered by output number, and the "all off" choice only when the block names it; picking one shows what the Miniserver reports active now, while no output is active the block's all-off choice, or *unknown* when it names none. A blind offers Off, Auto and Shade to switch its sun automation — Shade is an action, so the dropdown shows Off or Auto afterwards and follows what the Miniserver reports. A scene light's scene list is shown read-only: picking a scene is refused until a live check confirms which scene command the block accepts. A locked block refuses and sends nothing, a refused command says so, and no dropdown ever shows what was asked for instead of what was reported. |
 | number | Sliders (`Slider`) and analog rockers (`UpDownAnalog`) with their limits and step from the block's configuration, and value selectors (`ValueSelector`) whose limits live in states that Loxone can change while the house runs: such a selector is unavailable until its value has been reported, and a limit state that has not arrived yet keeps the 0-100 / step 1 placeholder, so until every limit arrives the range on offer can differ from the block's own. The unit comes from the block's format, with the sensors' rules, and the number shows the value as the Miniserver reported it, without rounding. A slider shows a slider in the UI; a value selector and an analog rocker show a number box. A value outside the number's current limits is refused by Home Assistant before anything is sent, and nothing is rewritten into a legal number; a block that reports its value as invalid (`error`) makes its number unavailable until it clears; a value selector that only accepts a `+` says so with an `increase_only` attribute. A block whose configuration carries no minimum and maximum pair is skipped with one log line rather than given a range nobody configured, and no number shows a value before the Miniserver has reported one. |
 | text | Texts you can read and write: one entity per virtual text input (`TextInput`) whose value is the text the block itself last reported, on the block's own text state — the block's address only takes writes, so a text that listened there stays empty (a trap seen in real projects). The length limit is the block's `max_length` detail (a configuration file spelling it `maxLength` is accepted); only a positive whole number is a limit and it is capped at the text domain's 255, everything else is the 255, and a value the Miniserver pushes longer than the entity's own limit is shown cut to it rather than left stale. What you type goes out verbatim through the library's command builder — the one place anything is escaped — the reply proves nothing, and the shown text follows the next report from the Miniserver, never the write. A block that publishes no text state is unexpected: it reads its control address and says so once in the log. Information-only texts (`InfoOnlyText`, `TextState`) are sensors, never text entities. |
@@ -241,7 +242,7 @@ Home Assistant — a template sensor is a fine source — and link *that*.
 | Tracker entries | `entry` | **disabled by default** (chatty — enable it if you use it) |
 | Push button presses | `press` | **disabled by default** (chatty — enable it if you use it) |
 
-Events are edges, never levels: after a start, a reconnect or a redeploy the integration baselines the current state and fires nothing, so an automation does not ring for a doorbell that rang while Home Assistant was down. The NFC user name is the only person-bearing attribute; codes, tags and history lists never reach a state, attribute or event. No device triggers: automations use the entities.
+Events are edges, never levels: after a start, a reconnect or a redeploy the integration baselines the current state and fires nothing, so an automation does not ring for a doorbell that rang while Home Assistant was down. NFC codes, tags and history lists never reach a state, attribute or event. No device triggers: automations use the entities.
 
 **The code of a secured alarm.** The code you type, or that an automation passes to an `alarm_control_panel` action, is the visualisation password of your Miniserver user. Home Assistant puts the data of every action call it accepts on its event bus as a `call_service` event *before* this integration receives the call, so this integration cannot remove the code there. With the default settings the recorder then stores that event, code included, in your database. To keep the code out of the database, exclude action calls from the recorder:
 
@@ -256,7 +257,37 @@ This leaves every action call out of the recorded events, not only the alarm's; 
 
 **Conditions.** None of its own: state and numeric-state conditions read the entities directly.
 
-**Actions.** Five actions below.
+### NFC access and privacy
+
+Open **Settings → Devices & services → Loxone Miniserver → Configure → Entities**
+and turn **Show NFC user names** on or off for that Miniserver. New entries,
+including new takeovers, start with names off. Entries you already had keep
+names on after the update so existing automations continue to work.
+
+With names off, the last-user sensor keeps its entity ID and shows *unknown*.
+The last access time, code change date and device status still work. Access
+events keep their type and omit the `user` attribute, including when Home
+Assistant restores the last event after a reload.
+
+With names on, anyone who can read the sensor can see the latest name,
+which may appear as soon as the entry reloads. The access event entity stores
+the time and type of the last access and the name from that access, if
+available. Home Assistant can restore this event after a restart. Recorder
+can keep a history of who accessed the reader and when. Turning names off
+does not erase existing history.
+
+To keep these entities out of Recorder, replace the example entity IDs with
+your own and merge this into `configuration.yaml`. Restart Home Assistant
+after editing. If you use [legacy compatibility](#legacy-compatibility),
+also exclude the bus events listed there.
+
+```yaml
+recorder:
+  exclude:
+    entities:
+      - sensor.garage_keypad
+      - event.garage_keypad_access
+```
 
 ### Actions
 
@@ -508,7 +539,9 @@ Miniserver → Configure → *Legacy compatibility*). While it is on:
 * The `loxone_event` bus event fires again per pushed value (payload: that one
   value's uuid plus the old entry id) and `loxone_nfc_auth` fires per reader
   authentication. NFC codes, tags and history states are never in any payload.
-  Automations that trigger on these should move to the named event entities.
+  With **Show NFC user names** off, the bridge skips the reader's last-user
+  value in `loxone_event` and sets `user` to `null` in `loxone_nfc_auth`.
+  Move automations that trigger on these events to the named event entities.
 * Events you fire yourself — `loxone_send` and `loxone_send_secured` — are
   honoured again, with the new validation: an unknown uuid, an ambiguous uuid
   (present on two Miniservers) or a malformed value sends nothing and says so.
@@ -523,6 +556,35 @@ Miniserver → Configure → *Legacy compatibility*). While it is on:
   the lock attributes (`locked`, and `locked_by` and `lock_reason` while
   locked) and each platform's own. None of these names is ever recorded in
   the history.
+
+**Event privacy.** Both `loxone_event` and `loxone_nfc_auth` reach the Home
+Assistant event bus and can be stored by Recorder. Even with NFC names off,
+other text values and reader names can be personal. Your own `loxone_send`
+and `loxone_send_secured` events also reach the bus and Recorder, even if
+the integration ignores them. The secured event contains the visualisation
+password. Disabling compatibility cannot remove events your automations fire.
+
+Replace `loxone_send_secured` with the admin action
+`loxone_miniserver.send_secured_command`. A repair appears for the receiving
+entry when the event is used and clears on unload. The action also puts its
+data on the bus as `call_service`. Excluding that event affects **all** action
+calls. Recorder exclusions do not hide data from bus listeners or traces.
+
+Merge the following with any existing Recorder exclusions in
+`configuration.yaml` and restart Home Assistant. The entity exclusions in
+[NFC access and privacy](#nfc-access-and-privacy) can go under the same
+`exclude` key.
+
+```yaml
+recorder:
+  exclude:
+    event_types:
+      - loxone_event
+      - loxone_nfc_auth
+      - loxone_send
+      - loxone_send_secured
+      - call_service
+```
 
 While an old `loxone` entry is loaded or enabled, it keeps its
 own name space: the aliases do not register beside it, and the compat events

@@ -65,6 +65,18 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
   diagnostics download before you share it: the file name of a device download
   contains the device's name.
 
+### Changed
+
+- New Miniserver entries hide NFC user names by default, including new
+  takeovers. Existing entries keep showing names after the update. Change
+  **Configure → Entities → Show NFC user names** to control the reader sensor,
+  access events and legacy events together. When names are hidden, the sensor
+  stays *unknown* and your automations can still use the access event type.
+- If an automation uses `loxone_send_secured`, Home Assistant now shows a
+  repair explaining how to switch to the admin action
+  `loxone_miniserver.send_secured_command`. The old event puts the
+  visualisation password on the event bus, where Recorder can store it.
+
 ### Fixed
 
 - A Message Center warning with raw severity 2 no longer opens a repair issue:

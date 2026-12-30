@@ -11,7 +11,14 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.storage import Store
 
 from .. import extension, features
-from ..const import CONF_TOKEN, CONFIG_ENTRY_MINOR_VERSION, CONFIG_ENTRY_VERSION, DOMAIN, PLATFORMS
+from ..const import (
+    CONF_SHOW_NFC_USER_NAMES,
+    CONF_TOKEN,
+    CONFIG_ENTRY_MINOR_VERSION,
+    CONFIG_ENTRY_VERSION,
+    DOMAIN,
+    PLATFORMS,
+)
 from ..devices import AREA_STORE_VERSION, area_store_key, async_setup_control_devices, hub_device_info
 from ..entry import (
     KILL_TOKEN_TIMEOUT,
@@ -43,6 +50,9 @@ if TYPE_CHECKING:
 
 #: Every Miniserver is configured through a config entry.
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+#: The minor version that made NFC user names opt-in (SECFIX-I3); later bumps never set it.
+_MINOR_NFC_NAMES_OPT_IN = 2
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:  # noqa: ARG001
@@ -168,6 +178,10 @@ async def async_migrate_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> 
             translation_key="unknown_entry_version",
             translation_placeholders={"version": str(entry.version)},
         )
+    if entry.minor_version < _MINOR_NFC_NAMES_OPT_IN:
+        # Entries from before 1.2 keep their NFC names; an explicit choice wins.
+        options = {CONF_SHOW_NFC_USER_NAMES: True, **entry.options}
+        hass.config_entries.async_update_entry(entry, options=options)
     if entry.minor_version < CONFIG_ENTRY_MINOR_VERSION:
         hass.config_entries.async_update_entry(entry, minor_version=CONFIG_ENTRY_MINOR_VERSION)
 
