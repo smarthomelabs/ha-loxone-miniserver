@@ -23,6 +23,7 @@ from custom_components.loxone_miniserver import entry as entry_module
 from custom_components.loxone_miniserver.config_flow import LoxoneConfigFlow
 from custom_components.loxone_miniserver.const import (
     CONF_CLIENT_UUID,
+    CONF_SHOW_NFC_USER_NAMES,
     CONF_TOKEN,
     CONF_TOKEN_RIGHTS,
     CONF_TOKEN_VALID_UNTIL,
@@ -521,7 +522,8 @@ async def test_older_minor_version_is_migrated_and_loads(
 
     await setup_integration(hass, entry)
 
-    assert (entry.version, entry.minor_version) == (1, 1)
+    assert (entry.version, entry.minor_version) == (1, 2)
+    assert entry.options[CONF_SHOW_NFC_USER_NAMES] is True
 
 
 # ------------------------------------------------------------- TLS and the websession

@@ -11,7 +11,14 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.storage import Store
 
 from .. import extension, features
-from ..const import CONF_TOKEN, CONFIG_ENTRY_MINOR_VERSION, CONFIG_ENTRY_VERSION, DOMAIN, PLATFORMS
+from ..const import (
+    CONF_SHOW_NFC_USER_NAMES,
+    CONF_TOKEN,
+    CONFIG_ENTRY_MINOR_VERSION,
+    CONFIG_ENTRY_VERSION,
+    DOMAIN,
+    PLATFORMS,
+)
 from ..devices import AREA_STORE_VERSION, area_store_key, async_setup_control_devices, hub_device_info
 from ..entry import (
     KILL_TOKEN_TIMEOUT,
@@ -169,7 +176,9 @@ async def async_migrate_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> 
             translation_placeholders={"version": str(entry.version)},
         )
     if entry.minor_version < CONFIG_ENTRY_MINOR_VERSION:
-        hass.config_entries.async_update_entry(entry, minor_version=CONFIG_ENTRY_MINOR_VERSION)
+        # Keep names for pre-1.2 automations, preserving an explicit choice on downgrade.
+        options = {CONF_SHOW_NFC_USER_NAMES: True, **entry.options}
+        hass.config_entries.async_update_entry(entry, options=options, minor_version=CONFIG_ENTRY_MINOR_VERSION)
 
 
 async def _async_remove_area_store(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:

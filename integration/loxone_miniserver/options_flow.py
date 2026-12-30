@@ -46,12 +46,14 @@ from .const import (
     CONF_FAN_OVERRIDE_DURATION,
     CONF_GENERATE_LIGHTCONTROLLER_SUBCONTROLS,
     CONF_GENERATE_SCENES,
+    CONF_SHOW_NFC_USER_NAMES,
     DEFAULT_ALARM_CODE_FORMAT,
     DEFAULT_CLIMATE_AUTO_MODE,
     DEFAULT_CREATE_AREAS,
     DEFAULT_FAN_OVERRIDE_DURATION,
     DEFAULT_GENERATE_LIGHTCONTROLLER_SUBCONTROLS,
     DEFAULT_GENERATE_SCENES,
+    DEFAULT_SHOW_NFC_USER_NAMES,
     FAN_OVERRIDE_MAX,
     FAN_OVERRIDE_MIN,
 )
@@ -96,6 +98,7 @@ OPTION_DEFAULTS: Final[Mapping[str, Any]] = {
     CONF_CLIMATE_AUTO_MODE: DEFAULT_CLIMATE_AUTO_MODE,
     CONF_FAN_OVERRIDE_DURATION: DEFAULT_FAN_OVERRIDE_DURATION,
     CONF_CREATE_AREAS: DEFAULT_CREATE_AREAS,
+    CONF_SHOW_NFC_USER_NAMES: DEFAULT_SHOW_NFC_USER_NAMES,
 }
 
 
@@ -122,6 +125,7 @@ class LoxoneOptionsFlow(OptionsFlowWithReload):
                         user_input[CONF_GENERATE_LIGHTCONTROLLER_SUBCONTROLS]
                     ),
                     CONF_GENERATE_SCENES: bool(user_input[CONF_GENERATE_SCENES]),
+                    CONF_SHOW_NFC_USER_NAMES: bool(user_input[CONF_SHOW_NFC_USER_NAMES]),
                     CONF_ALARM_CODE_FORMAT: str(user_input[CONF_ALARM_CODE_FORMAT]),
                     CONF_CLIMATE_AUTO_MODE: int(user_input[CONF_CLIMATE_AUTO_MODE]),
                     CONF_FAN_OVERRIDE_DURATION: int(user_input[CONF_FAN_OVERRIDE_DURATION]),
@@ -133,6 +137,7 @@ class LoxoneOptionsFlow(OptionsFlowWithReload):
                 probatio.Required(
                     CONF_GENERATE_LIGHTCONTROLLER_SUBCONTROLS, default=shown[CONF_GENERATE_LIGHTCONTROLLER_SUBCONTROLS]
                 ): BooleanSelector(),
+                probatio.Required(CONF_SHOW_NFC_USER_NAMES, default=shown[CONF_SHOW_NFC_USER_NAMES]): BooleanSelector(),
                 probatio.Required(CONF_GENERATE_SCENES, default=shown[CONF_GENERATE_SCENES]): BooleanSelector(),
                 probatio.Required(CONF_ALARM_CODE_FORMAT, default=shown[CONF_ALARM_CODE_FORMAT]): SelectSelector(
                     SelectSelectorConfig(

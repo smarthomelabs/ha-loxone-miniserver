@@ -241,6 +241,9 @@ members_from:
     # FEATURES is the feature-seam schedule; const.py ships in row 1, so the
     # tuple rides row 8, the first PR with a feature that reads it (review P.23a M2).
     FEATURES: 8
+    # The reader sensor is the first consumer of the NFC privacy option.
+    CONF_SHOW_NFC_USER_NAMES: 5
+    DEFAULT_SHOW_NFC_USER_NAMES: 5
     # the option the §1.4 area pass honours leaves with it; options_flow.py
     # (row 20) is its first reader outside devices.py, so the constant cannot
     # wait for row 24 (M3, WP P.23b).
@@ -388,6 +391,7 @@ members_from:
   runtime.py:
     # The contact setup reads the structure and the hub sensors read the serial.
     structure: 4
+    show_nfc_user_names: 5
     serial: 5
     add_entities: 24
     weather_table: 22

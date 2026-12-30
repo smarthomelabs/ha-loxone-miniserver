@@ -1010,14 +1010,16 @@
           "climate_auto_mode": "Operating mode for \"auto\"",
           "fan_override_duration": "Ventilation override duration",
           "generate_lightcontroller_subcontrols": "One light per lighting-controller circuit",
-          "generate_scenes": "Scenes for lighting moods"
+          "generate_scenes": "Scenes for lighting moods",
+          "show_nfc_user_names": "Show NFC user names"
         },
         "data_description": {
           "alarm_code_format": "What a secured alarm asks for when you arm or disarm it: any text, or digits only.",
           "climate_auto_mode": "Which automatic operating mode a room controller switches to when you set it to \"auto\" in Home Assistant.",
           "fan_override_duration": "How long a ventilation speed set from Home Assistant holds before the ventilation returns to automatic, in seconds.",
           "generate_lightcontroller_subcontrols": "Create a light for every circuit of a lighting controller, in addition to the controller itself.",
-          "generate_scenes": "Create a scene for every mood of a lighting controller."
+          "generate_scenes": "Create a scene for every mood of a lighting controller.",
+          "show_nfc_user_names": "Show names on the reader sensor and access events. Home Assistant can record who used the reader and when."
         },
         "description": "Which entities the Miniserver creates, and how some of them behave. A change reloads the integration.",
         "title": "Entities"

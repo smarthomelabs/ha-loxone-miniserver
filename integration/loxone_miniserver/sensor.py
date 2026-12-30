@@ -80,7 +80,7 @@ from .devices import contact_device_info
 from .dynamic import signal_plan_changed  # feature: dynamic
 from .entity import SHARED_ATTRIBUTES, LoxoneEntity, LoxoneEntityDescription
 from .registry import ControlSchema
-from .runtime import signal_connection
+from .runtime import show_nfc_user_names, signal_connection
 from .window_contacts import MonitoredContact, async_create_contact_devices, monitored_contacts
 
 if TYPE_CHECKING:
@@ -157,7 +157,10 @@ class LoxoneSensor(LoxoneEntity, SensorEntity):
     def _streams(self) -> dict[str, str]:
         """Every stream the description names, **minus** any credential state (``sensor.md`` §6)."""
         credentials = self.runtime.structure.index.credential_state_uuids
-        return {name: uuid for name, uuid in super()._streams().items() if uuid.lower() not in credentials}
+        streams = super()._streams()
+        if not show_nfc_user_names(self._entry):
+            streams.pop("lastuser", None)
+        return {name: uuid for name, uuid in streams.items() if uuid.lower() not in credentials}
 
 
 class LoxoneTrackerSensor(LoxoneSensor):

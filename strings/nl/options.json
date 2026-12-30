@@ -17,14 +17,16 @@
           "climate_auto_mode": "Bedrijfsmodus voor „auto“",
           "fan_override_duration": "Duur van ventilatieoversturing",
           "generate_lightcontroller_subcontrols": "Eén licht per lichtregelaar-uitgang",
-          "generate_scenes": "Scènes voor lichtstemmingen"
+          "generate_scenes": "Scènes voor lichtstemmingen",
+          "show_nfc_user_names": "NFC-gebruikersnamen tonen"
         },
         "data_description": {
           "alarm_code_format": "Wat een beveiligd alarm vraagt bij scherp- of onscherp stellen: willekeurige tekst, of alleen cijfers.",
           "climate_auto_mode": "Welke automatische bedrijfsmodus een kamercontroller kiest als je haar in Home Assistant op „auto“ zet.",
           "fan_override_duration": "Hoe lang een vanuit Home Assistant ingestelde ventilatiestand blijft voordat de ventilatie terugkeert naar automatisch, in seconden.",
           "generate_lightcontroller_subcontrols": "Maak voor elke uitgang van een lichtregelaar een licht aan, naast de regelaar zelf.",
-          "generate_scenes": "Maak voor elke stemming van een lichtregelaar een scène aan."
+          "generate_scenes": "Maak voor elke stemming van een lichtregelaar een scène aan.",
+          "show_nfc_user_names": "Toon namen op de sensor van de lezer en bij toegangsgebeurtenissen. Home Assistant kan bijhouden wie de lezer wanneer gebruikte."
         },
         "description": "Welke entiteiten de Miniserver aanmaakt, en hoe sommige zich gedragen. Een wijziging herlaadt de integratie.",
         "title": "Entiteiten"

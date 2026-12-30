@@ -153,6 +153,12 @@ everything compatibility-related disappears with it. While an old `loxone`
 entry is loaded or enabled, it keeps its own name space: the aliases do not
 register beside it.
 
+New takeovers start with **Show NFC user names** off. If an automation
+depends on the reader's last-user sensor, its `loxone_event` value or the
+`user` field in `loxone_nfc_auth`, review the
+[Recorder exclusions](integration.md#legacy-compatibility) before enabling
+names under **Configure → Entities**. Access event types work with names off.
+
 ## 5. Watch, then finish
 
 Run like this for a few days. The repair **“The takeover is done: finish it
