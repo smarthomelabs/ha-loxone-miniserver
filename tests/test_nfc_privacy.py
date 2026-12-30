@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 from typing import TYPE_CHECKING, Any
+from unittest.mock import patch
 
+from custom_components.loxone_miniserver._core import async_migrate_entry
 from custom_components.loxone_miniserver.compat.takeover.shims import (
     ATTR_USER,
     LEGACY_EVENT_NFC_AUTH,
@@ -217,3 +219,13 @@ async def test_secured_event_warns_until_unload(
     await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
     assert key not in issues
+
+
+async def test_a_later_minor_bump_keeps_names_off(hass: HomeAssistant) -> None:
+    """[P] Only entries from before 1.2 get names: a 1.2 entry without the key stays opted out."""
+    entry = MockConfigEntry(domain=DOMAIN, unique_id="504F94000001", version=1, minor_version=2, options={})
+    entry.add_to_hass(hass)
+    with patch("custom_components.loxone_miniserver._core.CONFIG_ENTRY_MINOR_VERSION", 3):
+        await async_migrate_entry(hass, entry)
+    assert entry.minor_version == 3
+    assert CONF_SHOW_NFC_USER_NAMES not in entry.options

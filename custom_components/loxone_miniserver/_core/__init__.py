@@ -51,6 +51,9 @@ if TYPE_CHECKING:
 #: Every Miniserver is configured through a config entry.
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
+#: The minor version that made NFC user names opt-in (SECFIX-I3); later bumps never set it.
+_MINOR_NFC_NAMES_OPT_IN = 2
+
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:  # noqa: ARG001
     """Set the domain up: the actions live here, every Miniserver is a config entry."""
@@ -175,10 +178,12 @@ async def async_migrate_entry(hass: HomeAssistant, entry: LoxoneConfigEntry) -> 
             translation_key="unknown_entry_version",
             translation_placeholders={"version": str(entry.version)},
         )
-    if entry.minor_version < CONFIG_ENTRY_MINOR_VERSION:
-        # Keep names for pre-1.2 automations, preserving an explicit choice on downgrade.
+    if entry.minor_version < _MINOR_NFC_NAMES_OPT_IN:
+        # Entries from before 1.2 keep their NFC names; an explicit choice wins.
         options = {CONF_SHOW_NFC_USER_NAMES: True, **entry.options}
-        hass.config_entries.async_update_entry(entry, options=options, minor_version=CONFIG_ENTRY_MINOR_VERSION)
+        hass.config_entries.async_update_entry(entry, options=options)
+    if entry.minor_version < CONFIG_ENTRY_MINOR_VERSION:
+        hass.config_entries.async_update_entry(entry, minor_version=CONFIG_ENTRY_MINOR_VERSION)
 
 
 async def _async_remove_area_store(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
