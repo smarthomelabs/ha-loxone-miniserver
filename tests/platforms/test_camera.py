@@ -35,8 +35,11 @@ from __future__ import annotations
 import asyncio
 import base64
 import logging
+from contextlib import AbstractContextManager, nullcontext
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, Final, cast
+from unittest.mock import patch
+from urllib.parse import urljoin
 
 import pytest
 from aiohttp import web
@@ -47,8 +50,9 @@ from aioloxone.controls.intercom import (
     StreamAddressParts,
 )
 from aioloxone.structure import Control
-from aioloxone.testing import Fault
+from aioloxone.testing import FakeClient, Fault
 from custom_components.loxone_miniserver import camera as camera_module
+from custom_components.loxone_miniserver import entry as sessions
 from custom_components.loxone_miniserver.camera import (
     ATTR_DEVICE_STATE,
     LoxoneIntercomCamera,
@@ -56,13 +60,16 @@ from custom_components.loxone_miniserver.camera import (
     stream_address_parts,
 )
 from custom_components.loxone_miniserver.const import DOMAIN
-from homeassistant.components.camera import CameraEntityFeature
+from homeassistant.components.camera import CameraEntityFeature, async_get_image
 from homeassistant.components.camera import entity as camera_entity
 from homeassistant.const import STATE_UNAVAILABLE, Platform
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant.common import snapshot_platform
+from pytest_homeassistant.common import MockConfigEntry, snapshot_platform
+from tests.conftest import FAKE_SERIAL
 from tests.helpers import wait_for_connection, wait_until
+from tests.probe import DATA, probe_reply
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Callable
@@ -71,7 +78,7 @@ if TYPE_CHECKING:
     from aioloxone.testing.server import JSONValue
     from aioloxone.transport import MiniserverClient
     from homeassistant.core import HomeAssistant, State
-    from pytest_homeassistant.common import MockConfigEntry
+    from pytest_homeassistant.test_util.aiohttp import AiohttpClientMocker
     from pytest_homeassistant.typing import ClientSessionGenerator
     from syrupy.assertion import SnapshotAssertion
     from tests.conftest import FakeConfigFactory, Loxapp3With, SetupIntegration
@@ -297,6 +304,7 @@ class _IntercomVideo:
                 web.get("/jpg/empty.jpg", self.empty_still),
                 web.get("/jpg/truncated.jpg", self.truncated_still),
                 web.get("/alert.jpg", self.alert),
+                web.get("/image.jpg", self.alert),
                 web.get("/denied.jpg", self.alert_denied),
                 web.get("/gone", self.gone),
             ]
@@ -1441,3 +1449,129 @@ async def test_every_camera_entity(  # noqa: PLR0913 - the fixture set of one ca
     await wait_until(_attribute_shows(hass, V2, ATTR_DEVICE_STATE, "ok"))
 
     await snapshot_platform(hass, er.async_get(hass), snapshot, mock_config_entry.entry_id)
+
+
+@pytest.mark.parametrize(
+    "alert", ["http://elsewhere.example/image", "//camera.example:8080/image", "https://camera.example/image"]
+)
+async def test_alert_must_share_stream_origin(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    setup_integration: SetupIntegration,
+    loxapp3_with: Loxapp3With,
+    alert: str,
+) -> None:
+    """A credentialed camera cannot direct the fallback request to a second origin."""
+    stream = "http://camera.example/live"
+    video = {"streamUrl": stream, "alertImage": alert, "user": CAM_USER, "pass": CAM_PASS}
+    fake = FakeClient(serial=FAKE_SERIAL, structure=loxapp3_with("B.22"), secured_details={V1: {"videoInfo": video}})
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=FAKE_SERIAL, data=DATA)
+    with probe_reply(FAKE_SERIAL), patch.object(sessions, "MiniserverClient", return_value=fake):
+        await _set_up(hass, entry, setup_integration)
+        await wait_until(_shows(hass, V1, "idle"))
+        aioclient_mock.get(stream, status=404)
+        aioclient_mock.get(urljoin(stream, alert), status=404)
+        with pytest.raises(HomeAssistantError):
+            await async_get_image(hass, _entity_id(hass, V1))
+    assert [str(call[1]) for call in aioclient_mock.mock_calls] == [stream]
+
+
+async def test_v1_stream_with_credentials_keeps_its_origin(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    setup_integration: SetupIntegration,
+    loxapp3_with: Loxapp3With,
+) -> None:
+    """An embedded login still resolves, without following a still to a second host."""
+    stream = f"http://{CAM_USER}:{CAM_PASS}@camera.example/live"
+    video = {"streamUrl": stream, "alertImage": "//elsewhere.example/image", "user": CAM_USER, "pass": CAM_PASS}
+    fake = FakeClient(serial=FAKE_SERIAL, structure=loxapp3_with("B.22"), secured_details={V1: {"videoInfo": video}})
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=FAKE_SERIAL, data=DATA)
+    with probe_reply(FAKE_SERIAL), patch.object(sessions, "MiniserverClient", return_value=fake):
+        await _set_up(hass, entry, setup_integration)
+        await hass.async_block_till_done()
+        assert _state(hass, V1).state == "idle"
+        aioclient_mock.get(stream, status=404)
+        aioclient_mock.get(urljoin(stream, video["alertImage"]), content=ALERT_JPG)
+        with pytest.raises(HomeAssistantError):
+            await async_get_image(hass, _entity_id(hass, V1))
+    assert [call[1].host for call in aioclient_mock.mock_calls] == ["camera.example"]
+
+
+@pytest.mark.parametrize(
+    ("alert", "expected_image", "outcome", "expected_paths"),
+    [
+        pytest.param(
+            "/image.jpg",
+            ALERT_JPG,
+            nullcontext(),
+            ("/gone", "/image.jpg"),
+            id="same-origin-relative",
+        ),
+    ],
+)
+async def test_v1_stream_with_credentials_keeps_a_same_origin_alert(  # noqa: PLR0913 - fixtures and parameters
+    hass: HomeAssistant,
+    intercom_video: _IntercomVideo,
+    setup_integration: SetupIntegration,
+    loxapp3_with: Loxapp3With,
+    alert: str,
+    expected_image: bytes | None,
+    outcome: AbstractContextManager[object],
+    expected_paths: tuple[str, ...],
+) -> None:
+    """A relative alert image on a stream URL with a login stays on the stream's origin and is fetched."""
+    stream = f"http://{CAM_USER}:{CAM_PASS}@{intercom_video.host}/gone"
+    video = {"streamUrl": stream, "alertImage": alert, "user": CAM_USER, "pass": CAM_PASS}
+    fake = FakeClient(serial=FAKE_SERIAL, structure=loxapp3_with("B.22"), secured_details={V1: {"videoInfo": video}})
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=FAKE_SERIAL, data=DATA)
+    with probe_reply(FAKE_SERIAL), patch.object(sessions, "MiniserverClient", return_value=fake):
+        await _set_up(hass, entry, setup_integration)
+        await hass.async_block_till_done()
+        assert _state(hass, V1).state == "idle"
+        image = None
+        with outcome:
+            image = await async_get_image(hass, _entity_id(hass, V1))
+        assert (image.content if image is not None else None) == expected_image
+    assert tuple(intercom_video.paths) == expected_paths
+
+
+async def test_v2_address_validation(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    setup_integration: SetupIntegration,
+    loxapp3_with: Loxapp3With,
+) -> None:
+    """Only plain authorities and path segments can precede the fixed video path."""
+    fake = FakeClient(serial=FAKE_SERIAL, structure=loxapp3_with("B.22"))
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=FAKE_SERIAL, data=DATA)
+    with probe_reply(FAKE_SERIAL), patch.object(sessions, "MiniserverClient", return_value=fake):
+        await _set_up(hass, entry, setup_integration)
+        for address in ("camera.example", "camera.example:8080/split"):
+            stream = IntercomV2.stream_url_from_address(address)
+            aioclient_mock.get(stream, status=404)
+            fake.push(V2_ADDRESS, address + "/")
+            await hass.async_block_till_done()
+            assert _state(hass, V2).state == "idle"
+            with pytest.raises(HomeAssistantError):
+                await async_get_image(hass, _entity_id(hass, V2))
+            assert str(aioclient_mock.mock_calls[-1][1]) == stream
+        for rejected in (
+            "/path",
+            "name@host",
+            "host?query",
+            "host#fragment",
+            "bad host",
+            r"host\path",
+            "http://host",
+            "host/.",
+            "host/..",
+            "host/%2f",
+            "host//",
+            "host:invalid",
+            ":8080",
+        ):
+            fake.push(V2_ADDRESS, rejected)
+            await hass.async_block_till_done()
+            assert _state(hass, V2).state == STATE_UNAVAILABLE
+    assert len(aioclient_mock.mock_calls) == 2

@@ -241,6 +241,9 @@ members_from:
     # FEATURES is the feature-seam schedule; const.py ships in row 1, so the
     # tuple rides row 8, the first PR with a feature that reads it (review P.23a M2).
     FEATURES: 8
+    # The reader sensor is the first consumer of the NFC privacy option.
+    CONF_SHOW_NFC_USER_NAMES: 5
+    DEFAULT_SHOW_NFC_USER_NAMES: 5
     # the option the §1.4 area pass honours leaves with it; options_flow.py
     # (row 20) is its first reader outside devices.py, so the constant cannot
     # wait for row 24 (M3, WP P.23b).
@@ -332,7 +335,6 @@ members_from:
     # that shows its clash; the `_model_of` floor keeps PR 1's control device
     # model the plain control type until the sensor row brings the meter-aware
     # one, and the contact devices ride their binary_sensor row.
-    duplicate_issue_id: 25
     claim_unique_id: 25
     _DUPLICATE_LOGGED: 25
     NamedPart: 4
@@ -389,6 +391,7 @@ members_from:
   runtime.py:
     # The contact setup reads the structure and the hub sensors read the serial.
     structure: 4
+    show_nfc_user_names: 5
     serial: 5
     add_entities: 24
     weather_table: 22
@@ -660,7 +663,7 @@ prs:
       docs-configuration-parameters: done
   21:
     title: diagnostics
-    files: [diagnostics.py]
+    files: [diagnostics.py, hardware_ids.py]
     tests:
       - test_switch_attributes.py
       - snapshots/test_switch_attributes.ambr
@@ -689,7 +692,7 @@ prs:
   25:
     title: Repairs and the miniserver_replaced flow
     tier: gold
-    files: [issues.py, repairs.py, replaced.py, unsupported.py]
+    files: [issues.py, duplicate_ids.py, repairs.py, replaced.py, unsupported.py]
     tests: []
     quality_scale:
       repair-issues: {status: done, files: [issues.py, repairs.py], tests: [test_repairs.py]}

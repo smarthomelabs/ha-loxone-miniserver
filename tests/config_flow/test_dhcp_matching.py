@@ -36,6 +36,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, format_mac
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 from homeassistant.loader import async_get_dhcp
+from tests.probe import probe_reply
 
 if TYPE_CHECKING:
     from aioloxone.testing import MiniserverHarness
@@ -112,7 +113,8 @@ async def test_a_registered_miniserver_outside_the_prefix_is_routed_and_followed
     """
     entry = await _set_up_foreign(hass, loxone_harness, loxone_entry_factory, setup_integration)
 
-    result = await _advertise(hass, FOREIGN_MAC)
+    with probe_reply(FOREIGN_MAC):
+        result = await _advertise(hass, FOREIGN_MAC)
 
     assert result is not None, "core's matching inputs did not route the advertisement to the domain"
     assert result["type"] is FlowResultType.ABORT

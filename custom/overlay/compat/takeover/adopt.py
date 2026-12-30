@@ -74,7 +74,7 @@ from typing import TYPE_CHECKING, Any, Final
 import yaml
 from custom_components.loxone_miniserver.const import DOMAIN
 from custom_components.loxone_miniserver.devices import async_seed_room_areas
-from custom_components.loxone_miniserver.issues import ISSUE_DATA_ENTRY_ID
+from custom_components.loxone_miniserver.hardware_ids import mask_hardware_ids
 from homeassistant.const import ATTR_ENTITY_ID, Platform
 from homeassistant.const import __version__ as ha_version
 from homeassistant.exceptions import ConfigEntryError, HomeAssistantError
@@ -107,11 +107,11 @@ from . import (
 )
 from .exceptions import TakeoverBlockedError
 from .legacy import LEGACY_DOMAIN
-from .scanner import async_render_dropped_groups, async_render_findings, async_render_none, async_schedule_review
+from .scanner import async_create_review_issue, async_schedule_review
 from .store import async_load_snapshot, async_write_snapshot_once, collect_records
 
 if TYPE_CHECKING:
-    from collections.abc import Collection, Iterable, Mapping
+    from collections.abc import Collection, Mapping
 
     from custom_components.loxone_miniserver.platform_setup import EntryPlan
     from custom_components.loxone_miniserver.runtime import LoxoneConfigEntry
@@ -273,62 +273,6 @@ def _dropped_groups_snapshot(hass: HomeAssistant) -> dict[str, list[str]]:
         members = [raw] if isinstance(raw, str) else raw if isinstance(raw, list) else []
         snapshot[entity_id] = [member for member in members if isinstance(member, str)]
     return snapshot
-
-
-async def _async_create_review_issue(  # noqa: PLR0913 - the review's content fields travel together
-    hass: HomeAssistant,
-    entry: LoxoneConfigEntry,
-    *,
-    findings: str,
-    dropped_options: str,
-    dropped_groups: str,
-    not_continued: Iterable[str],
-    not_moved: Iterable[str] = (),
-) -> None:
-    """Create or replace ``takeover_review`` bound to the **new** entry.
-
-    C.5 owns the finding list and the fix flow; every writer of the body
-    passes the scanner's rendered text (``async_render_findings`` and
-    ``async_render_dropped_groups`` - review M5, the paragraph shows a list,
-    never a count) alongside the placeholders C.3 answers itself: the
-    dropped options (``storage-layout.md`` §1), the dropped groups (the
-    adoption snapshot, §5, review R2-L5), the not-continued records (step 7)
-    and what the adoption refused or had to remove to finish (K-50/K-12
-    collisions and the devices/entities that stayed behind - §4: never a
-    silent event).
-    """
-    none = await async_render_none(hass)
-    _replace_review_issue(
-        hass,
-        entry,
-        {
-            "findings": findings,
-            "dropped_options": dropped_options or none,
-            "dropped_groups": dropped_groups,
-            "not_continued": ", ".join(not_continued) or none,
-            "not_moved": ", ".join(not_moved) or none,
-        },
-    )
-
-
-def _replace_review_issue(hass: HomeAssistant, entry: LoxoneConfigEntry, placeholders: dict[str, str]) -> None:
-    """(Re)create ``takeover_review`` with these exact placeholders - one call site, no copy.
-
-    Fixable, with the entry id in ``data``, exactly like the review's owner
-    (:meth:`scanner._async_apply_review`) creates it: the review always has
-    its fix flow, and the flow reads the entry from ``data`` (WP-CI.3).
-    """
-    ir.async_create_issue(
-        hass,
-        DOMAIN,
-        _issue_id(ISSUE_KEY_REVIEW, entry.entry_id),
-        config_entry_id=entry.entry_id,
-        is_fixable=True,
-        severity=ir.IssueSeverity.WARNING,
-        translation_key=ISSUE_KEY_REVIEW,
-        translation_placeholders=placeholders,
-        data={ISSUE_DATA_ENTRY_ID: entry.entry_id},
-    )
 
 
 def _device_label(device: dr.DeviceEntry) -> str:
@@ -823,7 +767,7 @@ async def async_adopt_if_needed(hass: HomeAssistant, entry: LoxoneConfigEntry) -
     # other entry's history the moment a platform starts. Stop and name it.
     held = _conflicting_unique_ids(ent_reg, entry, old_id)
     if held:
-        named = ", ".join(held)
+        named = ", ".join(mask_hardware_ids(uid) for uid in held)
         ir.async_create_issue(
             hass,
             DOMAIN,
@@ -880,8 +824,8 @@ async def async_adopt_if_needed(hass: HomeAssistant, entry: LoxoneConfigEntry) -
     # phase, and the issues the owner acts on. They are bound to the new
     # entry (services-and-events.md §4); C.5 owns the review's finding list,
     # so C.3 creates the review fixable (its string has no top-level
-    # description - the fix-flow step is the body) and with the placeholders
-    # it can answer itself; ``takeover_finish`` is left entirely to C.4's
+    # description - the fix-flow step is the body, and it builds its lists when
+    # it opens); ``takeover_finish`` is left entirely to C.4's
     # refresh (Q2, review M1 below). Refusals are the **current**
     # state: the adoption runs once, so a boot that ends with phase ``done``
     # never moves them after all (WP-C.3 review r2, finding 4 - the review
@@ -905,8 +849,7 @@ async def async_adopt_if_needed(hass: HomeAssistant, entry: LoxoneConfigEntry) -
             TAKEOVER_KEY_NOT_MOVED: not_moved,
             TAKEOVER_KEY_COLLISIONS: collisions,
             # stored once while the legacy entry is still here: the finish
-            # removes it and a restart clears the issue's placeholders, the
-            # review still has to name the options (review M4).
+            # removes it, and the review still has to name the options (review M4).
             TAKEOVER_KEY_DROPPED_OPTIONS: _dropped_options(legacy),
             # the same for the auto-created groups: service-built states are
             # in no registry and survive no restart, so this boot is the last
@@ -916,15 +859,7 @@ async def async_adopt_if_needed(hass: HomeAssistant, entry: LoxoneConfigEntry) -
             TAKEOVER_KEY_DROPPED_GROUPS: _dropped_groups_snapshot(hass),
         },
     )
-    await _async_create_review_issue(
-        hass,
-        entry,
-        findings=await async_render_findings(hass, entry),
-        dropped_options=_dropped_options(legacy),
-        dropped_groups=await async_render_dropped_groups(hass, entry),
-        not_continued=(),
-        not_moved=[*not_moved, *collisions],
-    )
+    async_create_review_issue(hass, entry)
     # The adoption does NOT create ``takeover_finish``: the review created
     # just above is always open here, and owner decision Q2 (WP-C.4 review
     # r2) forbids a finish card while it stands - finishing removes the
@@ -1074,7 +1009,6 @@ async def _async_finish(  # noqa: C901 - one branch over the limit: the scene pl
                     else " (nothing serves the new domain under this id)"
                 )
             result.not_continued.append(f"{entity_id}: {reason}{detail}")
-    not_moved = [*record.get(TAKEOVER_KEY_NOT_MOVED, []), *record.get(TAKEOVER_KEY_COLLISIONS, [])]
     _set_phase(
         hass,
         entry,
@@ -1092,16 +1026,7 @@ async def _async_finish(  # noqa: C901 - one branch over the limit: the scene pl
     # listed records would be swept unlisted, WP-C.3 review r2 finding 2).
     # From ``done`` on C.5's scanner owns the issue and replaces this shape.
     if (DOMAIN, review_id) in ir.async_get(hass).issues or result.not_continued:
-        legacy = hass.config_entries.async_get_entry(old_id)
-        await _async_create_review_issue(
-            hass,
-            entry,
-            findings=await async_render_findings(hass, entry),
-            dropped_options=_dropped_options(legacy),
-            dropped_groups=await async_render_dropped_groups(hass, entry),
-            not_continued=result.not_continued,
-            not_moved=not_moved,
-        )
+        async_create_review_issue(hass, entry)
     if result.not_continued:
         _LOGGER.info("The takeover of %s left %s record(s) for the owner to review", old_id, len(result.not_continued))
     return result
@@ -1173,8 +1098,8 @@ def report_late_not_continued(
         changes[TAKEOVER_KEY_REVIEW_CLOSED] = False
     _set_phase(hass, entry, changes)
     # C.5 owns the issue from ``done`` on: ask the scanner to rebuild it - the
-    # real findings, C.5's fixability and data, never C.3's placeholder shape
-    # (review H2: findings "unknown" and a lost Submit button must not survive).
+    # review then opens or closes by what the scan and the record hold now
+    # (review H2: a lost Submit button must not survive).
     async_schedule_review(hass, entry)
     return True
 

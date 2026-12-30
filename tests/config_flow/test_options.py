@@ -21,6 +21,7 @@ from custom_components.loxone_miniserver.const import (
     CONF_FAN_OVERRIDE_DURATION,
     CONF_GENERATE_LIGHTCONTROLLER_SUBCONTROLS,
     CONF_GENERATE_SCENES,
+    CONF_SHOW_NFC_USER_NAMES,
     DOMAIN,
 )
 from homeassistant.data_entry_flow import FlowResultType
@@ -39,6 +40,7 @@ FRESH = {
     CONF_CLIMATE_AUTO_MODE: "0",
     CONF_FAN_OVERRIDE_DURATION: 3600,
     CONF_CREATE_AREAS: True,
+    CONF_SHOW_NFC_USER_NAMES: False,
 }
 
 #: Every rendered key set away from its default, plus a key no B.4 step shows.
@@ -49,6 +51,7 @@ STORED: dict[str, Any] = {
     CONF_CLIMATE_AUTO_MODE: 2,
     CONF_FAN_OVERRIDE_DURATION: 600,
     CONF_CREATE_AREAS: False,
+    CONF_SHOW_NFC_USER_NAMES: True,
     CONF_LEGACY_COMPAT: True,
 }
 

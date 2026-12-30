@@ -217,8 +217,8 @@ async def test_rollback_flow_restores_the_pre_takeover_registries_exactly(  # no
     """The whole circle: confirm the repair, and the house is exactly what it was before the takeover.
 
     Every snapshot record answers under the legacy entry with its snapshot
-    fields, the legacy entry is loaded again, the new entry is gone with its
-    token revoked, and the rollback keeps the snapshot it restored from.
+    fields, the legacy entry is loaded again, the new entry is gone,
+    and the rollback keeps the snapshot it restored from.
     """
     entry, snapshot = await _takeover_done(hass, boot, legacy_storage, loxone_harness)
     issues = ir.async_get(hass).issues

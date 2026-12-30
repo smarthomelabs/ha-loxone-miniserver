@@ -78,7 +78,7 @@ async def test_setup_with_a_different_serial_fails_the_entry_and_raises_the_card
     """A foreign serial at the stored address: ``SETUP_ERROR``, the fixable card, and no hub device.
 
     Nothing of the wrong box is registered: the identity check runs before
-    adoption, the hub and the platforms (D-3); the card names both serials.
+    adoption, the hub and the platforms (D-3).
     """
     base = loxone_entry_factory(loxone_harness)
     entry = MockConfigEntry(
@@ -99,10 +99,62 @@ async def test_setup_with_a_different_serial_fails_the_entry_and_raises_the_card
     assert issue is not None
     assert issue.is_fixable
     assert issue.translation_key == ISSUE_KEY_REPLACED
-    assert issue.data == {ISSUE_DATA_ENTRY_ID: entry.entry_id, "new_serial": FAKE_SERIAL}
+    assert issue.data == {ISSUE_DATA_ENTRY_ID: entry.entry_id}
     registry = dr.async_get(hass)
     assert dr.async_entries_for_config_entry(registry, entry.entry_id) == []
     assert registry.async_get_device_by_identifier((DOMAIN, FAKE_SERIAL), entry.entry_id) is None
+
+
+async def test_the_serials_show_in_the_admin_form_and_never_in_the_listing(  # noqa: PLR0913 - two users, one card
+    hass: HomeAssistant,
+    hass_client: Any,
+    hass_ws_client: Any,
+    hass_read_only_access_token: str,
+    loxone_harness: MiniserverHarness,
+    loxone_entry_factory: EntryFactory,
+) -> None:
+    """SI-14: every signed-in user can list repairs and read an issue's data; only an admin opens the form."""
+    entry = loxone_entry_factory(loxone_harness)
+    entry.add_to_hass(hass)
+    loxone_harness.fake.config.serial = NEW_SERIAL  # another box answers at the stored address
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    _client, form = await _open_fix_flow(hass, hass_client, entry.entry_id)
+    reader = await hass_ws_client(hass, hass_read_only_access_token)
+
+    await reader.send_json_auto_id({"type": "repairs/list_issues"})
+    listing = await reader.receive_json()
+    await reader.send_json_auto_id(
+        {"type": "repairs/get_issue_data", "domain": DOMAIN, "issue_id": _issue_id(entry.entry_id)}
+    )
+    data = await reader.receive_json()
+
+    assert _issue_id(entry.entry_id) in json.dumps(listing)  # the card is listed for them
+    assert data["result"]["issue_data"] == {ISSUE_DATA_ENTRY_ID: entry.entry_id}
+    for serial in (FAKE_SERIAL, NEW_SERIAL):
+        assert serial not in json.dumps([listing, data])
+    assert form["description_placeholders"]["old_serial"] == FAKE_SERIAL
+    assert form["description_placeholders"]["new_serial"] == NEW_SERIAL
+
+
+async def test_removing_the_entry_forgets_the_serial_that_answered(
+    hass: HomeAssistant,
+    loxone_harness: MiniserverHarness,
+    loxone_entry_factory: EntryFactory,
+) -> None:
+    """The other box's serial is kept in memory for the form only: no entry, no form, no serial."""
+    entry = loxone_entry_factory(loxone_harness)
+    entry.add_to_hass(hass)
+    loxone_harness.fake.config.serial = NEW_SERIAL
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert _card_stands(hass, entry.entry_id)
+    assert issues.async_replaced_serial(hass, entry) == NEW_SERIAL
+
+    await hass.config_entries.async_remove(entry.entry_id)
+
+    assert not _card_stands(hass, entry.entry_id)
+    assert issues.async_replaced_serial(hass, entry) == ""
 
 
 def _entry_state(entry: ConfigEntry) -> ConfigEntryState:
@@ -183,7 +235,7 @@ async def test_a_swapped_box_refusing_the_login_still_raises_the_card(
     assert entry.error_reason_translation_key == ISSUE_KEY_REPLACED
     issue = ir.async_get(hass).issues.get((DOMAIN, _issue_id(entry.entry_id)))
     assert issue is not None
-    assert issue.data == {ISSUE_DATA_ENTRY_ID: entry.entry_id, "new_serial": NEW_SERIAL}
+    assert issue.data == {ISSUE_DATA_ENTRY_ID: entry.entry_id}
     assert hass.config_entries.flow.async_progress_by_handler(DOMAIN) == []  # no reauth
 
 
@@ -367,7 +419,6 @@ async def test_a_fix_for_an_entry_that_is_gone_aborts(
         is_persistent=False,
         severity=ir.IssueSeverity.ERROR,
         translation_key="miniserver_replaced",
-        translation_placeholders={"old_serial": NEW_SERIAL, "new_serial": "504F94009999"},
         data={ISSUE_DATA_ENTRY_ID: entry.entry_id},
     )
     view = await hass_client()
@@ -542,7 +593,6 @@ async def test_a_card_naming_no_usable_entry_aborts_before_any_form(
         is_persistent=False,
         severity=ir.IssueSeverity.ERROR,
         translation_key="miniserver_replaced",
-        translation_placeholders={"old_serial": NEW_SERIAL, "new_serial": "504F94009999"},
         data={ISSUE_DATA_ENTRY_ID: 7},
     )
     view = await hass_client()

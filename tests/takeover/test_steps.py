@@ -690,8 +690,7 @@ async def test_a_miniserver_answering_with_another_serial_is_refused(
     result = await to_select(hass, "legacy-v5")
     assert result["errors"] == {"base": "cannot_connect"}
 
-    # the user corrects to the wrong box *and* types its password: the sign-in
-    # succeeds — only the serial can refuse it
+    # Even a correct password must never be sent to a different box.
     result = await configure(
         hass,
         result["flow_id"],
@@ -708,7 +707,7 @@ async def test_a_miniserver_answering_with_another_serial_is_refused(
     assert en["config"]["error"]["different_miniserver"].format(host="placeholder")  # the {host} placeholder renders
     names = {field["name"] for field in form_fields(result)}
     assert {CONF_HOST, CONF_PORT} <= names  # correcting the address is what the form must allow
-    assert other.fake.issued_tokens  # the refusal came from the serial, not from a failed login
+    assert not other.fake.issued_tokens  # the serial is checked before login
     assert legacy.disabled_by is None
     assert legacy.data == before  # the legacy entry is untouched
     assert list(hass.config_entries.async_entries(DOMAIN)) == []  # nothing was created

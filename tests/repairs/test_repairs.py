@@ -491,3 +491,28 @@ async def test_the_registry_dispatches_by_prefix(
 
     result = await unknown.async_step_init()
     assert result["reason"] == "no_fix_available"
+
+
+async def test_the_mirror_text_hides_the_serial_inside_the_entry_uuid(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    setup_integration: SetupIntegration,
+    loxone_harness: MiniserverHarness,
+) -> None:
+    """SI-14: the listing is readable by every user, and a real entry uuid ends in the box's serial.
+
+    The issue *id* is the library's own format and still carries it: that part needs a library release.
+    """
+    entry_uuid = "1b2c3d4e-0001-0002-ffff504f94000001"
+    entries = copy.deepcopy(ENTRIES)
+    entries["entries"][0]["entryUuid"] = entry_uuid
+    _answer_entries(loxone_harness.fake, entries)
+    await setup_integration(hass, mock_config_entry)
+    loxone_harness.push(MESSAGE_CENTER_CHANGED, 100.0)
+    await wait_until(lambda: _entries_sent(loxone_harness) == 1)
+    _run_pass(hass)
+    mirror = f"message_center.{mock_config_entry.entry_id}:{entry_uuid}"
+    await wait_until(lambda: mirror in issues_for(hass, mock_config_entry.entry_id))
+
+    placeholders = issues_for(hass, mock_config_entry.entry_id)[mirror].translation_placeholders or {}
+    assert placeholders["message_uuid"] == "1b2c3d4e-0001-0002-ffff…"

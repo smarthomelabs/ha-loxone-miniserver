@@ -47,7 +47,7 @@ async def test_the_custom_build_registered_the_takeover_answers(hass: HomeAssist
 
 
 async def test_the_core_answers_hold_nothing_and_judge_nothing(hass: HomeAssistant) -> None:
-    """Core answers: no hold, no first-list judgement, no report, no legacy attributes - whatever the entry carries."""
+    """Core answers: no hold, no first-list judgement, no report, no legacy attributes, no diagnostics."""
     entry = _adopting_entry(hass)
     core = extension.CORE
     assert core.cleanup_held(hass, entry) is False
@@ -56,6 +56,7 @@ async def test_the_core_answers_hold_nothing_and_judge_nothing(hass: HomeAssista
     core.report_unbacked_mood_row(hass, entry, "scene.probe_mood", first_list=True)  # records nothing, raises nothing
     assert dict(entry.data) == before
     assert core.legacy_state_attributes(entry) is False
+    assert core.diagnostics(entry) == {}  # no takeover section, although the entry carries a record
 
 
 async def test_register_replaces_the_answers_for_every_reader(hass: HomeAssistant) -> None:

@@ -23,6 +23,7 @@ from custom_components.loxone_miniserver import entry as entry_module
 from custom_components.loxone_miniserver.config_flow import LoxoneConfigFlow
 from custom_components.loxone_miniserver.const import (
     CONF_CLIENT_UUID,
+    CONF_SHOW_NFC_USER_NAMES,
     CONF_TOKEN,
     CONF_TOKEN_RIGHTS,
     CONF_TOKEN_VALID_UNTIL,
@@ -369,22 +370,24 @@ async def test_unload_closes_the_session_and_keeps_the_token(
     assert _ours(caplog, logging.INFO) == []
 
 
-async def test_removing_the_entry_revokes_the_token(
+async def test_removing_the_entry_never_reconnects_with_a_password(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
     loxone_harness: MiniserverHarness,
     setup_integration: SetupIntegration,
 ) -> None:
-    """Removal - and only removal - sends ``killtoken`` for the stored token (auth §4.8, D7)."""
+    """The pinned library can fall back to a password, so removal must skip a fresh login."""
     await setup_integration(hass, mock_config_entry)
-    token = mock_config_entry.data[CONF_TOKEN]
+    before = len(loxone_harness.sent)
+    issued = len(loxone_harness.fake.issued_tokens)
+    loxone_harness.fake.revoke_token(mock_config_entry.data[CONF_TOKEN])
 
     await hass.config_entries.async_remove(mock_config_entry.entry_id)
     await hass.async_block_till_done()
 
     assert hass.config_entries.async_get_entry(mock_config_entry.entry_id) is None
-    assert _has_command(loxone_harness, "killtoken")
-    assert token in loxone_harness.fake.revoked_tokens
+    assert len(loxone_harness.fake.issued_tokens) == issued
+    assert not any(word in sent.command for sent in loxone_harness.sent[before:] for word in _LOGIN_COMMANDS)
     await wait_until(lambda: loxone_harness.fake.connections == 0)
 
 
@@ -519,7 +522,8 @@ async def test_older_minor_version_is_migrated_and_loads(
 
     await setup_integration(hass, entry)
 
-    assert (entry.version, entry.minor_version) == (1, 1)
+    assert (entry.version, entry.minor_version) == (1, 2)
+    assert entry.options[CONF_SHOW_NFC_USER_NAMES] is True
 
 
 # ------------------------------------------------------------- TLS and the websession
@@ -616,7 +620,10 @@ async def test_token_revoke_on_removal_is_bounded_by_its_timeout(
     loxone_harness.inject(Fault.STALL)
     caplog.clear()
 
-    with patch("custom_components.loxone_miniserver._core.KILL_TOKEN_TIMEOUT", 0.3):
+    with (
+        patch("custom_components.loxone_miniserver._core.KILL_TOKEN_TIMEOUT", 0.3),
+        patch.object(entry_module, "TOKEN_ONLY_SESSION", side_effect=AssertionError("probe should time out")),
+    ):
         async with asyncio.timeout(10):
             await hass.config_entries.async_remove(mock_config_entry.entry_id)
         await hass.async_block_till_done()
@@ -804,7 +811,7 @@ async def test_token_change_drops_optional_keys_the_new_token_omits(
     """
     await setup_integration(hass, mock_config_entry)
     assert CONF_TOKEN_RIGHTS in mock_config_entry.data
-    handler = entry_module.SessionEvents(hass, mock_config_entry)
+    handler = entry_module.SessionEvents(hass, mock_config_entry, mock_config_entry.runtime_data.session)
     token = TokenData(token="synthetic-token", valid_until=1, hash_alg="SHA256")  # noqa: S106 - synthetic
 
     handler.handle(TokenChanged(token=token))

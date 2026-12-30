@@ -1025,8 +1025,22 @@
       "title": "Het HTTPS-certificaat van de Miniserver is verlopen ({entry_id})"
     },
     "duplicate_uuid_across_miniservers": {
-      "description": "De aansturing \"{control}\" (uniek ID {unique_id}) wordt al door item {other_entry} bediend, dus dit item laat hem over: twee Miniservers melden dezelfde aansturing-UUID, dat gebeurt als een Loxone-project naar een tweede Miniserver gekopieerd wordt. Welk item het ID als eerste registreerde, bedient het; dit item maakt ervoor geen entiteit en geen apparaat. Geef de tweede Miniserver een eigen project (upload het vanuit Loxone Config) om dit te beëindigen.",
-      "title": "Een aansturing van deze Miniserver wordt al door een ander item bediend"
+      "fix_flow": {
+        "abort": {
+          "clash_gone": "Het andere item bedient deze aansturing niet meer. Laad dit item opnieuw: het maakt dan de entiteit van de aansturing aan en deze reparatie verdwijnt.",
+          "issue_ignored": "Deze reparatie wordt nu genegeerd. De aansturing wordt nog steeds door het andere item bediend."
+        },
+        "step": {
+          "init": {
+            "description": "De aansturing \"{control}\" (uniek ID {unique_id}) wordt al door item {other_entry} bediend, dus dit item laat hem over: twee Miniservers melden dezelfde aansturing-UUID, dat gebeurt als een Loxone-project naar een tweede Miniserver gekopieerd wordt. Welk item het ID als eerste registreerde, bedient het; dit item maakt ervoor geen entiteit en geen apparaat. Geef de tweede Miniserver een eigen project (upload het vanuit Loxone Config) om dit te beëindigen.",
+            "menu_options": {
+              "ignore": "Deze reparatie negeren"
+            },
+            "title": "Een aansturing van deze Miniserver wordt al door een ander item bediend"
+          }
+        }
+      },
+      "title": "Een aansturing van deze Miniserver wordt al door een ander item bediend ({unique_id})"
     },
     "event_slots_exhausted": {
       "description": "De Miniserver sloot de eventverbinding omdat al zijn eventslots in gebruik zijn - hij bedient maximaal 31 visualisatie-clients. Deze integratie ontvangt geen toestandsupdates tot een slot vrijkomt; zij maakt zelf opnieuw verbinding.\n\nSluit visualisatie-clients die niet langer nodig zijn.\n\nItem: `{entry_id}`",
@@ -1043,6 +1057,10 @@
     "legacy_field_device": {
       "description": "Een automatisering of script riep een Loxone Miniserver-actie aan met het verouderde veld `device`. Hernoem het naar `{new_field}`; de oude naam werkt tijdens het compatibiliteitsvenster en wordt ermee verwijderd. De aanroep zelf kwam nog steeds door.",
       "title": "Een Loxone Miniserver-actie gebruikte een verouderde veldnaam"
+    },
+    "legacy_send_secured": {
+      "description": "Een automatisering of script heeft een visualisatiewachtwoord via de gebeurtenisbus van Home Assistant verstuurd. Recorder kan dit opslaan.\n\n1. Zoek in automatiseringen en scripts naar loxone_send_secured.\n2. Vervang de aanroepen door de beheerdersactie loxone_miniserver.send_secured_command.\n3. Controleer de uitsluitingen van Recorder en de automatiseringstraces. Ook de actie stuurt gegevens via de bus.\n\nHerlaad het item om de waarschuwing te wissen. Deze verschijnt opnieuw zodra de oude gebeurtenis weer wordt gebruikt.",
+      "title": "Vervang de gebeurtenis loxone_send_secured"
     },
     "message_center_entry": {
       "description": "De Miniserver meldt een open Message Center-item van ernst fout of kritiek:\n\n`{message_uuid}`\n\nLos het op in het Message Center van Loxone Config of de Loxone-app - de bijbehorende sensor toont de aantallen, en deze melding verdwijnt als het item niet meer als open verschijnt.\n\nItem: `{entry_id}`",
@@ -1207,14 +1225,16 @@
           "climate_auto_mode": "Bedrijfsmodus voor „auto“",
           "fan_override_duration": "Duur van ventilatieoversturing",
           "generate_lightcontroller_subcontrols": "Eén licht per lichtregelaar-uitgang",
-          "generate_scenes": "Scènes voor lichtstemmingen"
+          "generate_scenes": "Scènes voor lichtstemmingen",
+          "show_nfc_user_names": "NFC-gebruikersnamen tonen"
         },
         "data_description": {
           "alarm_code_format": "Wat een beveiligd alarm vraagt bij scherp- of onscherp stellen: willekeurige tekst, of alleen cijfers.",
           "climate_auto_mode": "Welke automatische bedrijfsmodus een kamercontroller kiest als je haar in Home Assistant op „auto“ zet.",
           "fan_override_duration": "Hoe lang een vanuit Home Assistant ingestelde ventilatiestand blijft voordat de ventilatie terugkeert naar automatisch, in seconden.",
           "generate_lightcontroller_subcontrols": "Maak voor elke uitgang van een lichtregelaar een licht aan, naast de regelaar zelf.",
-          "generate_scenes": "Maak voor elke stemming van een lichtregelaar een scène aan."
+          "generate_scenes": "Maak voor elke stemming van een lichtregelaar een scène aan.",
+          "show_nfc_user_names": "Toon namen op de sensor van de lezer en bij toegangsgebeurtenissen. Home Assistant kan bijhouden wie de lezer wanneer gebruikte."
         },
         "description": "Welke entiteiten de Miniserver aanmaakt, en hoe sommige zich gedragen. Een wijziging herlaadt de integratie.",
         "title": "Entiteiten"

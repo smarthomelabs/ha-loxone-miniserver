@@ -87,6 +87,10 @@
     "yaml_config_present": {
       "description": "Vaše configuration.yaml stále nastavuje platformu ``{legacy_domain}``. Integrace Loxone Miniserver nemá žádný YAML režim, a převzetí nedokáže přesunout entity YAML (nepatří k žádné konfigurační položce). Odstraňte bloky ``platform: {legacy_domain}`` z configuration.yaml a až historii nebudete potřebovat, smažte i entity, které po nich zůstanou.",
       "title": "Stará YAML konfigurace Loxone je stále přítomna"
+    },
+    "legacy_send_secured": {
+      "description": "Automatizace nebo skript odeslaly heslo vizualizace na sběrnici událostí systému Home Assistant. Recorder ho může uložit.\n\n1. Vyhledejte v automatizacích a skriptech loxone_send_secured.\n2. Nahraďte tato volání akcí správce loxone_miniserver.send_secured_command.\n3. Zkontrolujte výjimky pro Recorder a trasování automatizací. Také akce odesílá data na sběrnici.\n\nZnovu načtěte položku a varování zmizí. Při dalším použití původní události se zobrazí znovu.",
+      "title": "Nahraďte událost loxone_send_secured"
     }
   }
 }

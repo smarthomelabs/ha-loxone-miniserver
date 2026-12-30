@@ -1,8 +1,22 @@
 {
   "issues": {
     "duplicate_uuid_across_miniservers": {
-      "description": "The control \"{control}\" (unique id {unique_id}) is already served by the entry {other_entry}, so this entry skips it: two Miniservers report the same control uuid, which happens when a Loxone project is copied to a second Miniserver. Whichever entry registered the id first serves it; this entry creates no entity and no device for it. Give the second Miniserver its own project (upload it from Loxone Config) to end this.",
-      "title": "A control of this Miniserver is already served by another entry"
+      "fix_flow": {
+        "abort": {
+          "clash_gone": "The other entry no longer serves this control. Reload this entry: it then creates the control's entity and this repair goes away.",
+          "issue_ignored": "This repair is now ignored. The control is still served by the other entry."
+        },
+        "step": {
+          "init": {
+            "title": "A control of this Miniserver is already served by another entry",
+            "description": "The control \"{control}\" (unique id {unique_id}) is already served by the entry {other_entry}, so this entry skips it: two Miniservers report the same control uuid, which happens when a Loxone project is copied to a second Miniserver. Whichever entry registered the id first serves it; this entry creates no entity and no device for it. Give the second Miniserver its own project (upload it from Loxone Config) to end this.",
+            "menu_options": {
+              "ignore": "Ignore this repair"
+            }
+          }
+        }
+      },
+      "title": "A control of this Miniserver is already served by another entry ({unique_id})"
     }
   }
 }

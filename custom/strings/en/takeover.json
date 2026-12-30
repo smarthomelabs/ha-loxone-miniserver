@@ -87,6 +87,10 @@
     "yaml_config_present": {
       "description": "Your configuration.yaml still configures a ``{legacy_domain}`` platform. The Loxone Miniserver integration has no YAML mode, and the takeover cannot move YAML entities (they belong to no config entry). Remove the ``platform: {legacy_domain}`` blocks from configuration.yaml and delete the entities they leave behind once you no longer need their history.",
       "title": "Old Loxone YAML configuration is still present"
+    },
+    "legacy_send_secured": {
+      "description": "An automation or script sent a visualisation password on the Home Assistant event bus. Recorder may store it.\n\n1. Find calls to loxone_send_secured in your automations and scripts.\n2. Replace them with the admin action loxone_miniserver.send_secured_command.\n3. Review Recorder exclusions and automation traces. The action also puts its data on the bus.\n\nReload the entry to clear this warning. It returns if the old event is used again.",
+      "title": "Replace the loxone_send_secured event"
     }
   }
 }

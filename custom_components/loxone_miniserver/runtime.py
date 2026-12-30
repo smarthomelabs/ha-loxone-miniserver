@@ -8,7 +8,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.util.hass_dict import HassKey
 from homeassistant.util.signal_type import SignalType
 
-from .const import DOMAIN
+from .const import CONF_SHOW_NFC_USER_NAMES, DEFAULT_SHOW_NFC_USER_NAMES, DOMAIN
 
 if TYPE_CHECKING:
     from aioloxone import MiniserverClient, Structure, WeatherEvent
@@ -43,6 +43,11 @@ class LoxoneRuntime:
 
 
 type LoxoneConfigEntry = ConfigEntry[LoxoneRuntime]
+
+
+def show_nfc_user_names(entry: LoxoneConfigEntry) -> bool:
+    """Expose reader names only for entries that explicitly enable them."""
+    return entry.options.get(CONF_SHOW_NFC_USER_NAMES, DEFAULT_SHOW_NFC_USER_NAMES) is True
 
 
 def signal_connection(entry_id: str) -> SignalType[bool]:

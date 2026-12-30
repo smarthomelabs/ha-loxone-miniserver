@@ -67,12 +67,13 @@ import logging
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final, cast
 
+import probatio
 from aioloxone import Command, LoxoneArgumentError, LoxoneError, validate_command_path
 from aioloxone.controls.security import NfcCodeTouch, nfc_timestamp
 from custom_components.loxone_miniserver.const import DOMAIN
 from custom_components.loxone_miniserver.devices import async_apply_room_areas
 from custom_components.loxone_miniserver.platform_setup import device_controls
-from custom_components.loxone_miniserver.runtime import signal_connection
+from custom_components.loxone_miniserver.runtime import show_nfc_user_names, signal_connection
 from custom_components.loxone_miniserver.services import (
     _LEGACY_FIELD_RENAMES,
     FIELD_CODE,
@@ -100,6 +101,7 @@ from homeassistant.core import (
     callback,
 )
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers import service as service_helpers
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
@@ -459,12 +461,19 @@ def async_reassess_legacy_aliases(hass: HomeAssistant, *, unloading_entry_id: st
         if service in tracked or hass.services.has_service(LEGACY_DOMAIN, service):
             continue
         handler = _build_forwarder(service)
-        hass.services.async_register(
-            LEGACY_DOMAIN,
-            service,
-            handler,
-            supports_response=SupportsResponse.OPTIONAL if service == "sync_areas" else SupportsResponse.NONE,
-        )
+        if service == "sync_areas":
+            service_helpers.async_register_admin_service(
+                hass,
+                LEGACY_DOMAIN,
+                service,
+                handler,
+                schema=probatio.Schema({probatio.Optional("create_areas"): cv.boolean}),
+                supports_response=SupportsResponse.OPTIONAL,
+            )
+            # Track the wrapper Home Assistant installed so removal still checks ownership.
+            handler = hass.services.async_services_for_domain(LEGACY_DOMAIN)[service].job.target
+        else:
+            hass.services.async_register(LEGACY_DOMAIN, service, handler)
         service_helpers.async_set_service_schema(hass, LEGACY_DOMAIN, service, _ALIAS_DESCRIPTIONS[service])
         tracked[service] = handler
 
@@ -592,7 +601,7 @@ class LegacyEventBridge:
         runtime = self._entry.runtime_data
         session = runtime.session
         snapshot = session.snapshot()
-        for uuid in _value_streams(runtime.structure):
+        for uuid in _value_streams(runtime.structure, include_names=show_nfc_user_names(self._entry)):
             self._unsubs.append(session.subscribe(uuid, self._state_handler(uuid)))
         for control in runtime.structure.all_controls.values():
             if isinstance(control, NfcCodeTouch) and _NFC_HISTORY_DATE_STATE in control.states:
@@ -609,6 +618,12 @@ class LegacyEventBridge:
             unsub()
         self._unsubs.clear()
         self._readers.clear()
+        ir.async_delete_issue(self._hass, DOMAIN, self._secured_issue_id)
+
+    @property
+    def _secured_issue_id(self) -> str:
+        """One warning for the entry that received a secured event."""
+        return f"legacy_send_secured_{self._entry.entry_id}"
 
     # ------------------------------------------------------------------ loxone_event
 
@@ -647,7 +662,7 @@ class LegacyEventBridge:
     def _setup_reader(self, session: MiniserverSession, control: NfcCodeTouch, snapshot: Snapshot | None) -> None:
         """Subscribe one reader; the seeded ``historyDate`` is its baseline, so nothing fires at connect."""
         history_uuid = control.states[_NFC_HISTORY_DATE_STATE]
-        last_user_uuid = control.last_user_state_uuid
+        last_user_uuid = control.last_user_state_uuid if show_nfc_user_names(self._entry) else None
         reader = _ReaderState(control=control, history_uuid=history_uuid, last_user_uuid=last_user_uuid)
         if snapshot is not None and (seeded := snapshot.states.get(history_uuid)) is not None:
             reader.baseline = seeded.value
@@ -667,7 +682,7 @@ class LegacyEventBridge:
         nothing. ``code_date`` carries the stamp as ISO-8601 UTC, falling back
         to the raw string when unparseable (epoch question open on the
         library's ``LC-A.10-4``); ``user`` is the latest ``lastuser`` text,
-        ``null`` when none was received yet.
+        ``null`` when names are hidden or none was received yet.
         """
 
         @callback
@@ -749,6 +764,16 @@ class LegacyEventBridge:
         control = self._resolve_target(uuid)
         if control is None:
             return
+        if secured:
+            ir.async_create_issue(
+                self._hass,
+                DOMAIN,
+                self._secured_issue_id,
+                config_entry_id=self._entry.entry_id,
+                is_fixable=False,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key="legacy_send_secured",
+            )
         try:
             command = Command(uuid=control.uuid_action, action=validate_command_path(value))
         except (HomeAssistantError, LoxoneArgumentError) as err:
@@ -808,8 +833,8 @@ class LegacyEventBridge:
         )
 
 
-def _value_streams(structure: Structure) -> list[str]:
-    """Every state uuid this entry can push, minus the credential-bearing ones (§2's drop rule).
+def _value_streams(structure: Structure, *, include_names: bool = False) -> list[str]:
+    """Exclude credentials and, by default, NFC user names before subscribing (§2).
 
     The one credential list is the library's SR-7.1 index — this filter
     consults it and carries no names of its own (``foundation.md`` §10: one
@@ -820,10 +845,12 @@ def _value_streams(structure: Structure) -> list[str]:
     spelling**.
     """
     uuids: set[str] = set(structure.global_states.states.values())
+    excluded = set(structure.index.credential_state_uuids)
     for control in structure.all_controls.values():
         uuids.update(control.states.values())
-    credentials = set(structure.index.credential_state_uuids)
-    return sorted(uuid for uuid in uuids if uuid.lower() not in credentials)
+        if not include_names and isinstance(control, NfcCodeTouch) and (uuid := control.last_user_state_uuid):
+            excluded.add(uuid.lower())
+    return sorted(uuid for uuid in uuids if uuid.lower() not in excluded)
 
 
 async def async_setup_legacy_event_bridge(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:

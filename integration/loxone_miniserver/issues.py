@@ -45,9 +45,11 @@ from typing import TYPE_CHECKING, Final
 from aioloxone.controls.system import Severity, message_center_issue_id
 from aioloxone.structure import MINIMUM_SUPPORTED_FIRMWARE
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.util.hass_dict import HassKey
 
 from .const import CONF_TOKEN_UNSECURE_PASSWORD, DOMAIN
 from .features import Feature
+from .hardware_ids import mask_hardware_ids
 
 if TYPE_CHECKING:
     from aioloxone.controls.system import MessageEntry
@@ -70,6 +72,13 @@ ISSUE_ID_PATTERN: Final = (
 #: outside :data:`ISSUE_ID_PATTERN`: the health refresh must never retire this
 #: card — it stands until the fix runs or the entry goes.
 ISSUE_KEY_REPLACED: Final = "miniserver_replaced"
+
+#: The serial that answered instead of the entry's own, by entry id, for the fix
+#: flow's form. It is not in the issue: Home Assistant shows an issue's
+#: placeholders and data to every signed-in user, the fix flow only to an
+#: administrator. The issue is not persistent either, so both start over
+#: together after a restart.
+_REPLACED_BY: Final[HassKey[dict[str, str]]] = HassKey(f"{DOMAIN}_replaced_by")
 
 #: The namespace of :func:`message_center_issue_id` for one entry: ids read
 #: ``message_center.<entry id>:<entry uuid>``, unique per entry and per
@@ -139,19 +148,23 @@ def async_raise_firmware_unsupported(hass: HomeAssistant, entry: LoxoneConfigEnt
 def async_raise_miniserver_replaced(hass: HomeAssistant, entry: LoxoneConfigEntry, *, new_serial: str) -> None:
     """Raise the replaced repair when setup met a *different* serial than the entry's (D-3).
 
-    The card carries both serials and the entry id (never a credential,
-    ``services-and-events.md`` §4); :mod:`.replaced`'s fix flow re-keys the
-    entry onto *new_serial*.
+    The card carries the entry id only; :mod:`.replaced`'s fix flow shows both
+    serials (:func:`async_replaced_serial`) and re-keys the entry onto the new one.
     """
+    hass.data.setdefault(_REPLACED_BY, {})[entry.entry_id] = new_serial
     _create(
         hass,
         entry,
         _issue_id(ISSUE_KEY_REPLACED, entry),
         ISSUE_KEY_REPLACED,
         is_fixable=True,
-        placeholders={"old_serial": str(entry.unique_id or ""), "new_serial": new_serial},
-        data={ISSUE_DATA_ENTRY_ID: entry.entry_id, "new_serial": new_serial},
+        data={ISSUE_DATA_ENTRY_ID: entry.entry_id},
     )
+
+
+def async_replaced_serial(hass: HomeAssistant, entry: LoxoneConfigEntry) -> str:
+    """Return the serial the entry's replaced card stands for, or an empty string without one."""
+    return hass.data.get(_REPLACED_BY, {}).get(entry.entry_id, "")
 
 
 def async_delete_miniserver_replaced(hass: HomeAssistant, entry: LoxoneConfigEntry) -> None:
@@ -161,6 +174,7 @@ def async_delete_miniserver_replaced(hass: HomeAssistant, entry: LoxoneConfigEnt
     :data:`ISSUE_ID_PATTERN`); the identity check that raised it is the one
     place that knows it no longer holds. A no-op when no card stands.
     """
+    hass.data.get(_REPLACED_BY, {}).pop(entry.entry_id, None)
     ir.async_delete_issue(hass, DOMAIN, _issue_id(ISSUE_KEY_REPLACED, entry))
 
 
@@ -252,7 +266,7 @@ async def async_run_issue_checks(hass: HomeAssistant, entry: LoxoneConfigEntry, 
                         _message_center_issue_id(entry, message),
                         "message_center_entry",
                         severity=ir.IssueSeverity.ERROR,
-                        placeholders={"message_uuid": message.entry_uuid},
+                        placeholders={"message_uuid": mask_hardware_ids(message.entry_uuid)},
                     )
         else:
             refresh.async_keep(_async_ids_matching(hass, entry, _MESSAGE_CENTER_PATTERN))
@@ -266,6 +280,7 @@ __all__ = [
     "async_raise_firmware_unsupported",
     "async_raise_miniserver_replaced",
     "async_raise_sys_info_refused",
+    "async_replaced_serial",
     "async_run_issue_checks",
     "issue_worthy_severity",
 ]
@@ -276,9 +291,15 @@ def _identity_mismatch(hass: HomeAssistant, entry: LoxoneConfigEntry, new_serial
     async_raise_miniserver_replaced(hass, entry, new_serial=new_serial)
 
 
+async def _async_forget_replaced(hass: HomeAssistant, entry_id: str) -> None:
+    """Drop the serial kept for a removed entry's form; Home Assistant deletes the card itself."""
+    hass.data.get(_REPLACED_BY, {}).pop(entry_id, None)
+
+
 #: The setup-failure cards join the identity check and the firmware refusal (``features.py``).
 FEATURE: Final = Feature(
     identity_confirmed=async_delete_miniserver_replaced,
     identity_mismatch=_identity_mismatch,
     firmware_refused=async_raise_firmware_unsupported,
+    remove_entry=_async_forget_replaced,
 )

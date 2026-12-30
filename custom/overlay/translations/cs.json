@@ -1025,8 +1025,22 @@
       "title": "HTTPS certifikát Miniserveru vypršel ({entry_id})"
     },
     "duplicate_uuid_across_miniservers": {
-      "description": "Prvek „{control}“ (unikátní ID {unique_id}) již obsluhuje položka {other_entry}, tato položka jej proto přeskočí: dva Miniservery hlásí stejné UUID prvku, k čemuž dochází, když je projekt Loxone zkopírován na druhý Miniserver. Položka, která ID zaregistrovala jako první, jej obsluhuje; tato položka pro něj nevytvoří žádnou entitu ani zařízení. Dejte druhému Miniserveru vlastní projekt (nahrajte jej z Loxone Configu), tím toto ukončíte.",
-      "title": "Prvek tohoto Miniserveru již obsluhuje jiná položka"
+      "fix_flow": {
+        "abort": {
+          "clash_gone": "Druhá položka tento prvek již neobsluhuje. Načtěte tuto položku znovu: vytvoří pak entitu prvku a tato oprava zmizí.",
+          "issue_ignored": "Tato oprava je nyní ignorována. Prvek nadále obsluhuje druhá položka."
+        },
+        "step": {
+          "init": {
+            "description": "Prvek „{control}“ (unikátní ID {unique_id}) již obsluhuje položka {other_entry}, tato položka jej proto přeskočí: dva Miniservery hlásí stejné UUID prvku, k čemuž dochází, když je projekt Loxone zkopírován na druhý Miniserver. Položka, která ID zaregistrovala jako první, jej obsluhuje; tato položka pro něj nevytvoří žádnou entitu ani zařízení. Dejte druhému Miniserveru vlastní projekt (nahrajte jej z Loxone Configu), tím toto ukončíte.",
+            "menu_options": {
+              "ignore": "Ignorovat tuto opravu"
+            },
+            "title": "Prvek tohoto Miniserveru již obsluhuje jiná položka"
+          }
+        }
+      },
+      "title": "Prvek tohoto Miniserveru již obsluhuje jiná položka ({unique_id})"
     },
     "event_slots_exhausted": {
       "description": "Miniserver uzavřel spojení událostí, protože všechny jeho sloty událostí jsou obsazené — obsluhuje nejvýše 31 klientů vizualizace. Tato integrace nedostává žádné aktualizace stavů, dokud se nějaký slot neuvolní; obnoví spojení sama.\n\nUzavřete klienty vizualizace, kteří již nejsou potřeba.\n\nPoložka: `{entry_id}`",
@@ -1043,6 +1057,10 @@
     "legacy_field_device": {
       "description": "Automatizace nebo skript zavolal akci Loxone Miniserver se zastaralým polem `device`. Přejmenujte jej na `{new_field}`; starý název funguje během okna kompatibility a je odstraněn spolu s ním. Samotné volání přesto prošlo.",
       "title": "Akce Loxone Miniserver použila zastaralý název pole"
+    },
+    "legacy_send_secured": {
+      "description": "Automatizace nebo skript odeslaly heslo vizualizace na sběrnici událostí systému Home Assistant. Recorder ho může uložit.\n\n1. Vyhledejte v automatizacích a skriptech loxone_send_secured.\n2. Nahraďte tato volání akcí správce loxone_miniserver.send_secured_command.\n3. Zkontrolujte výjimky pro Recorder a trasování automatizací. Také akce odesílá data na sběrnici.\n\nZnovu načtěte položku a varování zmizí. Při dalším použití původní události se zobrazí znovu.",
+      "title": "Nahraďte událost loxone_send_secured"
     },
     "message_center_entry": {
       "description": "Miniserver hlásí otevřenou položku Centra zpráv se závažností chyba nebo kritická:\n\n`{message_uuid}`\n\nVyřešte ji v Centru zpráv Loxone Configu nebo aplikace Loxone — odpovídající senzor ukazuje počty, a toto oznámení zmizí, když položka přestane být ukazována jako otevřená.\n\nPoložka: `{entry_id}`",
@@ -1207,14 +1225,16 @@
           "climate_auto_mode": "Provozní režim pro „auto“",
           "fan_override_duration": "Doba přepsání ventilace",
           "generate_lightcontroller_subcontrols": "Jedno světlo na každý světelný okruh ovladače světel",
-          "generate_scenes": "Scény pro světelné nálady"
+          "generate_scenes": "Scény pro světelné nálady",
+          "show_nfc_user_names": "Zobrazovat jména uživatelů NFC"
         },
         "data_description": {
           "alarm_code_format": "Na co se zabezpečený alarm ptá při zabezpečování nebo odbezpečování: libovolný text, nebo pouze číslice.",
           "climate_auto_mode": "Který automatický provozní režim si pokojový regulátor zvolí, když jej v Home Assistantu nastavíte na „auto“.",
           "fan_override_duration": "Jak dlouho vydrží rychlost ventilace nastavená z Home Assistantu, než se ventilace vrátí do automatického režimu, v sekundách.",
           "generate_lightcontroller_subcontrols": "Vytvořit světlo pro každý světelný okruh ovladače světel, navíc k samotnému ovladači.",
-          "generate_scenes": "Vytvořit scénu pro každou náladu ovladače světel."
+          "generate_scenes": "Vytvořit scénu pro každou náladu ovladače světel.",
+          "show_nfc_user_names": "Zobrazovat jména na senzoru čtečky a v událostech přístupu. Home Assistant může zaznamenat, kdo a kdy čtečku použil."
         },
         "description": "Které entity Miniserver vytváří a jak se některé z nich chovají. Změna integraci znovu načte.",
         "title": "Entity"

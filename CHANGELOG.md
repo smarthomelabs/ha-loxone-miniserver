@@ -8,6 +8,75 @@ ids (`F#<n>`), live-check ids (`LC-<WP>-<n>`) and short commit hashes.
 
 ## Unreleased
 
+### Security
+
+- A different Miniserver at a saved address now stops setup before login. A
+  mismatched reconnect leaves entities unavailable. A repair asks again if
+  the proposed replacement changes.
+- DHCP checks the serial at the configured port and TLS settings before
+  changing an address. Connection checks reject a probe that ends on a
+  different host, scheme or port.
+- Takeover checks a known legacy serial before login or a merge offer and
+  rechecks the target when you confirm.
+- The integration tries to revoke unused validation tokens before closing
+  the session. Cleanup never retries a password. With the current library,
+  old tokens can remain valid after reauthentication, reconfiguration or
+  removal. Review unwanted visualisation tokens in Loxone Config.
+- Intercom snapshots skip alert images outside the video stream's origin.
+  Camera requests no longer follow redirects. V1 streams still accept
+  embedded credentials and v2 addresses accept one trailing slash.
+- Only administrators can use the legacy `loxone.sync_areas` action to change areas and device assignments.
+- The entry diagnostics no longer show the entity ids of a taken-over
+  configuration. They listed every entity and group the takeover could not
+  continue, and those ids usually contain room and device names. The download
+  now carries only how far the takeover got and how many records are on each
+  list. If you attached entry diagnostics of a taken-over entry to a public
+  report, consider removing the file. The install's client id is gone from the
+  download too.
+- Both diagnostics downloads replace the hardware address of *any* Miniserver
+  inside a uuid, not only this one's. A project copied from another Miniserver
+  carries that box's address in its uuids, and a taken-over configuration can
+  keep the serial of a Miniserver that was replaced earlier.
+- Both diagnostics downloads list only the options this integration knows. The
+  excluded rooms, types and controls are counts now, and of an entity's options
+  only their number is shown: any integration can store its own there.
+- Device diagnostics leave out identifiers that other integrations attached to a
+  taken-over device.
+- The repair for a control that another Miniserver entry already serves no longer
+  has the control's uuid in its id. Home Assistant adds every repair id to every
+  diagnostics download, and the uuid can end in a Miniserver's hardware address.
+  Old ids are removed at the first start, also those of an entry that is disabled
+  or cannot connect; a repair you ignored stays ignored.
+- That same repair names the control and the other entry only in its form, which
+  needs an administrator. The listing that every signed-in user can read carried
+  both, and an entry can be titled with its host. The form also has the option to
+  ignore the repair.
+- The serial numbers in the "A different Miniserver answered" repair are shown
+  only in its repair form, which needs an administrator. Home Assistant lets
+  every signed-in user list repairs, and the listing carried both serials. The
+  other repair texts now hide the hardware address inside a uuid.
+- The "Review the taken-over Loxone configuration" repair shows its lists of
+  automations, scripts, entities, groups and areas only in its repair form. The
+  listing that every signed-in user can read carried all of them.
+- The documentation promised more than this integration can keep for the code of
+  a secured alarm. Home Assistant puts the code on its event bus and, by
+  default, in the recorder database. The guide now says so and shows how to
+  exclude action calls from the recorder. It also says what to remove from a
+  diagnostics download before you share it: the file name of a device download
+  contains the device's name.
+
+### Changed
+
+- New Miniserver entries hide NFC user names by default, including new
+  takeovers. Existing entries keep showing names after the update. Change
+  **Configure → Entities → Show NFC user names** to control the reader sensor,
+  access events and legacy events together. When names are hidden, the sensor
+  stays *unknown* and your automations can still use the access event type.
+- If an automation uses `loxone_send_secured`, Home Assistant now shows a
+  repair explaining how to switch to the admin action
+  `loxone_miniserver.send_secured_command`. The old event puts the
+  visualisation password on the event bus, where Recorder can store it.
+
 ## 0.3.0 - 2026-12-29
 
 Home Assistant now shows a repair card when a different Miniserver answers at

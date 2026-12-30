@@ -32,7 +32,7 @@ from aioloxone import ConnectionState
 from aioloxone.structure import REDACTION
 from aioloxone.testing import Fault
 from custom_components.loxone_miniserver import event
-from custom_components.loxone_miniserver.const import DOMAIN
+from custom_components.loxone_miniserver.const import CONF_SHOW_NFC_USER_NAMES, DOMAIN
 from homeassistant.components.event import ATTR_EVENT_TYPE
 from homeassistant.const import (
     EVENT_STATE_CHANGED,
@@ -492,6 +492,8 @@ async def test_a_new_history_entry_fires_its_documented_type(  # noqa: PLR0913 -
 ) -> None:
     """Output 1 → granted, -1 → denied, 0 → the first factor, an unnamed type → neutral (§3)."""
     _history_handler(loxone_harness.fake, reply)
+    mock_config_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(mock_config_entry, options={CONF_SHOW_NFC_USER_NAMES: True})
     await _set_up(hass, mock_config_entry, setup_integration)
     watcher = _Fires(hass, _entity_id(hass, ACCESS_UID))
     try:
@@ -512,6 +514,8 @@ async def test_two_new_entries_fire_oldest_first(
     """Two unseen entries in one reply fire as two events, oldest first: the denial, then the
     first factor behind it - payload order is not relied on (``F#17`` tracker row, ``LC-A.10-5``)."""
     _history_handler(loxone_harness.fake, TWO_NEW)
+    mock_config_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(mock_config_entry, options={CONF_SHOW_NFC_USER_NAMES: True})
     await _set_up(hass, mock_config_entry, setup_integration)
     watcher = _Fires(hass, _entity_id(hass, ACCESS_UID))
     try:
@@ -535,6 +539,8 @@ async def test_the_first_reply_after_a_start_fires_only_the_new_entry(
     of the old history (§2 baseline rule, §3)."""
     loxone_harness.push(HISTORY_DATE, START_HISTORY_DATE_MS)  # the reader already holds history
     requests = _history_handler(loxone_harness.fake, STARTUP_HISTORY)
+    mock_config_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(mock_config_entry, options={CONF_SHOW_NFC_USER_NAMES: True})
     await _set_up(hass, mock_config_entry, setup_integration)
     watcher = _Fires(hass, _entity_id(hass, ACCESS_UID))
     try:
